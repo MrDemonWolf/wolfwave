@@ -167,7 +167,7 @@ These live in the **Channel Points & Bits** card. Enable the tools on Twitch, si
 - **Bit Requests.** Viewers cheer with a song name to request it. Set the **Minimum bits** (100 by default).
 - **Boost With Bits.** A cheer moves the viewer's oldest queued song to the front instead of adding a new one.
 - **Mostly the same rules as `!sr`.** Points and Bits follow your blocklist, content filters, approval, and hold settings. **Who Can Request** applies to `!sr` only, and paid requests use the **Everyone** per-user limit.
-- **Safe across crashes.** WolfWave saves what it owes before it touches the queue. After a quit or outage it finishes the refund or the Bits action. The queue doesn't survive a quit, so channel-point songs that hadn't played yet are refunded on the next launch. If you sign out of Twitch while paid songs are waiting, they stay queued and the points are spent.
+- **Safe across crashes.** WolfWave saves what it owes before it touches the queue. After a quit or outage it finishes the refund or the Bits action. The queue doesn't survive a quit, so channel-point songs that hadn't played yet are refunded on the next launch. If you sign out of Twitch in **Settings → Twitch** while channel-point songs are waiting, WolfWave removes them and refunds the points. Regular `!sr` requests stay in the queue, and points for songs that already played stay spent.
 
 ## Now-playing widget (OBS overlay) [#now-playing-widget]
 

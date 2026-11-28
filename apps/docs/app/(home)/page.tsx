@@ -133,6 +133,42 @@ function FaqRow({ q, a }: { q: string; a: React.ReactNode }) {
   );
 }
 
+// ── Viewer song request path ─────────────────────────────────
+// The three steps a request takes, each linked to the docs page that covers
+// it. Claims here mirror features.mdx, bot-commands.mdx, and settings.mdx;
+// change them together.
+const REQUEST_STEPS: {
+  title: string;
+  body: React.ReactNode;
+  href: string;
+  cta: string;
+}[] = [
+  {
+    title: "A viewer asks in chat.",
+    body: (
+      <>
+        They type <code className="ww-mono ww-text-1">!sr</code> and a song
+        name, or paste an Apple Music, Spotify, or YouTube link. Channel
+        points and Bits are optional.
+      </>
+    ),
+    href: "/docs/bot-commands#song-requests",
+    cta: "What viewers type",
+  },
+  {
+    title: "You stay in charge.",
+    body: "Turn on approval to screen each request first. Hold the queue, limit how many songs one viewer can add, and block songs, artists, or people.",
+    href: "/docs/features#request-queue-window",
+    cta: "Manage the queue",
+  },
+  {
+    title: "Apple Music plays it.",
+    body: "The song plays in the Music app on your Mac. When the queue empties, choose Apple Music AutoPlay, a playlist, or Stop.",
+    href: "/docs/features#song-requests",
+    cta: "How song requests work",
+  },
+];
+
 /** Landing page. Section ids are linked from the navbar; keep them stable (see apps/docs/AGENTS.md). */
 export default async function HomePage() {
   const [downloadUrl, release] = await Promise.all([
@@ -267,6 +303,65 @@ export default async function HomePage() {
                 </span>
               </Link>
             ))}
+          </div>
+
+          {/* The viewer request path, start to finish. Stays inside section 01
+              so the page keeps its five-section spine; every step links to the
+              docs page that covers it. */}
+          <div
+            id="song-requests"
+            data-scroll-reveal
+            className="ww-card ww-bg-base mt-5 p-6 md:p-8 scroll-mt-24"
+          >
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+              <div>
+                <h3 className="ww-display ww-text-1 text-xl mb-2">
+                  How a song request works
+                </h3>
+                <p className="ww-text-2 text-base leading-relaxed">
+                  From a chat message to the Music app on your Mac, in three
+                  steps.
+                </p>
+              </div>
+              <Link
+                href="/docs/settings#song-requests"
+                className="ww-text-brand inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold"
+              >
+                Set up song requests
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <ol
+              className="mt-6 pt-6 grid md:grid-cols-3 gap-6 md:gap-8"
+              style={{ borderTop: "1px solid var(--hairline)" }}
+            >
+              {REQUEST_STEPS.map(({ title, body, href, cta }, i) => (
+                <li key={title} className="flex flex-col">
+                  <div className="flex items-center gap-3 mb-2">
+                    <span
+                      className="ww-kicker-num ww-mono text-xs font-semibold"
+                      aria-hidden="true"
+                    >
+                      {i + 1}
+                    </span>
+                    <h4 className="ww-text-1 text-base font-semibold">
+                      {title}
+                    </h4>
+                  </div>
+                  <p className="ww-text-2 text-base leading-relaxed flex-1">
+                    {body}
+                  </p>
+                  <Link
+                    href={href}
+                    className="ww-text-brand mt-4 inline-flex items-center gap-1.5 text-sm font-semibold"
+                  >
+                    {cta}
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>

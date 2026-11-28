@@ -175,6 +175,18 @@ extension TwitchViewModel {
             )
         }
 
+        /// The current account must keep ownership of waiting paid requests.
+        static func waitingPaidRequests() -> UserFacingError {
+            UserFacingError(
+                id: "twitch.waitingPaidRequests",
+                title: "Channel-point requests are still waiting",
+                cause: "WolfWave keeps the Twitch sign-in until those requests are settled.",
+                fix: "Play them or remove them from the Request Queue to refund their points, then try again.",
+                severity: .warning,
+                actions: [.openDocs(anchor: "twitch-sign-out-failed")]
+            )
+        }
+
         /// Signing out could not take the live Twitch connection down, so the
         /// account is still signed in and online. Try Again retries the sign-out.
         static func signOutDisconnectFailed() -> UserFacingError {

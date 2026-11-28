@@ -25,6 +25,8 @@ struct OnboardingTwitchStepView: View {
     /// Stable owner supplied by the containing Onboarding presentation.
     let oauthOwner: TwitchViewModel.OAuthPresentationOwner
 
+    @State private var showingSignOutConfirmation = false
+
     /// `!song`. Unset reads as off; a fresh install was given `true` at launch.
     @AppStorage(AppConstants.UserDefaults.currentSongCommandEnabled)
     private var currentSongCommandEnabled = AppConstants.UserDefaults.Defaults.currentSongCommandEnabled
@@ -190,11 +192,7 @@ struct OnboardingTwitchStepView: View {
 
             Spacer()
 
-            Button("Sign Out") {
-                Task { @MainActor in
-                    await twitchViewModel.clearCredentials()
-                }
-            }
+            Button("Sign Out") { showingSignOutConfirmation = true }
             .buttonStyle(.bordered)
             .controlSize(.small)
             .pointerCursor()
@@ -204,6 +202,19 @@ struct OnboardingTwitchStepView: View {
         .cardStyleUnpadded()
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Twitch connected as \(twitchViewModel.botUsername).")
+        .confirmationDialog(
+            "Sign out of Twitch?", isPresented: $showingSignOutConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Sign Out", role: .destructive) {
+                Task { @MainActor in
+                    await twitchViewModel.clearCredentials(refundWaitingRequests: true)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Waiting channel-point requests will be refunded. Chat commands will stop.")
+        }
     }
 
     /// Channel name field + Join button so the bot actually joins a chat.

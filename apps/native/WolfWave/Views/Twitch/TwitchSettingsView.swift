@@ -17,8 +17,7 @@ import SwiftUI
 /// ``ErrorCallout`` above the auth card, whose actions this view maps back
 /// onto the view model (reconnect, retry, report, docs).
 ///
-/// Leaving the pane (`onDisappear`) cancels a pending re-auth and any OAuth
-/// flow this Settings presentation owns.
+/// Leaving the pane cancels any OAuth flow this Settings presentation owns.
 struct TwitchSettingsView: View {
     // MARK: - Properties
 
@@ -28,8 +27,6 @@ struct TwitchSettingsView: View {
     let oauthOwner: TwitchViewModel.OAuthPresentationOwner
     /// Whether the one-time keychain + service wiring has run for this view model instance.
     @State private var didLoadCredentials = false
-    /// Owns re-authentication teardown so closing Settings cannot start OAuth later.
-    @State private var reauthTask: Task<Void, Never>?
     /// Global "commands only while live" switch. Applies to every chat command.
     @AppStorage(AppConstants.UserDefaults.commandsLiveOnly)
     private var commandsLiveOnly = AppConstants.UserDefaults.Defaults.commandsLiveOnly
@@ -101,15 +98,9 @@ struct TwitchSettingsView: View {
                 if let svc = viewModel.twitchService {
                     viewModel.channelConnected = svc.currentlyConnected
                 }
-
-                if viewModel.reauthNeeded && viewModel.channelConnected {
-                    viewModel.leaveChannel()
-                }
             }
         }
         .onDisappear {
-            reauthTask?.cancel()
-            reauthTask = nil
             viewModel.requestOAuthCancellation(ifOwnedBy: oauthOwner)
         }
     }
@@ -201,7 +192,7 @@ struct TwitchSettingsView: View {
         case .signIn:
             viewModel.startOAuth(owner: oauthOwner)
         case .signOut:
-            Task { @MainActor in await viewModel.clearCredentials() }
+            Task { @MainActor in await viewModel.clearCredentials(refundWaitingRequests: true) }
         case .joinChannel:
             viewModel.joinChannel()
         case .reloadCredentials:
@@ -396,12 +387,7 @@ struct TwitchSettingsView: View {
             isAccountTeardownInProgress: viewModel.isAccountTeardownInProgress,
             channelValidationState: viewModel.channelValidationState,
             onReauth: {
-                reauthTask?.cancel()
-                reauthTask = Task { @MainActor in
-                    defer { reauthTask = nil }
-                    guard await viewModel.clearAuthOnly(), !Task.isCancelled else { return }
-                    viewModel.startOAuth(owner: oauthOwner)
-                }
+                viewModel.startOAuth(owner: oauthOwner)
             },
             onClearCredentials: {
                 Task { @MainActor in await viewModel.clearCredentials(refundWaitingRequests: true) }

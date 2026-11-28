@@ -49,7 +49,7 @@ extension AppDelegate {
     /// Opens or fronts the Request Queue window (a single-instance SwiftUI
     /// `Window` scene). Same activation dance as ``openSettings()``: menu-only
     /// mode becomes Dock-visible while the window is open, and the window-close
-    /// observer drops back once no normal window remains.
+    /// observer drops back once no app window remains.
     @objc func openRequestQueue() {
         statusItem?.menu?.cancelTracking()
 
@@ -113,18 +113,21 @@ extension AppDelegate {
         applyDockVisibility(currentDockVisibilityMode)
     }
 
-    /// True when at least one visible, key-capable, normal-level window exists.
+    /// True while a key-capable app window is open, including when minimized.
     ///
     /// Single source for the menu-only activation-policy decision so the initial
     /// apply and the window-close restore never diverge on what counts as a
     /// "visible" window.
-    private var hasVisibleNormalWindow: Bool {
-        NSApp.windows.contains { $0.isVisible && $0.canBecomeKey && $0.level == .normal }
+    private var hasOpenAppWindow: Bool {
+        NSApp.windows.contains { window in
+            window.canBecomeKey && (window.isVisible || window.isMiniaturized) &&
+                (window.level == .normal || window.level == .floating)
+        }
     }
 
     /// Sets activation policy and status item visibility based on the given mode.
     ///
-    /// Menu-only keeps the app `.regular` while a normal window is on screen
+    /// Menu-only keeps the app `.regular` while an app window is open
     /// (so Settings stays reachable in Cmd-Tab and owns a main menu) and drops
     /// to `.accessory` otherwise. An unrecognised mode behaves like `both`.
     ///
@@ -133,7 +136,7 @@ extension AppDelegate {
         switch mode {
         case AppConstants.DockVisibility.menuOnly:
             statusItem?.isVisible = true
-            NSApp.setActivationPolicy(hasVisibleNormalWindow ? .regular : .accessory)
+            NSApp.setActivationPolicy(hasOpenAppWindow ? .regular : .accessory)
         case AppConstants.DockVisibility.dockOnly:
             NSApp.setActivationPolicy(.regular)
             statusItem?.isVisible = false
@@ -146,7 +149,7 @@ extension AppDelegate {
         }
     }
 
-    /// Hides the dock icon if menu-only mode is active and no windows remain visible.
+    /// Hides the dock icon if menu-only mode is active and no app windows remain open.
     func restoreMenuOnlyIfNeeded() {
         guard currentDockVisibilityMode == AppConstants.DockVisibility.menuOnly else { return }
 
@@ -157,7 +160,7 @@ extension AppDelegate {
             MainActor.assumeIsolated {
                 guard let self,
                       self.currentDockVisibilityMode == AppConstants.DockVisibility.menuOnly,
-                      !self.hasVisibleNormalWindow else { return }
+                      !self.hasOpenAppWindow else { return }
                 _ = NSApp.setActivationPolicy(.accessory)
             }
         }
@@ -339,7 +342,7 @@ extension AppDelegate: NSWindowDelegate {
     ///
     /// The reference is cleared and the menu-only policy re-checked on the next
     /// main-actor turn, after the window has actually left the screen, so
-    /// `hasVisibleNormalWindow` no longer counts it.
+    /// `hasOpenAppWindow` no longer counts it.
     public func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
 

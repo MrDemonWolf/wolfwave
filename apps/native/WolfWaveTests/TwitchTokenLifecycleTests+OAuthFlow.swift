@@ -142,6 +142,75 @@ extension TwitchTokenLifecycleTests {
         XCTAssertEqual(viewModel.authState, .idle)
     }
 
+    func testReauthorizationKeepsWaitingPaidRequestsAndRotatesSameAccount() async throws {
+        try await assertReauthorization(authorizedUserID: "broadcaster", shouldRotate: true)
+    }
+
+    func testReauthorizationRejectsDifferentTwitchAccount() async throws {
+        try await assertReauthorization(authorizedUserID: "someone-else", shouldRotate: false)
+    }
+
+    private func assertReauthorization(authorizedUserID: String, shouldRotate: Bool) async throws {
+        let prior = KeychainService.TwitchCredentialGrant(
+            accessToken: "OLD_ACCESS",
+            refreshToken: "OLD_REFRESH",
+            username: "wolfwave",
+            userID: "broadcaster",
+            channelID: "mychannel")
+        try KeychainService.saveTwitchCredentialGrant(prior)
+        let auth = TwitchDeviceAuth(
+            clientID: "client",
+            scopes: AppConstants.Twitch.allScopes,
+            session: MockURLProtocol.makeSession { request in
+                let body = request.url?.absoluteString == AppConstants.API.twitchOAuthDevice
+                    ? #"{"device_code":"DEV","user_code":"CODE","verification_uri":"https://twitch.tv/activate","expires_in":600,"interval":1}"#
+                    : #"{"access_token":"NEW_ACCESS","refresh_token":"NEW_REFRESH"}"#
+                return (MockURLProtocol.httpResponse(for: request, status: 200), Data(body.utf8))
+            })
+        let directory = makeIsolatedTempDirectory(prefix: "wolfwave-reauthorization")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let outbox = TwitchRedemptionResolutionOutbox(fileURL: directory.appending(path: "outbox.json"))
+        let service = TwitchChatService(
+            helixHTTPClient: HTTPClient(session: MockURLProtocol.makeSession { request in
+                let body = #"{"data":[{"id":"\#(authorizedUserID)","login":"wolfwave"}]}"#
+                return (MockURLProtocol.httpResponse(for: request, status: 200), Data(body.utf8))
+            }),
+            redemptionResolutionOutbox: outbox)
+        await service.configureManagedRedemptionSessionForTesting(token: "OLD_ACCESS")
+        let waiting = try outbox.enqueueIntake(
+            broadcasterID: "broadcaster", rewardID: "reward", redemptionID: "waiting").item
+        await service.holdRedemptionUntilPlayback(waiting)
+        let leaves = ThreadSafeBox(0)
+        let restarts = ThreadSafeBox(0)
+        let viewModel = TwitchViewModel(
+            cancelTokenValidationSchedule: {},
+            restartTokenValidationSchedule: { restarts.mutate { $0 += 1 } },
+            makeOAuthClient: { ("client", auth) },
+            leaveAccountService: { _, _, _ in
+                leaves.mutate { $0 += 1 }
+                return false
+            })
+        viewModel.twitchService = service
+        viewModel.reauthNeeded = true
+
+        viewModel.startOAuth()
+        let flow = try XCTUnwrap(viewModel.oAuthTask)
+        await flow.value
+
+        let current = KeychainService.loadTwitchCredentialGrant()
+        XCTAssertEqual(current.accessToken, shouldRotate ? "NEW_ACCESS" : prior.accessToken)
+        XCTAssertEqual(current.refreshToken, shouldRotate ? "NEW_REFRESH" : prior.refreshToken)
+        XCTAssertEqual(current.userID, prior.userID)
+        XCTAssertEqual(current.username, prior.username)
+        XCTAssertEqual(current.channelID, prior.channelID)
+        XCTAssertEqual(leaves.value, 0)
+        XCTAssertEqual(restarts.value, 1)
+        XCTAssertEqual(viewModel.reauthNeeded, !shouldRotate)
+        let holdsWaiting = await service.intakeAwaitsPlayback(waiting.id)
+        XCTAssertTrue(holdsWaiting)
+        XCTAssertTrue(outbox.pendingItems().first?.isIntake == true)
+    }
+
     /// Validation restarts as soon as the grant is committed, so a later identity-lookup
     /// failure still leaves the stored grant covered and the error visible.
     func testOAuthCommitRestartsValidationBeforeIdentityFailure() async throws {

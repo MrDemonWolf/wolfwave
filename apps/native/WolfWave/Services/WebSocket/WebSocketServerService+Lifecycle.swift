@@ -129,10 +129,7 @@ extension WebSocketServerService {
         // The widget server starts alongside the listener, before it reports
         // `.listening`; it has its own bind and retry handling.
         if FeatureFlags.widgetHTTPEnabled {
-            let resolvedPort = Preferences.resolvedWidgetPort
-            widgetHTTPPort = resolvedPort
-            widgetHTTP = WidgetHTTPService(port: resolvedPort, overlayToken: overlayToken)
-            widgetHTTP?.start()
+            setWidgetHTTPEnabled(true)
         }
     }
 

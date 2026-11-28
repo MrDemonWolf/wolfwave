@@ -292,7 +292,7 @@ struct SettingsView: View {
             .accessibilityHint("Permanently erases all data and relaunches WolfWave")
             .accessibilityIdentifier("resetSettingsConfirmButton")
         } message: {
-            Text("This wipes everything: settings, Twitch and Discord sign-in, logs, listening history, and the artwork cache. WolfWave restarts as a fresh install. This can't be undone.\n\nType \(resetConfirmWord) to confirm.")
+            Text("This wipes everything: settings, Twitch and Discord sign-in, logs, listening history, and the artwork cache. Waiting channel-point requests will be refunded. WolfWave restarts as a fresh install. This can't be undone.\n\nType \(resetConfirmWord) to confirm.")
         }
         // A reset that stops partway has to say so. It used to write to a
         // property no view rendered and then return, so the user was told
@@ -599,7 +599,9 @@ struct SettingsView: View {
         // Twitch: disconnect + clear in-memory view-model state.
         // clearCredentials() leaves the channel first when connected.
         if let error = await Self.twitchResetError(clearCredentials: {
-            await twitchViewModel.clearCredentials(discardOpaqueRedemptionRecovery: true)
+            await twitchViewModel.clearCredentials(
+                refundWaitingRequests: true,
+                discardOpaqueRedemptionRecovery: true)
         }) {
             resetError = error
             Log.warn(
@@ -725,25 +727,36 @@ struct SettingsWindowConfigurator: NSViewRepresentable {
     /// sidebar width repaired.
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    /// Returns a zero-size placeholder and schedules the first chrome pass.
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView(frame: .zero)
-        // The host window isn't attached yet during `makeNSView`; defer one
-        // runloop tick until `view.window` is populated.
-        let coordinator = context.coordinator
-        DispatchQueue.main.async { coordinator.configure(view.window, visibility: columnVisibility) }
+    func makeNSView(context: Context) -> WindowAttachmentView {
+        let view = WindowAttachmentView(frame: .zero)
+        updateNSView(view, context: context)
         return view
     }
 
-    /// Re-applies the chrome on every update (including each sidebar toggle).
-    func updateNSView(_ nsView: NSView, context: Context) {
-        // Re-assert in case SwiftUI re-realizes or re-themes the window. Toggling
-        // the sidebar re-themes the title bar (restoring the default visible title
-        // and opaque bar) on this same runloop pass, so a synchronous re-assert
-        // here loses the race. Defer one tick so our chrome wins after the toggle's
-        // re-theme commits.
+    func updateNSView(_ view: WindowAttachmentView, context: Context) {
         let coordinator = context.coordinator
-        DispatchQueue.main.async { coordinator.configure(nsView.window, visibility: columnVisibility) }
+        view.configureWindow = { window in
+            coordinator.configure(window, visibility: columnVisibility)
+        }
+        view.scheduleConfiguration()
+    }
+
+    final class WindowAttachmentView: NSView {
+        var configureWindow: ((NSWindow) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            scheduleConfiguration()
+        }
+
+        func scheduleConfiguration() {
+            // Let the host finish attaching and SwiftUI finish updating the
+            // title bar before applying our app chrome.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window else { return }
+                self.configureWindow?(window)
+            }
+        }
     }
 
     /// Holds the one-shot sidebar-width repair state across updates.

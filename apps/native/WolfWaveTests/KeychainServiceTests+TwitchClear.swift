@@ -416,8 +416,8 @@ extension KeychainServiceTests {
         #expect(KeychainService.loadToken() == "overlay-token")
     }
 
-    @Test("Auth clear failure preserves credentials, UI, and validation owner")
-    func testClearAuthFailurePreservesState() async throws {
+    @Test("Sign-out deletion failure preserves credentials, UI, and validation owner")
+    func testSignOutDeletionFailurePreservesState() async throws {
         let originalBackend = KeychainService.backend
         let backend = InspectableKeychainBackend()
         KeychainService.backend = backend
@@ -442,17 +442,17 @@ extension KeychainServiceTests {
                 restartTokenValidationSchedule: {
                     restarts.mutate { $0 += 1 }
                 },
-                leaveAccountService: { _, _ in true })
+                leaveAccountService: { _, _, _ in true })
             viewModel.botUsername = "wolf"
             viewModel.oauthToken = "ACCESS"
             viewModel.channelID = "channel"
             viewModel.credentialsSaved = true
             return viewModel
         }
-        backend.failNextSave(
+        backend.failNextDelete(
             for: KeychainService.twitchCredentialGrantAccount)
 
-        let cleared = await viewModel.clearAuthOnly()
+        let cleared = await viewModel.clearCredentials()
         let viewState = await MainActor.run {
             (
                 botUsername: viewModel.botUsername,

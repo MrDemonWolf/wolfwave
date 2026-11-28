@@ -194,7 +194,7 @@ final class TwitchTokenLifecycleTests: WolfWaveTestCase {
                 restarts.mutate { $0 += 1 }
             },
             makeOAuthClient: { ("client", auth) },
-            leaveAccountService: { _, _ in
+            leaveAccountService: { _, _, _ in
                 await gate.suspend()
                 return false
             })

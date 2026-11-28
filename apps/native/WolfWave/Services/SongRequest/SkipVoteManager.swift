@@ -50,7 +50,7 @@ actor SkipVoteManager {
     private var capturePlaybackTarget: (@Sendable () async -> PlaybackTarget?)?
 
     /// Skips only the supplied poll target. Wired by `AppDelegate` to
-    /// `SongRequestService.voteSkip(target:)`.
+    /// `SongRequestService.skip(target:)`.
     private var performSkip: (@Sendable (PlaybackTarget) async -> Bool)?
 
     /// Sends a message to Twitch chat (for window-expiry and poll-result notices,

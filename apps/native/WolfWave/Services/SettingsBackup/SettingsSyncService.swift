@@ -42,7 +42,8 @@ extension NSUbiquitousKeyValueStore: SettingsSyncStore {
 /// Reuses `SettingsBackupService` wholesale: the cloud copy is byte-for-byte
 /// the same JSON an Export writes, so the exportable / account-linked /
 /// runtime key classification is the sync boundary too. Accounts and tokens
-/// never leave the Mac. Twitch is never auto-reconnected on a pull.
+/// never leave the Mac. Twitch is never auto-reconnected on a pull. Before
+/// applying incoming settings for the first time, save a local recovery copy.
 ///
 /// Conflict rule: last write wins on the whole blob, ordered by
 /// `SettingsBackup.exportedAt`. The newest timestamp this Mac pushed or applied
@@ -65,6 +66,11 @@ final class SettingsSyncService {
     /// KVS key holding the encoded `SettingsBackup`.
     static let payloadKey = "settings.v1"
 
+    /// The importable copy of this Mac's preferences from before its first pull.
+    static var defaultRecoveryBackupURL: URL {
+        AppContainer.directory("Backups").appending(path: "wolfwave-settings-before-icloud.json")
+    }
+
     /// Resolved on first use, which only happens once sync is enabled. Merely
     /// touching `NSUbiquitousKeyValueStore.default` in a build without the
     /// iCloud entitlement (every local dev build) makes the system log
@@ -74,6 +80,7 @@ final class SettingsSyncService {
     private let backup: SettingsBackupService
     private let defaults: Foundation.UserDefaults
     private let center: NotificationCenter
+    private let recoveryBackupURL: URL
     /// Quiet period after the last local defaults change before pushing.
     private let debounce: Duration
     /// How long after `start()` to re-check the store when the first pull
@@ -90,6 +97,9 @@ final class SettingsSyncService {
     /// Set while a pull is writing defaults so the local-change observer
     /// doesn't echo a cloud payload straight back up.
     private var isApplying = false
+    /// During the first startup reconciliation, local defaults changes wait
+    /// for iCloud to deliver its initial payload before scheduling an upload.
+    private var awaitingInitialCloud = false
 
     /// Whether mirroring is running (observers installed).
     private(set) var isEnabled = false
@@ -110,6 +120,7 @@ final class SettingsSyncService {
     ///   - defaults: Store observed for local changes and holding the
     ///     last-applied timestamp.
     ///   - center: Where store and defaults notifications are observed.
+    ///   - recoveryBackupURL: Local backup location. Tests inject a temporary URL.
     ///   - debounce: Push delay after a local change.
     ///   - initialSyncDelay: Delay before the start-up re-check.
     init(
@@ -117,6 +128,7 @@ final class SettingsSyncService {
         backup: SettingsBackupService = SettingsBackupService(),
         defaults: Foundation.UserDefaults = DefaultsStore.store,
         center: NotificationCenter = .default,
+        recoveryBackupURL: URL = SettingsSyncService.defaultRecoveryBackupURL,
         debounce: Duration = .seconds(2),
         initialSyncDelay: Duration = .seconds(10)
     ) {
@@ -124,6 +136,7 @@ final class SettingsSyncService {
         self.backup = backup
         self.defaults = defaults
         self.center = center
+        self.recoveryBackupURL = recoveryBackupURL
         self.debounce = debounce
         self.initialSyncDelay = initialSyncDelay
     }
@@ -156,12 +169,23 @@ final class SettingsSyncService {
         guard cloud.exportedAt.timeIntervalSince1970 > lastApplied else { return false }
         guard !Task.isCancelled else { return false }
 
+        do {
+            try saveRecoveryBackupIfNeeded()
+        } catch {
+            Log.error(
+                "SettingsSync: cloud settings skipped because the local recovery backup could not be saved",
+                category: .app
+            )
+            return false
+        }
+
         isApplying = true
         defer { isApplying = false }
         let summary = await backup.apply(
             cloud, choices: .reviewDefault)
         lastPushedSettings = SettingsBackupCoder.syncedSettings(cloud.settings)
         markApplied(cloud.exportedAt)
+        awaitingInitialCloud = false
         Log.info(
             "SettingsSync: applied cloud settings",
             category: .app,
@@ -198,6 +222,7 @@ final class SettingsSyncService {
         // `markApplied` writes defaults, which would schedule another push.
         isApplying = true
         markApplied(payload.exportedAt)
+        awaitingInitialCloud = false
         isApplying = false
         Log.info("SettingsSync: pushed settings to iCloud", category: .app)
     }
@@ -226,6 +251,8 @@ final class SettingsSyncService {
     private func start() {
         guard !isEnabled else { return }
         isEnabled = true
+        awaitingInitialCloud = defaults.double(
+            forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt) == 0
         observers.append(center.addObserver(
             forName: store.externalChangeNotificationName,
             object: store,
@@ -271,9 +298,10 @@ final class SettingsSyncService {
     }
 
     /// Restarts the debounce timer for a push. Ignored while a pull is writing
-    /// defaults, so an applied cloud payload isn't echoed back.
+    /// defaults, so an applied cloud payload isn't echoed back. Initial
+    /// reconciliation handles changes made before iCloud delivers its copy.
     private func schedulePush() {
-        guard isEnabled, !isApplying else { return }
+        guard isEnabled, !isApplying, !awaitingInitialCloud else { return }
         pendingPush?.cancel()
         pendingPush = Task { [weak self, debounce] in
             try? await Task.sleep(for: debounce)
@@ -293,6 +321,7 @@ final class SettingsSyncService {
         guard let data = store.data(forKey: Self.payloadKey),
               let cloud = try? backup.decode(data)
         else {
+            awaitingInitialCloud = false
             lastPushedSettings = nil
             push()
             return
@@ -305,12 +334,27 @@ final class SettingsSyncService {
             return
         }
 
+        awaitingInitialCloud = false
         guard let local = try? backup.makeBackup(),
               SettingsBackupCoder.syncedSettings(local.settings)
                 != SettingsBackupCoder.syncedSettings(cloud.settings)
         else { return }
         lastPushedSettings = nil
         push()
+    }
+
+    /// Keep the original recovery file across future syncs and relaunches.
+    private func saveRecoveryBackupIfNeeded() throws {
+        let files = FileManager.default
+        var isDirectory: ObjCBool = false
+        if files.fileExists(atPath: recoveryBackupURL.path, isDirectory: &isDirectory),
+           !isDirectory.boolValue {
+            return
+        }
+        let data = try backup.makeBackupData()
+        try files.createDirectory(
+            at: recoveryBackupURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: recoveryBackupURL, options: .atomic)
     }
 
     /// Records `date` as the newest payload this Mac has pushed or applied.

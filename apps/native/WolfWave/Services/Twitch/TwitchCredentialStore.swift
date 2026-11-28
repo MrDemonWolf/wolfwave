@@ -218,6 +218,29 @@ nonisolated final class TwitchCredentialStore: @unchecked Sendable {
         }
     }
 
+    /// Updates an existing account from a device grant whose owner Twitch
+    /// verified. Keeps the channel and identity, just like a refresh.
+    func commitReauthorizedGrant(
+        _ response: TwitchTokenResponse,
+        verifiedUserID: String,
+        replacing expected: AccessExpectation
+    ) throws -> Bool {
+        try lock.withLock {
+            guard revision == expected.revision,
+                  !verifiedUserID.isEmpty,
+                  let refreshToken = response.refreshToken,
+                  !refreshToken.isEmpty else { return false }
+
+            return try KeychainService.mutateTwitchCredentialGrant { current in
+                guard current.accessToken == expected.accessToken,
+                      current.userID == verifiedUserID else { return false }
+                current.accessToken = response.accessToken
+                current.refreshToken = refreshToken
+                return true
+            }
+        }
+    }
+
     /// Captures the refresh token and account revision under the same lock used
     /// by clear/replace/commit operations. A stale expectation is distinguished
     /// from a current account that simply has no refresh grant, so callers never

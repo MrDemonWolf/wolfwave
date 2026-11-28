@@ -40,6 +40,7 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
     private var center: NotificationCenter!
     private var store: FakeSyncStore!
     private var backup: SettingsBackupService!
+    private var recoveryBackupURL: URL!
 
     override func setUp() async throws {
         try await super.setUp()
@@ -47,6 +48,9 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
         defaults = scratch.defaults
         center = NotificationCenter()
         store = FakeSyncStore()
+        recoveryBackupURL = FileManager.default.temporaryDirectory
+            .appending(path: "wolfwave-sync-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+            .appending(path: "pre-sync.json")
         backup = SettingsBackupService(
             defaults: defaults,
             center: center,
@@ -64,6 +68,7 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
 
     override func tearDown() async throws {
         scratch.destroy()
+        try? FileManager.default.removeItem(at: recoveryBackupURL.deletingLastPathComponent())
         try await super.tearDown()
     }
 
@@ -81,6 +86,7 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
             backup: backup,
             defaults: defaults,
             center: center,
+            recoveryBackupURL: recoveryBackupURL,
             debounce: debounce,
             initialSyncDelay: initialSyncDelay)
     }
@@ -179,6 +185,52 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
             defaults.double(forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt), 500)
     }
 
+    func testFirstIncomingCopySavesLocalSettingsBeforeApplyAndKeepsThemAfterLaterPulls() async throws {
+        let key = AppConstants.UserDefaults.discordPresenceEnabled
+        defaults.set(true, forKey: key)
+        let service = makeService()
+        store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
+            exportedAt: Date(timeIntervalSince1970: 500), discordEnabled: false)
+
+        let applied = await service.pull()
+        XCTAssertTrue(applied)
+        XCTAssertFalse(defaults.bool(forKey: key))
+        let originalData = try Data(contentsOf: recoveryBackupURL)
+        let originalBackup = try backup.decode(originalData)
+        XCTAssertEqual(originalBackup.settings[key], .bool(true))
+
+        store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
+            exportedAt: Date(timeIntervalSince1970: 600), discordEnabled: true)
+        let reapplied = await makeService().pull()
+        XCTAssertTrue(reapplied)
+        XCTAssertTrue(defaults.bool(forKey: key))
+        XCTAssertEqual(try Data(contentsOf: recoveryBackupURL), originalData)
+    }
+
+    func testPullKeepsLocalSettingsIfRecoveryBackupCannotBeSaved() async throws {
+        // A regular file occupying the parent path prevents a recovery write.
+        try Data().write(to: recoveryBackupURL.deletingLastPathComponent())
+        let keys = AppConstants.UserDefaults.self
+        defaults.set(true, forKey: keys.discordPresenceEnabled)
+        store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
+            exportedAt: Date(timeIntervalSince1970: 500), discordEnabled: false)
+        let service = makeService(initialSyncDelay: .zero)
+
+        service.setEnabled(true)
+        await service.pullTask?.value
+
+        XCTAssertTrue(defaults.bool(forKey: keys.discordPresenceEnabled))
+        XCTAssertEqual(defaults.double(forKey: keys.iCloudSettingsSyncLastAppliedAt), 0)
+        XCTAssertEqual(store.writes, 0)
+
+        try FileManager.default.removeItem(at: recoveryBackupURL.deletingLastPathComponent())
+        center.post(name: store.externalChangeNotificationName, object: store)
+        await service.pullTask?.value
+
+        XCTAssertFalse(defaults.bool(forKey: keys.discordPresenceEnabled))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: recoveryBackupURL.path))
+    }
+
     func testPullIgnoresOlderCloudPayload() async throws {
         defaults.set(1_000.0, forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt)
         store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
@@ -232,7 +284,11 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
     func testDelayedStartupPayloadIsAppliedWithoutOverwritingCloud() async throws {
         let service = makeService(initialSyncDelay: .milliseconds(100))
         service.setEnabled(true)
-        try await Task.sleep(for: .milliseconds(10))
+        await Task.yield()
+        defaults.set(true, forKey: AppConstants.UserDefaults.statsEnabled)
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+        XCTAssertNil(service.pendingPush)
+
         store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
             exportedAt: Date.distantFuture, discordEnabled: true)
 
@@ -279,17 +335,19 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
                 keys.websocketEnabled: .bool(true),
                 keys.widgetHTTPEnabled: .bool(true),
                 keys.websocketServerPort: .int(9_123),
-                keys.updateChannel: .string("nightly")
+                keys.updateChannel: .string("nightly"),
+                keys.historyRetentionDays: .int(7)
             ],
             integrations: .init(twitch: nil)
         )
         return try SettingsBackupCoder().encode(payload)
     }
 
-    /// A pull matches manual import's default: local sharing and server
-    /// settings from another Mac are never applied.
-    func testPullNeverAppliesLocalSharingSettings() async throws {
+    /// A pull skips local sharing settings and retention values still carried
+    /// by older backups.
+    func testPullLeavesLocalSharingAndLegacyRetentionSettingsAlone() async throws {
         let keys = AppConstants.UserDefaults.self
+        defaults.set(90, forKey: keys.historyRetentionDays)
         store.storage[SettingsSyncService.payloadKey] = try cloudPayloadWithLocalSharing(
             exportedAt: Date(timeIntervalSince1970: 500))
         let service = makeService()
@@ -302,6 +360,7 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
         XCTAssertNil(defaults.object(forKey: keys.widgetHTTPEnabled))
         XCTAssertNil(defaults.object(forKey: keys.websocketServerPort))
         XCTAssertNil(defaults.object(forKey: keys.updateChannel))
+        XCTAssertEqual(defaults.integer(forKey: keys.historyRetentionDays), 90)
     }
 
     /// Settings that only differ in local sharing keys are not a change worth

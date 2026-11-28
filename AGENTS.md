@@ -77,7 +77,7 @@ scripts, so a green run locally means the same thing it means on a runner.
 
 | Shared piece | Used by | What it does |
 |---|---|---|
-| `.github/actions/setup-native-build` | CI `test`, Release ×2, Nightly ×2 | Bun + caches, `bun install`, design tokens + widget build, `Config.xcconfig`, `SponsorConfig`, SwiftPM cache. Takes `twitch-client-id` / `discord-client-id` inputs (default `placeholder` for test builds). |
+| `.github/actions/setup-native-build` | CI native jobs, Release ×2, Nightly ×2 | Xcode selection, Bun + caches, `bun install`, design tokens + widget build, `Config.xcconfig`, `SponsorConfig`, SwiftPM cache. Takes `twitch-client-id` / `discord-client-id` inputs (default `placeholder` for test builds). |
 | `make test-ci` | CI, Release, Nightly | The single `xcodebuild test` invocation. Do not inline a different one in a workflow. |
 | `scripts/check-generated-drift.sh` | CI `test`, `make check-drift` | Fails on drift in `widget.html`, the four generated token outputs, `SponsorConfig.generated.swift`, or `AppIcon-Dev.icon`, naming the fix command per group. |
 | `scripts/check-sync.mjs` | CI `lint-sync`, `make lint-sync` | Fails when token-derived Swift lists are copied, component catalog coverage/template shape drifts, active widget docs disagree with source values, a docs page names a WolfWave port that drifts from `AppConstants`, `lint.ts` rule claims disagree with `RULES`, or a `BugReportURL.FormField` id names no text field in `bug_report.yml`. |

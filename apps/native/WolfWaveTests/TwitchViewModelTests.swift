@@ -125,6 +125,16 @@ struct TwitchViewModelTests {
         }
     }
     
+    @Test("A saved Twitch account can present a new device code")
+    func testIntegrationStateAuthorizingWithSavedGrant() {
+        let viewModel = TwitchViewModel()
+        viewModel.credentialsSaved = true
+        viewModel.channelConnected = true
+        viewModel.authState = .waitingForAuth(userCode: "ABC", verificationURI: "https://twitch.tv/activate")
+
+        #expect(viewModel.integrationState == .authorizing)
+    }
+
     @Test("Integration state reflects errors")
     func testIntegrationStateError() async throws {
         let viewModel = TwitchViewModel()
@@ -258,33 +268,6 @@ struct TwitchViewModelTests {
         }
     }
 
-    @Test("clearAuthOnly preserves channel ID")
-    func testClearAuthOnlyPreservesChannelID() async {
-        await SharedTestStateIsolation.withIsolatedSharedState {
-            let viewModel = TwitchViewModel()
-
-            viewModel.botUsername = "testbot"
-            viewModel.oauthToken = "token123"
-            viewModel.channelID = "mrdemonwolf"
-            viewModel.credentialsSaved = true
-            viewModel.reauthNeeded = true
-            viewModel.progressMessage = "Test status"
-            viewModel.authState = .inProgress
-            viewModel.channelValidationState = .valid
-
-            await viewModel.clearAuthOnly()
-
-            #expect(viewModel.channelID == "mrdemonwolf")
-            #expect(viewModel.botUsername == "")
-            #expect(viewModel.oauthToken == "")
-            #expect(viewModel.credentialsSaved == false)
-            #expect(viewModel.reauthNeeded == false)
-            #expect(viewModel.progressMessage == "")
-            #expect(viewModel.authState == .idle)
-            #expect(viewModel.channelValidationState == .idle)
-        }
-    }
-
     // MARK: - Cancel OAuth Tests
     
     @Test("Cancel OAuth resets state")
@@ -377,7 +360,7 @@ struct TwitchViewModelOAuthStartTests {
             cancelTokenValidationSchedule: {},
             restartTokenValidationSchedule: {},
             makeOAuthClient: { ("client", auth) },
-            leaveAccountService: { _, _ in true }
+            leaveAccountService: { _, _, _ in true }
         )
     }
 

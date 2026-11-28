@@ -141,6 +141,17 @@ These are the release checks a person still runs.
 | Stream Deck plugin on real hardware | Needs the physical device and Elgato's software. The control protocol itself is covered end to end by `StreamDeckControlIntegrationTests` over a real loopback socket, so what is left is the device and Elgato's runtime. |
 | OBS widget inside OBS | The widget's HTTP and WebSocket layers are covered by integration tests; OBS's own browser source is not. |
 
+### Audit fix verification
+
+Use a test Twitch channel and viewer. Run the sandbox migration on a spare macOS user account with representative data from a 2.1.0 install.
+
+1. Hold a channel-point request and a chat request. Cancel Sign Out once and check that both stay queued. Reconnect the same Twitch account and check that both remain. Confirm Sign Out and check that the viewer gets one refund while the chat request stays. Repeat with a song that has already started and check that its points stay spent.
+2. Hold two requests, fill the live queue, then lower the queue limit below the held count. Try to approve the first request and confirm the held order stays intact. Free a live slot and approve it again.
+3. In Menu Bar Only, close Settings, put Finder in front, then reopen Settings from the status menu. Verify Settings comes forward and accepts clicks. Close it with a floating or minimized Request Queue window still open, then close the queue too. Check that the Dock icon disappears only after the last app window closes.
+4. Verify Stream Deck Next Track prioritizes a queued request. Reject a playing request and check that chat reports it after the skip. Disconnect WolfWave with the OBS Up Next ticker visible and verify it clears until new queue data arrives.
+5. On a provisioned build, turn on iCloud sync on a second Mac with different existing settings. Review **Restore Pre-Sync Backup**, and verify local history retention and recorded plays survive receiving cloud settings.
+6. Upgrade the spare install to a build signed with App Sandbox. Confirm preferences, history, pending Twitch settlement data and saved sign-in are still available. Verify Apple Music, Discord, OBS and Sparkle in that installation.
+
 Some of these could be partly automated later with a stubbed Helix or a fake
 Discord socket, at the cost of the stub being the thing under test rather than
 the integration. That trade has not been worth it so far.

@@ -132,14 +132,19 @@ struct PaidRequestSettlementTests {
         let directory: URL
     }
 
-    /// A chat service over a fresh outbox whose Helix calls all succeed,
-    /// recording PATCH bodies. Credentials match the "broadcaster" account.
+    /// A chat service over a fresh outbox with no remote redemptions and
+    /// successful PATCH calls. Credentials match the "broadcaster" account.
     private func makeTwitch(prefix: String) async throws -> Harness {
         try KeychainService.saveTwitchCredentialGrant(.init(accessToken: "token", userID: "broadcaster"))
         let directory = makeIsolatedTempDirectory(prefix: prefix)
         let outbox = TwitchRedemptionResolutionOutbox(fileURL: directory.appending(path: "outbox.json"))
         let patches = ThreadSafeBox<[String]>([])
         let handler: MockURLProtocol.Handler = { request in
+            if request.httpMethod == "GET" {
+                return (
+                    MockURLProtocol.httpResponse(for: request, status: 200),
+                    Data(#"{"data":[],"pagination":{}}"#.utf8))
+            }
             if request.httpMethod == "PATCH" { patches.mutate { $0.append(requestBodyString(request)) } }
             return (MockURLProtocol.httpResponse(for: request, status: 204), Data())
         }
@@ -239,9 +244,7 @@ struct PaidRequestSettlementTests {
             broadcasterID: "broadcaster", rewardID: "reward", redemptionID: "r-A").item
         await harness.service.holdRedemptionUntilPlayback(intake)
 
-        await harness.service.refundWaitingRequestsForSignOut()
-        await harness.service.refundWaitingRequestsForSignOut()
-        #expect(await harness.service.settleRedemptionWorkBeforeCredentialTeardown(broadcasterID: "broadcaster"))
+        #expect(await harness.service.leaveChannel(refundWaitingRequests: true))
         #expect(queue.pending.isEmpty)
         #expect(queue.items.map(\.id) == [chat.id])
         #expect(harness.patches.value.filter { $0.contains(#""status":"CANCELED""#) }.count == 1)
@@ -258,9 +261,7 @@ struct PaidRequestSettlementTests {
             broadcasterID: "broadcaster", rewardID: "reward", redemptionID: "teardown").item
         await service.holdRedemptionUntilPlayback(intake)
 
-        let settled = await service.settleRedemptionWorkBeforeCredentialTeardown(broadcasterID: "broadcaster")
-
-        #expect(!settled)
+        #expect(!(await service.leaveChannel()))
         #expect(outbox.pendingItems().first?.isIntake == true)
         #expect(patches.value.isEmpty)
         #expect(await service.intakeAwaitsPlayback(intake.id))

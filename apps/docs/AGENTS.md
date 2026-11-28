@@ -39,6 +39,8 @@ Docs site built with Fumadocs (Next.js) at `apps/docs/`. Content in `apps/docs/c
 
 ### Landing page (`app/(home)`)
 
+- The Song Requests walkthrough lives inside the first feature section at `#song-requests`. It links each step to the corresponding setup, bot command, or queue guide.
+
 The marketing home is `app/(home)/page.tsx`, an **async server component** resolving the latest download and release at build time through `lib/site.ts`. It has five focused sections: one product hero, core features, the interactive overlay, six common questions, and the closing download action. Detailed commands, comparison, privacy, and developer guides stay in the docs. Keep the hero to one preview with a quiet install-options link.
 
 - **Section spine.** Preserve `audiences` (01, core features), `overlay` (02), `faq` (03), and `cta`. Earlier anchors remain as feature-card IDs or zero-height aliases near the features so shared links still resolve. The navbar is Features → Changelog → Docs; Download is a separate action. Supporting links stay in the footer.

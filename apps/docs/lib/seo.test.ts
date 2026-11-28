@@ -147,6 +147,11 @@ describe.skipIf(!hasBuild)('built pages', () => {
     expect(jsonLdTypes(html)).toEqual([]);
   });
 
+  test('the home SoftwareApplication links to the public release log', () => {
+    const html = readFileSync(join(OUT, 'index.html'), 'utf8');
+    expect(html).toContain(`"releaseNotes":"${SITE}/changelog/"`);
+  });
+
   test('the compatibility changelog points search engines to the public release log', () => {
     const html = readFileSync(join(OUT, 'docs/changelog/index.html'), 'utf8');
     expect(meta(html, 'name', 'robots')).toContain('noindex');

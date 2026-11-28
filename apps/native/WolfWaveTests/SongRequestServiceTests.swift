@@ -549,6 +549,6 @@ extension SongRequestService {
     @discardableResult
     func captureAndVoteSkip() async -> Bool {
         guard let target = await capturePlaybackTarget() else { return false }
-        return await voteSkip(target: target)
+        return await skip(target: target)
     }
 }

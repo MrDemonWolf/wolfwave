@@ -25,6 +25,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
 	<key>SUFeedURL</key>
 	<string>https://github.com/MrDemonWolf/wolfwave/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>

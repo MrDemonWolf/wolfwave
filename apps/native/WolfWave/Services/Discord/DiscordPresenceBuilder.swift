@@ -26,9 +26,9 @@ nonisolated enum DiscordPresenceBuilder {
     /// Pure function. No socket I/O, no instance state. Exposed `internal` so unit
     /// tests can drive it directly with isolated `UserDefaults` suites.
     ///
-    /// Text fields shorter than two characters are omitted (Discord rejects
-    /// them), and `timestamps` is left out while paused or when the duration
-    /// is unknown, so the client shows no running ticker.
+    /// Empty text fields are omitted and one-character fields are padded to
+    /// meet Discord's minimum. Timestamps are omitted while paused or when
+    /// the duration is unknown.
     ///
     /// - Parameters:
     ///   - playlist: Current Apple Music playlist name (empty if none / unknown).
@@ -119,14 +119,13 @@ nonisolated enum DiscordPresenceBuilder {
         return activity
     }
 
-    /// Discord text fields accept 2–128 characters; omit empty and tiny values.
-    ///
-    /// Trims whitespace, caps at `activityTextMaxLength`, and returns `nil`
-    /// when fewer than two characters remain so the caller drops the key.
+    /// Discord text fields accept 2–128 characters. Preserve one-character
+    /// metadata with a zero-width space, which doesn't change the rendered text.
     private static func activityText(_ value: String) -> String? {
         let capped = String(value.trimmingCharacters(in: .whitespacesAndNewlines)
             .prefix(AppConstants.Discord.activityTextMaxLength))
-        return capped.count >= 2 ? capped : nil
+        guard !capped.isEmpty else { return nil }
+        return capped.count == 1 ? capped + "\u{200B}" : capped
     }
 
     /// Builds the minimal opt-in "Idle" activity payload (no track, timestamps,

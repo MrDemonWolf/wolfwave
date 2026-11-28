@@ -11,7 +11,7 @@ Remotion-based video project for the WolfWave **v1.0** launch announcement (ship
 ## Stack
 
 - **Remotion** 4.x (React-based programmatic video)
-- **React** 19, **TypeScript** 5.9
+- **React** 19, **TypeScript** 6
 - **Google Fonts** via `@remotion/google-fonts`
 
 ## Commands

@@ -76,6 +76,13 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Twitch reconnect.** Renew access with the same account while channel-point requests are waiting. Confirmed sign-out refunds waiting paid requests, and WolfWave explains when they block a channel switch.
+- **Local history retention.** Importing settings or syncing with iCloud leaves each Mac’s listening-history retention alone.
+- **Recover settings from before iCloud sync.** WolfWave saves a local copy before applying its first incoming cloud settings. Open Restore Pre-Sync Backup in Advanced to review it.
+- **Menu Bar Only windows.** Settings waits for its window to attach before coming forward. A floating or minimized Request Queue window keeps WolfWave available from the Dock.
+- **Stream Deck controls.** Next Track follows the request queue when a request is ready, and Reject Request tells chat after the skip succeeds.
+- **OBS queue ticker.** Up Next clears when WolfWave disconnects and returns when fresh queue data arrives.
+- **Release signing.** The final signature now includes App Sandbox and the network entitlements used by integrations.
 - Opening Settings from the menu bar brings the window in front of other apps while WolfWave switches out of menu-only mode.
 - Signing out from Twitch settings removes and refunds waiting channel-point requests. Songs that already started keep their normal settlement.
 - Held requests keep their place when you try to approve one while the queue is full, even after lowering the queue limit.

@@ -361,10 +361,11 @@ nonisolated struct SettingsBackupCoder {
         ).set.count
     }
 
-    /// `settings` without the ``localSharingKeys``: the part of a payload that
-    /// iCloud sync actually carries between Macs, used to decide whether two
-    /// payloads differ enough to push.
+    /// Compares only preferences iCloud can apply. Older payloads may still
+    /// contain settings that have since become local-only.
     static func syncedSettings(_ settings: [String: BackupValue]) -> [String: BackupValue] {
-        settings.filter { !localSharingKeys.contains($0.key) }
+        settings.filter { key, _ in
+            AppConstants.UserDefaults.exportRule(for: key) != nil && !localSharingKeys.contains(key)
+        }
     }
 }

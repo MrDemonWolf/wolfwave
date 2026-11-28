@@ -20,6 +20,11 @@ import Foundation
 /// duplicate delivery, and reconcile leave them alone.
 extension TwitchChatService {
 
+    /// Whether leaving would affect a channel-point request still waiting to play.
+    func hasWaitingChannelPointRequests() -> Bool {
+        !queuedRedemptionIntakeIDs.isEmpty
+    }
+
     /// Whether a live pipeline or a waiting song owns this intake item. Owned
     /// intake is never refunded as "unknown".
     func intakeIsOwned(_ id: UUID) -> Bool {
