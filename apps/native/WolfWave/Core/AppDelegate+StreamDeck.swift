@@ -44,7 +44,8 @@ extension AppDelegate {
     ///
     /// Failure reasons are short tokens the plugin renders on the key:
     /// `unavailable` (the backing service does not exist yet), `music`
-    /// (the Music.app AppleScript call threw), `empty` (nothing to act on),
+    /// (playback could not change), `busy` (a playback transition is underway),
+    /// `empty` (nothing to act on),
     /// `full` (`approve_next` with the live request queue at its cap),
     /// `twitch` (not connected to chat), and `playlist-clear-failed`
     /// (`clear_queue` cleared the request queue but not the WolfWave Requests
@@ -62,18 +63,13 @@ extension AppDelegate {
             return .success(action)
 
         case .skip:
-            guard let controller = songRequestService?.musicController else {
+            return await performStreamDeckSkip()
+
+        case .holdQueue, .resumeQueue:
+            guard let service = songRequestService else {
                 return .failure(action.rawValue, "unavailable")
             }
-            do { try await controller.skipToNext() } catch { return .failure(action.rawValue, "music") }
-            return .success(action)
-
-        case .holdQueue:
-            await songRequestService?.setHold(true)
-            return .success(action)
-
-        case .resumeQueue:
-            await songRequestService?.setHold(false)
+            await service.setHold(action == .holdQueue)
             return .success(action)
 
         case .approveNext:
@@ -129,10 +125,12 @@ extension AppDelegate {
             guard let service = songRequestService else {
                 return .failure(action.rawValue, "unavailable")
             }
-            guard await service.rejectCurrent() != nil else {
-                return .failure(action.rawValue, "empty")
+            guard service.queue.nowPlaying != nil else { return .failure(action.rawValue, "empty") }
+            guard !service.isStartingPlayback, !service.isNativeClearInFlight else {
+                return .failure(action.rawValue, "busy")
             }
-            return .success(action)
+            return await service.rejectCurrent() != nil
+                ? .success(action) : .failure(action.rawValue, "music")
 
         case .blockRequester:
             // Blocks the person who requested what is playing, not whoever
@@ -160,6 +158,31 @@ extension AppDelegate {
             )
             return .success(action)
         }
+    }
+
+    private func performStreamDeckSkip() async -> CommandAck {
+        let action = StreamDeckAction.skip
+        guard let service = songRequestService else {
+            return .failure(action.rawValue, "unavailable")
+        }
+        guard !service.isStartingPlayback, !service.isNativeClearInFlight else {
+            return .failure(action.rawValue, "busy")
+        }
+        if let current = service.queue.nowPlaying {
+            return await service.skipPlayingRequest(current)
+                ? .success(action) : .failure(action.rawValue, "music")
+        }
+        if !service.queue.isEmpty {
+            switch await service.skip() {
+            case .started: return .success(action)
+            case .busy: return .failure(action.rawValue, "busy")
+            case .drained, .retained: return .failure(action.rawValue, "music")
+            }
+        }
+        do { try await service.musicController.skipToNext() } catch {
+            return .failure(action.rawValue, "music")
+        }
+        return .success(action)
     }
 
     /// Gathers current queue counts + connection health and pushes the Stream

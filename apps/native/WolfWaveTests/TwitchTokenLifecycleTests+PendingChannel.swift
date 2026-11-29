@@ -349,7 +349,7 @@ extension TwitchTokenLifecycleTests {
         let teardownAttempts = ThreadSafeBox(0)
         let viewModel = TwitchViewModel(
             twitchClientIDProvider: { "client" },
-            leaveAccountService: { _, _ in
+            leaveAccountService: { _, _, _ in
                 teardownAttempts.mutate { $0 += 1 }
                 return false
             }
@@ -402,7 +402,7 @@ extension TwitchTokenLifecycleTests {
         let teardownAttempts = ThreadSafeBox(0)
         let viewModel = TwitchViewModel(
             twitchClientIDProvider: { "client" },
-            leaveAccountService: { _, _ in
+            leaveAccountService: { _, _, _ in
                 teardownAttempts.mutate { $0 += 1 }
                 return true
             }
@@ -478,7 +478,7 @@ extension TwitchTokenLifecycleTests {
                 restarts.mutate { $0 += 1 }
             },
             twitchClientIDProvider: { "client" },
-            leaveAccountService: { _, _ in
+            leaveAccountService: { _, _, _ in
                 teardownAttempts.mutate { $0 += 1 }
                 return true
             }

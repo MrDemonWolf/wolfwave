@@ -92,6 +92,28 @@ final class SettingsBackupServiceTests: WolfWaveTestCase {
         XCTAssertEqual(received.value?.widgetPortValue, 9_123)
     }
 
+    func testHistoryRetentionIsNeitherExportedNorRestoredFromLegacyBackup() async throws {
+        let scratch = ThrowawayDefaults("SettingsBackupLocalRetention")
+        defer { scratch.destroy() }
+        let key = AppConstants.UserDefaults.historyRetentionDays
+        scratch.defaults.set(90, forKey: key)
+        let service = SettingsBackupService(
+            defaults: scratch.defaults,
+            center: NotificationCenter(),
+            twitchChannelProvider: { nil }
+        )
+        let backup = try service.makeBackup()
+        XCTAssertNil(backup.settings[key])
+
+        let legacyBackup = makeBackup(settings: [key: .int(7)])
+        let choices = SettingsBackupCoder.ImportChoices(includeLocalSharingSettings: true)
+        XCTAssertEqual(service.restorableCount(legacyBackup, choices: choices), 0)
+        let summary = await service.apply(legacyBackup, choices: choices)
+        XCTAssertEqual(summary.restoredCount, 0)
+        XCTAssertEqual(summary.ignoredCount, 1)
+        XCTAssertEqual(scratch.defaults.integer(forKey: key), 90)
+    }
+
     func testBackupUsesCanonicalChannelProviderInsteadOfLegacyDefault() throws {
         let scratch = ThrowawayDefaults("SettingsBackupCanonicalChannel")
         defer { scratch.destroy() }

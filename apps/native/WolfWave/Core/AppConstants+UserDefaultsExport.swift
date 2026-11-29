@@ -282,8 +282,7 @@ nonisolated extension AppConstants.UserDefaults {
         portableString(statsCommandWindow, allowedValues: ["today", "session", "week", "allTime"]),
         portableStringList(statsCommandParts, allowedValues: [
             "plays", "listeningTime", "topTrack", "topArtist"
-        ]),
-        portableInt(historyRetentionDays, allowedValues: [0, 7, 30, 90, 180, 365])
+        ])
     ]
 
     /// Keys safe to write to a backup, derived from the validation schema so
@@ -321,10 +320,9 @@ nonisolated extension AppConstants.UserDefaults {
         twitchReauthNeeded
     ]
 
-    /// Per-install runtime/UI state that must never travel in a backup:
-    /// permission caches, last-seen markers, locally-derived status, and
-    /// server-side resource IDs that belong to one specific account. These
-    /// regenerate on the target machine.
+    /// Runtime/UI state and preferences that must stay on this Mac: permission
+    /// caches, last-seen markers, account resource IDs, and the retention policy
+    /// that can delete local listening history.
     static let runtimeStateKeys: [String] = [
         lastResolvedMusicPermission,
         lastLaunchCrashed,
@@ -341,6 +339,7 @@ nonisolated extension AppConstants.UserDefaults {
         songRequestSetupComplete,
         songRequestPlaylistStatus,
         songRequestPlaylistID,
+        historyRetentionDays,
         iCloudSettingsSyncEnabled,
         iCloudSettingsSyncLastAppliedAt
     ] + debugKeys

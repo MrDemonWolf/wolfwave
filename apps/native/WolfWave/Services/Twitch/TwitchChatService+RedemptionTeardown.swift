@@ -103,6 +103,7 @@ extension TwitchChatService {
     /// boundary bounded even when a network worker is sleeping or wedged.
     func settleRedemptionWorkBeforeCredentialTeardown(
         broadcasterID: String,
+        refundWaitingRequests: Bool = false,
         timeout: Duration = .seconds(5)
     ) async -> Bool {
         guard !broadcasterID.isEmpty else { return false }
@@ -153,6 +154,10 @@ extension TwitchChatService {
             } catch {
                 return false
             }
+        }
+
+        if refundWaitingRequests {
+            await refundWaitingRequestsForSignOut()
         }
 
         // Wake only this broadcaster's durable work. Replacing a sleeping
@@ -231,8 +236,13 @@ extension TwitchChatService {
     /// this bounded attempt before clearing actor or Keychain state; transport
     /// reconnects do not call it and continue to rely on fresh-session reconciliation.
     func pauseManagedRewardBeforeCredentialTeardown(
-        allowDiscardingOpaqueRedemptionRecovery: Bool = false
+        allowDiscardingOpaqueRedemptionRecovery: Bool = false,
+        refundWaitingRequests: Bool = false
     ) async -> Bool {
+        // A leave without refund consent cannot drain waiting songs. Check
+        // before pausing the reward and preserve their place in the queue.
+        guard refundWaitingRequests || !hasWaitingChannelPointRequests() else { return false }
+
         // Probe before any fast path. If a reward can still be proven below we
         // pause it first, but no branch may clear credentials while this is false.
         let redemptionStorageIsSafe = allowDiscardingOpaqueRedemptionRecovery
@@ -267,12 +277,25 @@ extension TwitchChatService {
             return false
         }
         var teardownSucceeded = false
+        var rewardWasPaused = false
+        let teardownConnectionGeneration = connectionGeneration
         defer {
             if !teardownSucceeded {
                 TwitchRedemptionTeardownGate.cancelTeardown(
                     serviceID: serviceID,
                     broadcasterID: credentials.broadcasterID,
                     generation: teardownGeneration)
+                if rewardWasPaused {
+                    // Reconcile under a new setup lease after this teardown
+                    // returns. Keep the reward closed if intake is unsafe.
+                    Task {
+                        guard channelOwnershipGeneration == teardownGeneration,
+                              connectionGeneration == teardownConnectionGeneration,
+                              !eventSubTeardownQuiescing.value,
+                              redemptionStorageIsSafeForCredentialTeardown() else { return }
+                        await refreshRedemptionSubscriptions()
+                    }
+                }
             }
         }
 
@@ -313,7 +336,8 @@ extension TwitchChatService {
                 return false
             }
             let settled = await settleRedemptionWorkBeforeCredentialTeardown(
-                broadcasterID: credentials.broadcasterID)
+                broadcasterID: credentials.broadcasterID,
+                refundWaitingRequests: refundWaitingRequests)
             teardownSucceeded = settled
             return settled
         }
@@ -377,6 +401,7 @@ extension TwitchChatService {
                 category: .twitchRedeem)
             return false
         }
+        rewardWasPaused = !result.rewardMissing
         guard redemptionStorageIsSafe else {
             return false
         }
@@ -411,7 +436,8 @@ extension TwitchChatService {
             }
         }
         guard await settleRedemptionWorkBeforeCredentialTeardown(
-            broadcasterID: identity.broadcasterID) else {
+            broadcasterID: identity.broadcasterID,
+            refundWaitingRequests: refundWaitingRequests) else {
             return false
         }
 

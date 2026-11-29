@@ -154,19 +154,13 @@ final class TwitchViewModel {
             return .error(msg)
         }
 
-        // Consider the view "connected" when we either have an active channel
-        // connection or saved credentials. This ensures leaving the channel (but
-        // still signed-in) doesn't force the UI back to the sign-in state.
-        if channelConnected || credentialsSaved {
-            return .connected
+        // Reauthorization keeps the saved grant while presenting the device code.
+        if authState.isInProgress {
+            return .authorizing
         }
 
-        switch authState {
-        case .requestingCode, .waitingForAuth, .inProgress:
-            return .authorizing
-        default:
-            return .notConnected
-        }
+        // Leaving the channel keeps the account signed in.
+        return channelConnected || credentialsSaved ? .connected : .notConnected
     }
 
     /// Current OAuth authentication state
@@ -289,7 +283,7 @@ final class TwitchViewModel {
         @MainActor @Sendable (String, String, UInt64) async throws -> Void
     /// Test-injectable account leave keeps cancellation ordering deterministic.
     @ObservationIgnored private let leaveAccountService:
-        @MainActor @Sendable (TwitchChatService?, Bool) async -> Bool
+        @MainActor @Sendable (TwitchChatService?, Bool, Bool) async -> Bool
     /// Prevents a replacement OAuth/join from starting while an older account
     /// teardown is still awaiting actor-owned refresh/socket cleanup.
     private(set) var isAccountTeardownInProgress = false
@@ -353,8 +347,9 @@ final class TwitchViewModel {
         },
         leaveAccountService: @escaping @MainActor @Sendable (
             TwitchChatService?,
+            Bool,
             Bool
-        ) async -> Bool = { service, discardOpaqueRedemptionRecovery in
+        ) async -> Bool = { service, discardOpaqueRedemptionRecovery, refundWaitingRequests in
             guard let service else {
                 return TwitchManagedRewardStore.snapshot() == .none
                     && (discardOpaqueRedemptionRecovery
@@ -363,7 +358,8 @@ final class TwitchViewModel {
             }
             return await service.leaveChannel(
                 allowDiscardingOpaqueRedemptionRecovery:
-                    discardOpaqueRedemptionRecovery)
+                    discardOpaqueRedemptionRecovery,
+                refundWaitingRequests: refundWaitingRequests)
         }
     ) {
         self.cancelTokenValidationSchedule = cancelTokenValidationSchedule
@@ -542,9 +538,9 @@ final class TwitchViewModel {
     /// - Requires a `TWITCH_CLIENT_ID` baked into Info.plist (from `Config.xcconfig`)
     /// - Requires internet connectivity
     ///
-    /// Before requesting a code it leaves the current account's service and
-    /// supersedes the stored credential revision, so the old account can't keep
-    /// running under the new grant. Ignored while an account teardown is running.
+    /// A new account requires teardown before the device flow starts. An
+    /// expired account can authorize a fresh grant for the same Twitch user
+    /// without losing its connection settings or waiting paid requests.
     ///
     /// - Parameter owner: The presenting surface. Only that surface's
     ///   `requestOAuthCancellation(ifOwnedBy:)` can cancel this flow.
@@ -563,6 +559,9 @@ final class TwitchViewModel {
         let clientID = oauthClient.clientID
         let helper = oauthClient.auth
 
+        let reauthorization = reauthNeeded
+            ? TwitchCredentialStore.shared.accessSnapshot()
+            : nil
         let serviceToDisconnect = cancelJoinForAccountTransition()
         oauthGeneration &+= 1
         let generation = oauthGeneration
@@ -599,18 +598,19 @@ final class TwitchViewModel {
                 // Account replacement owns the service lifecycle: retire the
                 // existing socket before changing the credential revision, so
                 // no old join or receive loop can survive under the new grant.
-                guard await self.leaveServiceForAccountTransition(
-                    serviceToDisconnect) else {
+                if reauthorization == nil,
+                   !(await self.leaveServiceForAccountTransition(serviceToDisconnect)) {
                     guard !Task.isCancelled,
                           self.oauthGeneration == generation else { return }
-                    self.showAccountTeardownRetry(.accountSwitch)
+                    await self.showAccountTeardownRetry(.accountSwitch, service: serviceToDisconnect)
                     return
                 }
                 guard !Task.isCancelled, self.oauthGeneration == generation else { return }
                 await TwitchTokenRefresher.invalidateSession()
                 guard !Task.isCancelled, self.oauthGeneration == generation else { return }
-                let credentialRevision = TwitchCredentialStore.shared.supersede()
-                self.oauthCredentialRevision = credentialRevision
+                let credentialRevision = reauthorization?.revision
+                    ?? TwitchCredentialStore.shared.supersede()
+                self.oauthCredentialRevision = reauthorization == nil ? credentialRevision : nil
 
                 let response = try await helper.requestDeviceCode()
                 guard !Task.isCancelled, self.oauthGeneration == generation else { return }
@@ -630,7 +630,7 @@ final class TwitchViewModel {
                     deviceCode: response.deviceCode,
                     interval: response.interval,
                     expiresIn: response.expiresIn
-                ) { status in
+                ) { [weak self] status in
                     Task { @MainActor [weak self] in
                         guard let self,
                               self.oauthGeneration == generation,
@@ -640,6 +640,20 @@ final class TwitchViewModel {
                 }
 
                 guard !Task.isCancelled, self.oauthGeneration == generation else { return }
+                if let reauthorization, let serviceToDisconnect {
+                    validationOwnershipHandled = try await self.finishReauthorization(
+                        grant,
+                        clientID: clientID,
+                        generation: generation,
+                        expected: reauthorization,
+                        service: serviceToDisconnect)
+                    return
+                }
+                guard reauthorization == nil else {
+                    self.connectionError = Failure.connectionFailed("Twitch service isn't available.")
+                    self.authState = .error("Twitch service isn't available.")
+                    return
+                }
                 validationOwnershipHandled = await self.handleOAuthSuccess(
                     grant: grant,
                     clientID: clientID,
@@ -704,14 +718,14 @@ final class TwitchViewModel {
         oAuthTask = nil
         oauthCredentialRevision = nil
         oauthGrantCommitted = false
-        if refundWaitingRequests { await service?.refundWaitingRequestsForSignOut() }
         await TwitchTokenRefresher.invalidateSession()
         guard await leaveServiceForAccountTransition(
             service,
-            discardOpaqueRedemptionRecovery: discardOpaqueRedemptionRecovery
+            discardOpaqueRedemptionRecovery: discardOpaqueRedemptionRecovery,
+            refundWaitingRequests: refundWaitingRequests
         ) else {
             restoreTokenValidationScheduleForStoredCredential()
-            showAccountTeardownRetry(.signOut)
+            await showAccountTeardownRetry(.signOut, service: service)
             return false
         }
         do {
@@ -728,57 +742,6 @@ final class TwitchViewModel {
         oauthToken = ""
         channelID = ""
         Preferences.clearPendingImportedTwitchChannelName()
-        credentialsSaved = false
-        setReauthFlag(false)
-        progressMessage = ""
-        authState = .idle
-        channelValidationState = .idle
-        isConnecting = false
-        channelConnected = false
-        return true
-    }
-
-    /// Clears OAuth credentials and bot identity without touching the channel name.
-    /// Use for re-authentication flows where the target channel should be preserved.
-    /// Same teardown order and failure handling as `clearCredentials`.
-    ///
-    /// - Returns: `true` when the old grant was removed and a new sign-in may start.
-    @discardableResult
-    func clearAuthOnly() async -> Bool {
-        guard !isAccountTeardownInProgress else { return false }
-        isAccountTeardownInProgress = true
-        defer { isAccountTeardownInProgress = false }
-        cancelTokenValidationSchedule()
-        // Cancel task/UI owners synchronously, but do not supersede the
-        // credential revision until the old service transport is fully gone.
-        joinGeneration &+= 1
-        joinTask?.cancel()
-        joinTask = nil
-        oauthGeneration &+= 1
-        oAuthTask?.cancel()
-        oAuthTask = nil
-        oauthCredentialRevision = nil
-        oauthGrantCommitted = false
-        let service = twitchService
-        await TwitchTokenRefresher.invalidateSession()
-        guard await leaveServiceForAccountTransition(service) else {
-            restoreTokenValidationScheduleForStoredCredential()
-            // clearAuthOnly is the first half of re-auth; retrying means
-            // signing in again, which redoes the teardown itself.
-            showAccountTeardownRetry(.accountSwitch)
-            return false
-        }
-        do {
-            try TwitchCredentialStore.shared.clearCredentials(
-                includingChannel: false)
-        } catch {
-            restoreTokenValidationScheduleForStoredCredential()
-            showCredentialDeletionRetry(error)
-            return false
-        }
-
-        botUsername = ""
-        oauthToken = ""
         credentialsSaved = false
         setReauthFlag(false)
         progressMessage = ""
@@ -932,9 +895,12 @@ final class TwitchViewModel {
                 // new canonical channel. This keeps the old managed reward from
                 // accepting a paid redemption in the commit-to-disconnect gap.
                 guard await self.leaveServiceForAccountTransition(service) else {
+                    let hasWaitingRequests = await service.hasWaitingChannelPointRequests()
                     guard self.joinGeneration == generation else { return }
                     self.channelValidationState = .error("Could not safely disconnect")
-                    self.connectionError = Failure.disconnectFailed()
+                    self.connectionError = hasWaitingRequests
+                        ? Failure.waitingPaidRequests()
+                        : Failure.disconnectFailed()
                     self.isConnecting = false
                     return
                 }
@@ -1013,8 +979,8 @@ final class TwitchViewModel {
     ///
     /// Runs `TwitchChatService.leaveChannel()` on a task. On success sets
     /// `channelConnected = false`; if the service reports the leave wasn't safe,
-    /// shows `Failure.disconnectFailed()` and leaves the flag alone. With no
-    /// service it just clears the flag.
+    /// shows the reason and leaves the flag alone. With no service it just
+    /// clears the flag.
     ///
     /// Main-actor isolated like the rest of the type.
     func leaveChannel() {
@@ -1027,7 +993,10 @@ final class TwitchViewModel {
             if await service.leaveChannel() {
                 self.channelConnected = false
             } else {
-                self.connectionError = Failure.disconnectFailed()
+                let hasWaitingRequests = await service.hasWaitingChannelPointRequests()
+                self.connectionError = hasWaitingRequests
+                    ? Failure.waitingPaidRequests()
+                    : Failure.disconnectFailed()
             }
         }
     }
@@ -1072,9 +1041,10 @@ final class TwitchViewModel {
     /// clearing credentials under a live replacement session.
     private func leaveServiceForAccountTransition(
         _ service: TwitchChatService?,
-        discardOpaqueRedemptionRecovery: Bool = false
+        discardOpaqueRedemptionRecovery: Bool = false,
+        refundWaitingRequests: Bool = false
     ) async -> Bool {
-        await leaveAccountService(service, discardOpaqueRedemptionRecovery)
+        await leaveAccountService(service, discardOpaqueRedemptionRecovery, refundWaitingRequests)
     }
 
     /// Which account transition failed to tear the service down. Picks the
@@ -1088,7 +1058,16 @@ final class TwitchViewModel {
 
     /// Surfaces a failed account teardown: the purpose-specific banner plus
     /// `authState = .error` so the card leaves its in-progress state.
-    private func showAccountTeardownRetry(_ purpose: AccountTeardownPurpose) {
+    private func showAccountTeardownRetry(_ purpose: AccountTeardownPurpose, service: TwitchChatService?) async {
+        let generation = oauthGeneration
+        let hasWaitingRequests = await service?.hasWaitingChannelPointRequests() == true
+        guard !Task.isCancelled, oauthGeneration == generation else { return }
+        if hasWaitingRequests {
+            let failure = Failure.waitingPaidRequests()
+            connectionError = failure
+            authState = .error(failure.title)
+            return
+        }
         let message = "Could not safely disconnect Twitch. Please try again."
         switch purpose {
         case .signOut:
@@ -1341,6 +1320,59 @@ final class TwitchViewModel {
             connectionError = Failure.botIdentityUnresolved()
             authState = .error(error.localizedDescription)
         }
+        return true
+    }
+
+    /// Verifies the device grant before mutating the saved account. A different
+    /// Twitch user cannot inherit outstanding paid requests or their reward.
+    private func finishReauthorization(
+        _ grant: TwitchTokenResponse,
+        clientID: String,
+        generation: UInt64,
+        expected: TwitchCredentialStore.AccessSnapshot,
+        service: TwitchChatService
+    ) async throws -> Bool {
+        authState = .inProgress
+        progressMessage = "Verifying your Twitch account…"
+        let identity = try await service.fetchBotIdentity(token: grant.accessToken, clientID: clientID)
+        guard !Task.isCancelled, oauthGeneration == generation else { return false }
+        guard identity.userID == expected.userID else {
+            connectionError = Failure.oauth("Authorize WolfWave with the Twitch account already signed in.")
+            authState = .error("The Twitch account did not match.")
+            return false
+        }
+        do {
+            guard try TwitchCredentialStore.shared.commitReauthorizedGrant(
+                grant,
+                verifiedUserID: identity.userID,
+                replacing: expected.accessExpectation
+            ) else {
+                connectionError = Failure.oauth("Your saved credentials changed. Try signing in again.")
+                authState = .error("Couldn't update the saved Twitch sign-in.")
+                return false
+            }
+        } catch {
+            connectionError = Failure.keychainWriteFailed()
+            authState = .error("Couldn't update the saved Twitch sign-in.")
+            return false
+        }
+
+        oauthGrantCommitted = true
+        defer {
+            if oauthGeneration == generation { oauthGrantCommitted = false }
+        }
+        oauthPresentationOwner = nil
+        oauthToken = grant.accessToken
+        credentialsSaved = true
+        setReauthFlag(false)
+        progressMessage = ""
+        authState = .idle
+        await service.adoptRefreshedAccessCredential(
+            expected.accessExpectation.replacingAccessToken(grant.accessToken),
+            replacing: expected.accessExpectation)
+        guard oauthGeneration == generation else { return true }
+        restartTokenValidationSchedule()
+        await service.replayPendingRedemptionResolutions()
         return true
     }
 

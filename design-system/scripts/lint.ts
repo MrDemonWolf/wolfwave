@@ -91,7 +91,7 @@ export const RULES: Array<{ name: string; pattern: RegExp; appliesToOnboarding: 
     // Token-only mode: any numeric literal in duration:/response: is flagged.
     // Onboarding is opted in; its visual rhythm differs but motion tokens unify.
     pattern:
-      /\.(easeInOut|easeIn|easeOut|linear|spring|interpolatingSpring|interactiveSpring)\([^)]*\b(duration|response):\s*\d+\.?\d*/,
+      /\.(easeInOut|easeIn|easeOut|linear|smooth|snappy|bouncy|timingCurve|spring|interpolatingSpring|interactiveSpring)\([^)]*\b(duration|response):\s*\d+\.?\d*/,
     appliesToOnboarding: true,
   },
   {

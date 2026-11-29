@@ -348,23 +348,30 @@ extension TwitchChatService {
     /// work, then clear reconnect state, network monitoring, and credentials.
     /// Any step that finds a newer join or account aborts without clearing.
     ///
-    /// - Parameter allowDiscardingOpaqueRedemptionRecovery: When `true`, skips
-    ///   the guard that refuses teardown while the redemption outbox can't be
-    ///   verified or holds quarantined recovery data. The user must have
-    ///   explicitly agreed to lose that data.
+    /// - Parameters:
+    ///   - allowDiscardingOpaqueRedemptionRecovery: Skips the guard for
+    ///     unverified/quarantined redemption state only after explicit consent.
+    ///   - refundWaitingRequests: Removes and refunds waiting paid requests
+    ///     after the user confirms.
     /// - Returns: `true` when the channel was left and credentials cleared;
     ///   `false` when teardown was refused or superseded (state is kept).
     @discardableResult
     func leaveChannel(
-        allowDiscardingOpaqueRedemptionRecovery: Bool = false
+        allowDiscardingOpaqueRedemptionRecovery: Bool = false,
+        refundWaitingRequests: Bool = false
     ) async -> Bool {
         Log.info("TwitchChatService:leaveChannel() called", category: .twitchChat)
         eventSubCredentialTeardownFenceDepth += 1
         eventSubTeardownQuiescing.set(true)
+        var shouldReconnectOnAbort = false
         defer {
             eventSubCredentialTeardownFenceDepth -= 1
             if eventSubCredentialTeardownFenceDepth == 0 {
                 eventSubTeardownQuiescing.set(false)
+                if shouldReconnectOnAbort {
+                    disconnectFromEventSub()
+                    scheduleReconnect()
+                }
             }
         }
         let teardownOwnershipGeneration = channelOwnershipGeneration
@@ -386,7 +393,8 @@ extension TwitchChatService {
             ?? TwitchCredentialStore.shared.accessSnapshot()?.userID
         guard await pauseManagedRewardBeforeCredentialTeardown(
             allowDiscardingOpaqueRedemptionRecovery:
-                allowDiscardingOpaqueRedemptionRecovery
+                allowDiscardingOpaqueRedemptionRecovery,
+            refundWaitingRequests: refundWaitingRequests
         ) else {
             Log.error(
                 "TwitchChatService: Refusing credential teardown while the managed reward may still accept redemptions",
@@ -430,6 +438,14 @@ extension TwitchChatService {
         // Close the socket without cancelling a receive task that may already
         // be queued on this actor with a paid frame. Only after that intake
         // boundary is quiescent can the final durable drain be authoritative.
+        let hadSocket = webSocketTask != nil || migrationSourceWebSocketTask != nil
+        defer {
+            shouldReconnectOnAbort = hadSocket
+                && connectionGeneration == teardownConnectionGeneration
+                && channelOwnershipGeneration == teardownOwnershipGeneration
+                && broadcasterID == teardownBroadcasterID
+                && botID == teardownBotID
+        }
         guard await quiesceEventSubReceiveBeforeCredentialTeardown(
             expectedOwnershipGeneration: teardownOwnershipGeneration,
             expectedConnectionGeneration: teardownConnectionGeneration
@@ -444,7 +460,8 @@ extension TwitchChatService {
         }
         if let teardownManagedBroadcasterID {
             guard await settleRedemptionWorkBeforeCredentialTeardown(
-                broadcasterID: teardownManagedBroadcasterID
+                broadcasterID: teardownManagedBroadcasterID,
+                refundWaitingRequests: refundWaitingRequests
             ) else {
                 TwitchRedemptionTeardownGate.cancelTeardown(
                     serviceID: ObjectIdentifier(self),

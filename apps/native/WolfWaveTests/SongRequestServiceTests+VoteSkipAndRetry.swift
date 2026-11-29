@@ -102,7 +102,7 @@ extension SongRequestServiceTests {
         }
 
         let skipping = Task {
-            await self.service.voteSkip(target: target)
+            await self.service.skip(target: target)
         }
         await gate.waitUntilStarted()
         mockController.currentTrackID = "Replacement\tArtist"
@@ -141,7 +141,7 @@ extension SongRequestServiceTests {
         }
 
         let skipping = Task {
-            await self.service.voteSkip(target: target)
+            await self.service.skip(target: target)
         }
         await gate.waitUntilStarted()
         // The successful Music command can make the playback monitor observe

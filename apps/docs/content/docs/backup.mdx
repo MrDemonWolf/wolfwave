@@ -37,7 +37,7 @@ Your preferences, for example:
 - **The overlay token and the Stream Deck control token.**
 - **Song Requests setup.** The requests playlist and the channel-point reward are tied to your accounts, so each Mac sets them up itself.
 - **System permissions**, like Apple Music control and notifications. macOS grants these per Mac.
-- **Your Listening History.** Plays are personal data, not settings.
+- **Your Listening History and retention period.** Each Mac keeps its own plays and decides how long to keep them. Older backup files that include a retention period leave the current Mac’s choice alone.
 
 <Callout type="warn">
   A backup is a plain JSON file you can open and read. It does include your custom command text, blocked titles, artists, and people, and your channel name. Only share it if you're fine sharing those.
@@ -89,7 +89,8 @@ What to expect:
 - **Servers stay per Mac.** Sync never brings over diagnostics sharing, automatic update checks, the update channel, or the Stream Widget and Stream Deck server switches and ports. Turning on a server on one Mac never opens it on another.
 - **Streamer Mode syncs too.** Turn it on or off on one Mac and the others follow.
 - **Song Requests need setup on each Mac.** Sync never switches them on for a Mac that hasn't finished setup.
-- **Opt-in on each Mac.** The switch itself doesn't sync. A new Mac starts with it off. Turn it on and the cloud copy applies right away.
+- **Opt-in on each Mac.** The switch itself doesn't sync. A new Mac starts with it off. The first time this Mac receives cloud settings, WolfWave saves a local recovery copy before applying them. If it can’t save the recovery copy, it leaves your settings alone.
+- **Restore your previous settings.** Use **Restore Pre-Sync Backup** in **Settings → Advanced → Back Up Settings** to review the recovery copy. Turn off iCloud sync first if you want the restore to stay on this Mac.
 - **Newest change wins.** If two Macs change settings at once, the later one replaces the earlier one as a whole. Good for a stream Mac plus a desk Mac. Not for two people.
 - **Stored in your iCloud, not ours.** It sits in iCloud Key-Value Storage under your Apple Account. Turning the switch off stops syncing but leaves that copy there.
 - **Timing depends on iCloud.** WolfWave sends a change a couple of seconds after you make it. iCloud decides when other Macs get it, usually within a minute or so.

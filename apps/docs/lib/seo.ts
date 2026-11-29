@@ -92,7 +92,9 @@ export function softwareApplicationLd(version: string | null, downloadUrl: strin
     // From the latest GitHub release at build time; omitted when the fetch
     // fails so a stale hardcoded version never ships.
     ...(version ? { softwareVersion: version } : {}),
-    releaseNotes: pageUrl("/docs/changelog"),
+    // The public release log. `/docs/changelog/` is the noindex compatibility
+    // page, so structured data must not advertise it.
+    releaseNotes: pageUrl("/changelog"),
     image: absoluteUrl("/icon.png"),
     screenshot: absoluteUrl("/opengraph-image.png"),
     featureList: [

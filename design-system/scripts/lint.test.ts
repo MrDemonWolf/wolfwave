@@ -193,6 +193,10 @@ describe("raw-radius", () => {
 describe("raw-animation-duration", () => {
   test.each([
     [".easeInOut(duration: 0.2)"],
+    [".smooth(duration: 0.2)"],
+    [".snappy(duration: 0.2)"],
+    [".bouncy(duration: 0.2)"],
+    [".timingCurve(0.2, 0, 0.8, 1, duration: 0.4)"],
     [".easeOut(duration: 0.4)"],
     [".linear(duration: 1)"],
     [".spring(response: 0.35, dampingFraction: 0.8)"],

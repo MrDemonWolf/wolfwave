@@ -346,7 +346,7 @@ extension AppDelegate {
         }
         let performSkip: @Sendable (PlaybackTarget) async -> Bool = { [weak self] target in
             let service = await MainActor.run { self?.songRequestService }
-            return await service?.voteSkip(target: target) ?? false
+            return await service?.skip(target: target) ?? false
         }
         let sendChatMessage: @Sendable (String) -> Void = { [weak self] message in
             Task { @MainActor [weak self] in

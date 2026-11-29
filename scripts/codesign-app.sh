@@ -61,7 +61,8 @@ fi
 #    name; -type f skips the framework's Autoupdate symlink so the real Mach-O
 #    signs exactly once.
 find "$app_path/Contents" \
-  \( -name "*.framework" -o -name "*.xpc" -o -name "*.app" -o -name "*.dylib" -o -name "Autoupdate" -type f \) \
+  \( -type d \( -name "*.framework" -o -name "*.xpc" -o -name "*.app" \) \
+     -o -type f \( -name "*.dylib" -o -name "Autoupdate" \) \) \
   -print0 \
   | while IFS= read -r -d '' nested; do
       printf '%s\t%s\0' "$(printf '%s' "$nested" | tr -cd '/' | wc -c)" "$nested"
@@ -81,4 +82,15 @@ codesign --force --options runtime --timestamp \
 
 # 3. Verify the whole tree, strictly.
 codesign --verify --deep --strict --verbose=2 "$app_path"
-echo "App signed inside-out: $app_path"
+# The final Developer ID signature replaces Xcode's entitlement payload.
+if ! signed_entitlements=$(codesign -d --xml --entitlements - "$app_path" 2>/dev/null); then
+  signed_entitlements=$(codesign -d --entitlements :- "$app_path")
+fi
+for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.network.server; do
+  value=$(printf '%s' "$signed_entitlements" | plutil -extract "${key//./\\.}" raw - 2>/dev/null) || value=
+  if [ "$value" != "true" ]; then
+    echo "::error::Final app signature is missing $key" >&2
+    exit 1
+  fi
+done
+echo "App signed inside-out with App Sandbox: $app_path"

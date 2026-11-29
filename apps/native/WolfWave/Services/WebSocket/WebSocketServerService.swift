@@ -314,15 +314,11 @@ actor WebSocketServerService {
         onCommand = handler
     }
 
-    /// Starts or stops the widget HTTP server independently.
-    ///
-    /// Enabling is a no-op unless the WebSocket listener is `.listening`; in
-    /// that case `startServer()` picks up `FeatureFlags.widgetHTTPEnabled` on
-    /// the next start instead.
+    /// Starts or stops the widget HTTP server alongside the WebSocket listener.
+    /// If the listener is down, its next start reads the stored preference.
     func setWidgetHTTPEnabled(_ enabled: Bool) {
         if enabled {
-            // Only start if WebSocket server is listening and HTTP isn't already running
-            guard state == .listening, widgetHTTP == nil else { return }
+            guard listener != nil, widgetHTTP == nil else { return }
             let resolvedPort = Preferences.resolvedWidgetPort
             widgetHTTPPort = resolvedPort
             widgetHTTP = WidgetHTTPService(port: resolvedPort, overlayToken: overlayToken)
@@ -338,8 +334,8 @@ actor WebSocketServerService {
 
     /// Restarts only the widget HTTP listener when its configured port changes.
     /// The WebSocket listener and connected OBS/Stream Deck clients stay intact.
-    /// Out-of-range ports are ignored. If the widget server wasn't running, or
-    /// the WebSocket server isn't `.listening`, it stays down.
+    /// Out-of-range ports are ignored. If the widget server wasn't running,
+    /// it stays down.
     func updateWidgetPort(_ newPort: UInt16) {
         guard newPort >= AppConstants.WebSocketServer.minPort,
               newPort <= AppConstants.WebSocketServer.maxPort else { return }
@@ -350,7 +346,7 @@ actor WebSocketServerService {
         widgetHTTP = nil
         widgetHTTPPort = nil
 
-        guard wasRunning, state == .listening else { return }
+        guard wasRunning else { return }
         widgetHTTPPort = newPort
         widgetHTTP = WidgetHTTPService(port: newPort, overlayToken: overlayToken)
         widgetHTTP?.start()

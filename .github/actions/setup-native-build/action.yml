@@ -1,10 +1,14 @@
 name: Set up native build
 description: >
-  Bun toolchain, generated assets (design tokens, OBS widget, SponsorConfig),
+  Xcode, Bun toolchain, generated assets (design tokens, OBS widget, SponsorConfig),
   Config.xcconfig, and the SwiftPM clone cache. Everything the WolfWave macOS
   build needs before xcodebuild runs. Shared by CI, Release, and Nightly.
 
 inputs:
+  xcode-version:
+    description: Xcode version selector on the macOS runner.
+    required: false
+    default: latest-stable
   twitch-client-id:
     description: Value baked into Info.plist as TWITCH_CLIENT_ID.
     required: false
@@ -17,6 +21,11 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Select Xcode
+      uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+      with:
+        xcode-version: ${{ inputs.xcode-version }}
+
     - name: Install Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 

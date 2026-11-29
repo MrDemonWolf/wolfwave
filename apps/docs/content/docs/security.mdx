@@ -126,7 +126,7 @@ Stable vs. Nightly update channels are covered in [Nightly Builds](/docs/nightly
 
 ## Listening History
 
-Listening History, Stats, and Monthly Wrap are **off by default**. When enabled, the play log is an append-only file inside the app's sandbox, and the log is never uploaded. The `!stats` command posts only a one-line summary to your Twitch chat when a viewer asks. Recording contacts no server; the one lookup is Monthly Wrap asking Apple's iTunes Search for your top track's cover art. Recording rules and reset options live in [Listening History](/docs/listening-history), and the privacy commitments are in the [Privacy Policy](/docs/privacy-policy).
+Listening History, Stats, and Monthly Wrap are **off by default**. When enabled, the play log is an append-only file in the app’s Application Support directory, and the log is never uploaded. The `!stats` command posts only a one-line summary to your Twitch chat when a viewer asks. Recording contacts no server; the one lookup is Monthly Wrap asking Apple's iTunes Search for your top track's cover art. Recording rules and reset options live in [Listening History](/docs/listening-history), and the privacy commitments are in the [Privacy Policy](/docs/privacy-policy).
 
 ## Code Signing & Notarization
 
@@ -134,7 +134,7 @@ WolfWave ships as a signed and notarized DMG:
 
 - **Developer ID Application** certificate for distribution signing
 - **Hardened Runtime** enabled with all exceptions explicitly disabled
-- **App Sandbox** enabled with scoped entitlements
+- **App Sandbox** configured for development and enforced by the updated release signing script. See [Entitlements](#entitlements) for the status of the 2.1.0 artifact.
 - **Apple notarization** ensures the app is free of known malware
 - **Stapled ticket** allows offline Gatekeeper verification
 
@@ -162,7 +162,7 @@ All values are public: OAuth client identifiers and branding strings, not secret
 
 ### Entitlements
 
-WolfWave runs inside the macOS App Sandbox with the minimum required entitlements. Xcode build settings turn on the sandbox, Hardened Runtime, and network access. The other keys below come from `WolfWave.entitlements`, except the iCloud key, which is added when a release is signed. Keys drop the `com.apple.security.` prefix, except the iCloud one.
+The WolfWave 2.1.0 Developer ID build 774 was signed without App Sandbox. The updated release signing process requires the sandbox and both network entitlements in the final signature. The app includes a macOS migration manifest for existing WolfWave preferences and Application Support data. Keys drop the `com.apple.security.` prefix, except the iCloud one.
 
 | Entitlement | Purpose |
 |-------------|---------|
@@ -174,6 +174,7 @@ WolfWave runs inside the macOS App Sandbox with the minimum required entitlement
 | `automation.apple-events` | Music.app is controlled with Apple Events: ScriptingBridge reads now playing, AppleScript plays and skips. MusicKit is used only by Song Requests. |
 | `scripting-targets` | Declares `com.apple.Music` as the scripting target, alongside the Apple Events entries |
 | `temporary-exception.apple-events` | Belt-and-suspenders grant scoped to `com.apple.Music` for pre-existing TCC entries |
+| `temporary-exception.mach-lookup.global-name` | Connects to Sparkle’s installer tools from the sandbox. |
 | `temporary-exception.sbpl` | Discord IPC socket access, narrowed to the `discord-ipc-N` socket path pattern |
 | `temporary-exception.files.absolute-path.read-write` | Read-write access to `/private/var/folders/` where Discord exposes its IPC sockets |
 | `com.apple.developer.ubiquity-kvstore-identifier` | Opt-in iCloud sync. Added when a release is signed with an iCloud profile, so it isn't in the committed entitlements files. |

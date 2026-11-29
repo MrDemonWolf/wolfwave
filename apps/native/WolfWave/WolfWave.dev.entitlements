@@ -25,6 +25,11 @@
 	<array>
 		<string>/private/var/folders/</string>
 	</array>
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>com.mrdemonwolf.wolfwave.dev-spks</string>
+		<string>com.mrdemonwolf.wolfwave.dev-spki</string>
+	</array>
 	<key>com.apple.security.temporary-exception.sbpl</key>
 	<array>
 		<string>(allow network-outbound (remote unix-socket (path-regex #"^/private/var/folders/.+/T/discord-ipc-[0-9]$")))</string>

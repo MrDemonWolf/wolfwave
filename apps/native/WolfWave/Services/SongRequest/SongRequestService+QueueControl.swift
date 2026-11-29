@@ -85,7 +85,7 @@ extension SongRequestService {
         return PlaybackTarget(trackKey: trackKey, revision: revision)
     }
 
-    /// Applies a passed vote only while Music.app still has `target` loaded.
+    /// Skips only while Music.app still has `target` loaded.
     ///
     /// Queue policy is selected before the await, but neither the pending head
     /// nor now-playing/fallback state is committed until the controller's single
@@ -100,7 +100,7 @@ extension SongRequestService {
     ///   committed; `false` for a stale target, a busy or cancelled service, a
     ///   failed command, or a clear that landed during the command.
     @discardableResult
-    func voteSkip(target: PlaybackTarget) async -> Bool {
+    func skip(target: PlaybackTarget) async -> Bool {
         guard !Task.isCancelled,
               target.revision == playbackRevision,
               !isNativeClearInFlight,
@@ -306,16 +306,23 @@ extension SongRequestService {
     /// is the streamer rejecting *this request*, and a silent removal reads to
     /// the requester like the bot ate their song.
     ///
-    /// - Returns: The rejected item, or `nil` when no request is playing.
+    /// - Returns: The rejected item, or `nil` if playback did not advance.
     @discardableResult
     func rejectCurrent() async -> SongRequestItem? {
-        guard let current = queue.nowPlaying else { return nil }
+        guard let current = queue.nowPlaying, await skipPlayingRequest(current) else { return nil }
         sendChatMessage?(
             "Request removed: \"\(current.title)\" by \(current.artist) (\(current.requesterUsername))"
         )
-        // Skip after announcing. Skipping first would start the replacement and
-        // its own "Now playing" line, putting the two messages out of order.
-        await skip()
         return current
+    }
+
+    /// Binds a manual request action to the current Music track. Leave the
+    /// queue intact if the track changes or the player command fails.
+    func skipPlayingRequest(_ current: SongRequestItem) async -> Bool {
+        let expectedTrackKey = playingRequestTrackID ?? "\(current.title)\t\(current.artist)"
+        guard let target = await capturePlaybackTarget(),
+              target.trackKey == expectedTrackKey,
+              queue.nowPlaying?.id == current.id else { return false }
+        return await skip(target: target)
     }
 }

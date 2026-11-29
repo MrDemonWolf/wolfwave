@@ -1054,12 +1054,8 @@ function queueTickerOn(): boolean {
 function buildQueueTicker(): void {
   const el = document.getElementById("queue-ticker");
   if (!el) return;
-  if (!queueTickerOn()) {
-    el.classList.add("hidden");
-    return;
-  }
-
-  if (!overlayEnabled || queueUpcoming === null) {
+  if (!queueTickerOn() || !overlayEnabled || queueUpcoming === null) {
+    el.replaceChildren();
     el.classList.add("hidden");
     return;
   }
@@ -1259,6 +1255,8 @@ function connect(): void {
     const wasAwaitingState = awaitingAuthoritativeState;
     setAwaitingAuthoritativeState(false);
     nowPlaying = null;
+    queueUpcoming = null;
+    buildQueueTicker();
     autohideExpired = false;
     hasReceivedTrack = false;
     exitWidget(wasAwaitingState);

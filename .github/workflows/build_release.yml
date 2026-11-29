@@ -94,7 +94,13 @@ jobs:
         id: version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          if [ "$DRY_RUN" != "true" ] && [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            echo "::error::Select a v* tag to stage a release, or enable dry_run for a branch build."
+            exit 1
+          fi
+
           # Single source of truth, shared with nightly.yml — see
           # docs/build-versioning-standard.md. Stable and nightly draw from the
           # SAME build-number counter so neither channel can strand the other.
@@ -271,7 +277,7 @@ jobs:
             gh release create "$TAG" \
               "builds/$DMG_NAME" "builds/appcast.xml" \
               --title "WolfWave v$VERSION" \
-              --generate-notes --draft
+              --generate-notes --verify-tag --draft
           fi
 
       - name: Cleanup keychain

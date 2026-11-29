@@ -214,7 +214,7 @@ export default async function DownloadPage() {
 
           {/* ═══════════════ TRUST + REQUIREMENTS ═══════════════ */}
           <div className="mt-12 flex flex-wrap items-center justify-center gap-2">
-            {["Notarized", "Sandboxed", "Keychain", "No telemetry", "GPL-3.0"].map(
+            {["Notarized", "Keychain", "No telemetry", "GPL-3.0"].map(
               (label) => (
                 <span key={label} className="ww-pill">
                   {label}

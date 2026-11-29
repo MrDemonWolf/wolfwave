@@ -75,6 +75,12 @@ extension AdvancedSettingsView {
         }
     }
 
+    /// Opens the local backup iCloud sync saved before its first pull.
+    @MainActor
+    func restorePreSyncBackup() {
+        loadImportFile(SettingsSyncService.defaultRecoveryBackupURL)
+    }
+
     /// Reads and validates a backup file, then opens the review sheet or shows
     /// an error alert.
     @MainActor

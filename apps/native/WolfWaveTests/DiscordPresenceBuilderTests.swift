@@ -128,6 +128,14 @@ final class DiscordPresenceBuilderTests: WolfWaveTestCase {
         XCTAssertNil((activity["assets"] as? [String: String])?["large_text"])
     }
 
+    func testOneCharacterTitleRemainsVisible() {
+        let activity = DiscordPresenceBuilder.buildActivity(
+            track: "  X  ", artist: "Artist", album: "Album", artworkURL: nil,
+            duration: 0, elapsed: 0, appleMusicURL: nil, songLinkURL: nil,
+            defaults: defaults, now: Date())
+        XCTAssertEqual(activity["details"] as? String, "X\u{200B}")
+    }
+
     func testPreviewOmitsButtonWithInvalidURL() {
         XCTAssertNil(DiscordSettingsView.previewButton(index: 1, url: "javascript:alert(1)", defaults: defaults))
         XCTAssertNil(DiscordSettingsView.previewButton(index: 1, url: nil, defaults: defaults))

@@ -34,7 +34,6 @@ env:
   PROJECT: apps/native/WolfWave.xcodeproj
   CONFIGURATION: Release
   NIGHTLY_TAG: nightly
-  DMG_NAME: WolfWave-nightly.dmg
 
 jobs:
   # Skip the build on a scheduled run when nothing that ships in the app has
@@ -172,6 +171,9 @@ jobs:
           RESOLVED=$(scripts/version.sh --channel nightly --format env)
           echo "$RESOLVED" >> "$GITHUB_OUTPUT"
           echo "$RESOLVED"
+          # Each signed archive gets its own URL, so the previous appcast
+          # stays valid while the new archive uploads and on cached clients.
+          echo "DMG_NAME=WolfWave-nightly-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.dmg" >> "$GITHUB_ENV"
 
       - name: Import Developer ID certificate
         env:
@@ -234,7 +236,9 @@ jobs:
           # Nightly notes are generic (no versioned CHANGELOG section exists), so
           # build the HTML directly. Named to match the DMG so generate_appcast
           # embeds it as the appcast <description>. Lists recent main commits.
-          LOG=$(git log -10 --pretty='<li>%s</li>' HEAD)
+          LOG=$(git log -10 --format=%s HEAD | sed \
+            -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' \
+            -e 's|^|<li>|' -e 's|$|</li>|')
           {
             printf '<h2>WolfWave Nightly</h2>'
             printf '<p>Automated build off <code>main</code> (%s). Unstable; for testing only. No support.</p>' "$VERSION"
@@ -262,7 +266,9 @@ jobs:
           NOTES="$(printf 'Automated build off main. Unstable; for testing only.\n\nVersion: %s\nbuilt-from: %s' "$VERSION" "$GITHUB_SHA")"
           if gh release view "$NIGHTLY_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$NIGHTLY_TAG" --repo "$GITHUB_REPOSITORY" \
-              "builds/$DMG_NAME" "builds/appcast-nightly.xml" --clobber
+              "builds/$DMG_NAME"
+            gh release upload "$NIGHTLY_TAG" --repo "$GITHUB_REPOSITORY" \
+              "builds/appcast-nightly.xml" --clobber
           else
             gh release create "$NIGHTLY_TAG" --repo "$GITHUB_REPOSITORY" \
               "builds/$DMG_NAME" "builds/appcast-nightly.xml" \
@@ -278,6 +284,17 @@ jobs:
           done
           gh release edit "$NIGHTLY_TAG" --repo "$GITHUB_REPOSITORY" \
             --title "$TITLE" --notes "$NOTES" --prerelease
+
+          # Keep the active archive and the previous six for cached appcasts.
+          # Keep the historical fixed URL for existing links.
+          gh release view "$NIGHTLY_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '[.assets[] | select(.name | test("^WolfWave-nightly-[0-9]+-[0-9]+[.]dmg$"))]
+              | sort_by(.createdAt) | reverse | .[7:][].name' \
+            | while IFS= read -r old_asset; do
+                if [ "$old_asset" != "$DMG_NAME" ]; then
+                  gh release delete-asset "$NIGHTLY_TAG" "$old_asset" --repo "$GITHUB_REPOSITORY" --yes
+                fi
+              done
 
       - name: Cleanup keychain
         if: always()

@@ -69,14 +69,14 @@ Errors that can come back for any action:
 | `action` | Effect | Fail `error` |
 |---|---|---|
 | `play_pause` | Apple Music play/pause | `unavailable` / `music` |
-| `skip` | Skip to next track | `unavailable` / `music` |
-| `hold_queue` / `resume_queue` | Song-request queue hold on/off | — |
+| `skip` | Advance the request queue, or skip to the next Music track when the request queue is idle | `unavailable` / `busy` / `music` |
+| `hold_queue` / `resume_queue` | Song-request queue hold on/off | `unavailable` |
 | `approve_next` | Approve the first pending request | `empty` / `full` |
 | `clear_queue` | Clear the request queue, Music.app's queue, and the WolfWave Requests playlist | `unavailable` / `playlist-clear-failed` |
 | `block_current` | Add current song title to the blocklist | `empty` |
 | `overlay_toggle` | Hide/show playback cards while keeping the control connection alive | `unavailable` |
 | `announce_song` | Post the current track to Twitch chat | `twitch` / `empty` |
-| `reject_current` | Drop the playing request and announce it | `unavailable` / `empty` |
+| `reject_current` | Skip the current request and announce it after a successful skip | `unavailable` / `empty` / `busy` / `music` |
 | `block_requester` | Blocklist whoever requested the playing song | `empty` |
 | `cycle_audience` | Advance the request audience, wrapping | `unavailable` |
 

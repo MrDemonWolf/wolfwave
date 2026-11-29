@@ -277,6 +277,22 @@ describe("up next panel", () => {
     send({ type: "widget_config", data: { showUpNext: "yes" } });
     expect(ticker().classList.contains("hidden")).toBe(true);
   });
+
+  test("clears stale requests on disconnect and waits for a fresh queue frame", async () => {
+    await boot("?queueTicker=1");
+    send(upcoming);
+    expect(ticker().textContent).toContain("Howl");
+
+    socket().onclose?.();
+    expect(ticker().classList.contains("hidden")).toBe(true);
+    expect(ticker().textContent).toBe("");
+
+    timers.at(-1)?.fire();
+    socket().onopen?.();
+    expect(ticker().classList.contains("hidden")).toBe(true);
+    send(upcoming);
+    expect(ticker().classList.contains("hidden")).toBe(false);
+  });
 });
 
 describe("websocket", () => {

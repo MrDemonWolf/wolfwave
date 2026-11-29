@@ -413,6 +413,11 @@ struct AdvancedSettingsView: View {
                     )
                 }
             }
+            if FileManager.default.fileExists(atPath: SettingsSyncService.defaultRecoveryBackupURL.path) {
+                Button("Restore Pre-Sync Backup", action: restorePreSyncBackup)
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("restorePreSyncBackupButton")
+            }
         }
         .cardStyle()
         .sheet(isPresented: $showingImportSheet) {
