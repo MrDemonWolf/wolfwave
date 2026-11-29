@@ -63,27 +63,7 @@ extension AppDelegate {
             return .success(action)
 
         case .skip:
-            guard let service = songRequestService else {
-                return .failure(action.rawValue, "unavailable")
-            }
-            guard !service.isStartingPlayback, !service.isNativeClearInFlight else {
-                return .failure(action.rawValue, "busy")
-            }
-            if let current = service.queue.nowPlaying {
-                return await service.skipPlayingRequest(current)
-                    ? .success(action) : .failure(action.rawValue, "music")
-            }
-            if !service.queue.isEmpty {
-                switch await service.skip() {
-                case .started: return .success(action)
-                case .busy: return .failure(action.rawValue, "busy")
-                case .drained, .retained: return .failure(action.rawValue, "music")
-                }
-            }
-            do { try await service.musicController.skipToNext() } catch {
-                return .failure(action.rawValue, "music")
-            }
-            return .success(action)
+            return await performStreamDeckSkip()
 
         case .holdQueue, .resumeQueue:
             guard let service = songRequestService else {
@@ -178,6 +158,31 @@ extension AppDelegate {
             )
             return .success(action)
         }
+    }
+
+    private func performStreamDeckSkip() async -> CommandAck {
+        let action = StreamDeckAction.skip
+        guard let service = songRequestService else {
+            return .failure(action.rawValue, "unavailable")
+        }
+        guard !service.isStartingPlayback, !service.isNativeClearInFlight else {
+            return .failure(action.rawValue, "busy")
+        }
+        if let current = service.queue.nowPlaying {
+            return await service.skipPlayingRequest(current)
+                ? .success(action) : .failure(action.rawValue, "music")
+        }
+        if !service.queue.isEmpty {
+            switch await service.skip() {
+            case .started: return .success(action)
+            case .busy: return .failure(action.rawValue, "busy")
+            case .drained, .retained: return .failure(action.rawValue, "music")
+            }
+        }
+        do { try await service.musicController.skipToNext() } catch {
+            return .failure(action.rawValue, "music")
+        }
+        return .success(action)
     }
 
     /// Gathers current queue counts + connection health and pushes the Stream
