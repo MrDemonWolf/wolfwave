@@ -234,7 +234,7 @@ jobs:
           # inline as the appcast <description>, so Sparkle renders the notes
           # in-dialog. The "Developer" section is dropped and the notes footer
           # links to the full web changelog. See scripts/release-notes.mjs.
-          bun scripts/release-notes.mjs "$VERSION" "builds/${DMG_NAME%.dmg}.html"
+          bun scripts/release-notes.mjs "$VERSION" "builds/${DMG_NAME%.dmg}.html" "$RUNNER_TEMP/release-notes.md"
           ls -l "builds/${DMG_NAME%.dmg}.html"
 
       - name: Generate Sparkle appcast
@@ -271,13 +271,13 @@ jobs:
               exit 1
             fi
 
-            gh release edit "$TAG" --title "WolfWave v$VERSION"
+            gh release edit "$TAG" --title "WolfWave v$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
             gh release upload "$TAG" "builds/$DMG_NAME" "builds/appcast.xml" --clobber
           else
             gh release create "$TAG" \
               "builds/$DMG_NAME" "builds/appcast.xml" \
               --title "WolfWave v$VERSION" \
-              --generate-notes --verify-tag --draft
+              --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag --draft
           fi
 
       - name: Cleanup keychain

@@ -76,6 +76,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Discord shows one-character song titles.** A song named "X", for example, now keeps its title in your Discord activity.
 - **Twitch reconnect.** Renew access with the same account while channel-point requests are waiting. Confirmed sign-out refunds waiting paid requests, and WolfWave explains when they block a channel switch.
 - **Local history retention.** Importing settings or syncing with iCloud leaves each Mac’s listening-history retention alone.
 - **Recover settings from before iCloud sync.** WolfWave saves a local copy before applying its first incoming cloud settings. Open Restore Pre-Sync Backup in Advanced to review it.

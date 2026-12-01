@@ -10,11 +10,11 @@
 //  picks it up automatically.
 //
 //  The "Developer" subsection is dropped: the update dialog is for users, and
-//  the full developer notes stay on the web changelog (linked in the footer and
-//  via Sparkle's full-release-notes link).
+//  contributor notes stay in the repository changelog. An optional third path
+//  writes the same user-facing section as Markdown for the GitHub release.
 //
 //  Usage:
-//    node scripts/release-notes.mjs <version> [outputPath]
+//    node scripts/release-notes.mjs <version> [outputPath] [githubNotesPath]
 //
 //  Dependency-free ESM. Runs on the plain `node` preinstalled on the macOS CI
 //  runner (and on `bun` locally). The CHANGELOG markdown is a constrained subset
@@ -35,7 +35,7 @@ const version = process.argv[2];
 const outputPath = process.argv[3] ?? `WolfWave-${version}.html`;
 
 if (!version) {
-  console.error("usage: release-notes.mjs <version> [outputPath]");
+  console.error("usage: release-notes.mjs <version> [outputPath] [githubNotesPath]");
   process.exit(1);
 }
 
@@ -43,7 +43,7 @@ if (!version) {
 const CHANGELOG_URL = process.env.CHANGELOG_PATH
   ? process.env.CHANGELOG_PATH
   : new URL("../CHANGELOG.md", import.meta.url);
-/** Target of the footer link in the in-app notes (the `### Developer` block is stripped, so the web changelog is the full record). */
+/** Target of the footer link in the in-app notes. */
 const FULL_CHANGELOG_URL = "https://wolfwave.mrdemonwolf.dev/docs/changelog";
 
 // MARK: - Extract the version's section
@@ -292,6 +292,9 @@ let section = extractSection(markdown, version);
 
 let html;
 if (!section) {
+  if (process.argv[4]) {
+    throw new Error(`Missing CHANGELOG.md section for release ${version}`);
+  }
   console.warn(
     `release-notes: no "## [${version}]" section in CHANGELOG.md. Writing fallback notes.`
   );
@@ -299,6 +302,9 @@ if (!section) {
 } else {
   section = stripDeveloperSection(section);
   html = document(version, renderBlocks(section));
+  if (process.argv[4]) {
+    writeFileSync(process.argv[4], section.join("\n").trim() + "\n", "utf8");
+  }
 }
 
 writeFileSync(outputPath, html, "utf8");
