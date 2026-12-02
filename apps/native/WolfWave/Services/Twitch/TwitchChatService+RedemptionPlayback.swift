@@ -67,6 +67,7 @@ extension TwitchChatService {
 
     /// Removes only waiting songs covered by the sign-out confirmation. The
     /// queue decides whether removal or a concurrent playback commit won.
+    /// Adds every removed song to ``signOutRefundedRequestCount``.
     func refundWaitingRequestsForSignOut() async {
         guard let service = songRequestService else { return }
         let held = queuedRedemptionIntakeIDs
@@ -78,6 +79,7 @@ extension TwitchChatService {
                 return queue.removeWaiting(id: item.id)?.channelPointRedemption
             }
         }
+        signOutRefundedRequestCount += removed.count
         for redemption in removed {
             settleQueuedRedemption(redemptionID: redemption.redemptionID, rewardID: redemption.rewardID, played: false)
         }

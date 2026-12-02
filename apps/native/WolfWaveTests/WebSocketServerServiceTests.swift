@@ -223,4 +223,78 @@ final class WebSocketServerServiceTests: XCTestCase {
         XCTAssertFalse(acceptedDuplicate, "An identical artwork result must be a no-op")
     }
 
+    // MARK: - Widget HTTP Lifecycle
+
+    /// Two distinct free ports from the kernel. Both throwaway widget servers
+    /// stay bound until both ports are read, so the kernel can't hand back the
+    /// same port twice, then both are stopped.
+    private func twoFreeWidgetPorts() async throws -> (UInt16, UInt16) {
+        let first = WidgetHTTPService(port: 0)
+        let second = WidgetHTTPService(port: 0)
+        defer {
+            first.stop()
+            second.stop()
+        }
+        first.start()
+        second.start()
+        try await first.ready()
+        try await second.ready()
+        return (try XCTUnwrap(first.boundPort), try XCTUnwrap(second.boundPort))
+    }
+
+    /// The widget HTTP server follows the WebSocket listener, not `.listening`.
+    /// `startServer` enables it in the same actor turn that creates the
+    /// listener, so it is already up while the listener is still `.starting`.
+    /// Starting again (server or widget) reuses it, a port change while running
+    /// rebinds, stopping takes it down, and a port change while stopped leaves
+    /// it down. Ports come from the kernel, so nothing machine-global is bound.
+    func testWidgetHTTPFollowsListenerLifecycle() async throws {
+        let store = DefaultsStore.store
+        let keys = AppConstants.UserDefaults.self
+        let savedPort = store.object(forKey: keys.widgetPort)
+        let savedEnabled = store.object(forKey: keys.widgetHTTPEnabled)
+        defer {
+            store.set(savedPort, forKey: keys.widgetPort)
+            store.set(savedEnabled, forKey: keys.widgetHTTPEnabled)
+        }
+        let (widgetPort, movedPort) = try await twoFreeWidgetPorts()
+        store.set(Int(widgetPort), forKey: keys.widgetPort)
+        store.set(true, forKey: keys.widgetHTTPEnabled)
+        let service = WebSocketServerService(port: 0)
+
+        // No listener yet: the widget server waits for the next server start.
+        await service.setWidgetHTTPEnabled(true)
+        let beforeStart = await service.widgetHTTPPort
+        XCTAssertNil(beforeStart)
+
+        await service.setEnabled(true)
+        let started = await service.widgetHTTPPort
+        XCTAssertEqual(started, widgetPort, "startServer must bring the widget server up with the listener")
+        let original = await service.widgetHTTP
+        XCTAssertNotNil(original)
+
+        // Starting while already started is a no-op for both servers.
+        await service.setEnabled(true)
+        await service.setWidgetHTTPEnabled(true)
+        let afterRestart = await service.widgetHTTP
+        XCTAssertTrue(afterRestart === original, "a second start must not replace the running widget server")
+
+        await service.updateWidgetPort(movedPort)
+        let moved = await service.widgetHTTPPort
+        let rebound = await service.widgetHTTP
+        XCTAssertEqual(moved, movedPort)
+        XCTAssertNotNil(rebound)
+        XCTAssertFalse(rebound === original, "a port change must rebind the widget server")
+
+        await service.setEnabled(false)
+        let stoppedPort = await service.widgetHTTPPort
+        let stoppedServer = await service.widgetHTTP
+        XCTAssertNil(stoppedPort)
+        XCTAssertNil(stoppedServer)
+
+        await service.updateWidgetPort(widgetPort)
+        let stillStopped = await service.widgetHTTPPort
+        XCTAssertNil(stillStopped, "a port change while stopped must not start the widget server")
+    }
+
 }

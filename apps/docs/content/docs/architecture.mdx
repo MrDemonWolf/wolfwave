@@ -66,7 +66,7 @@ WolfWave/
 │   │                      #   UI support      UserFacingError, StreamerMode, SettingsDeepLink,
 │   │                      #                   SettingsNavigation, TwitchMenuState, UITestMode, WidgetLink
 │   │                      #   AppDelegate+*   MenuBar, MenuSections, DockMenu, Services, Notifications,
-│   │                      #                   TwitchTokenValidation, Windows, StreamDeck
+│   │                      #                   TwitchTokenValidation, TwitchMenu, Windows, StreamDeck
 │   ├── DesignSystem/      # Tokens.generated.swift (DSColor, DSFont, DSSpace, …)
 │   └── ListeningHistory/  # Play log store, records, lifetime tally
 ├── Monitors/              # AppleMusicSource + PlaybackSourceDelegate
@@ -216,7 +216,7 @@ Shows "Listening to WolfWave" on your Discord profile.
 - **Local IPC socket** at `$TMPDIR/discord-ipc-{0..9}`. No bot token, no server.
 - **Album art** URLs come from the shared `ArtworkService` (iTunes Search API), cached in memory and in `Application Support/WolfWave/Cache/artwork-links.json`. `ArtworkImageLoader` keeps the displayed bitmap while its replacement downloads through the shared URLSession cache. General and Discord previews crossfade resolved replacements, reject stale responses, and use a placeholder for completed misses. Reduce Motion uses an immediate replacement.
 - **Auto-reconnect** with back-off when Discord quits or restarts.
-- **Sandbox-friendly** through SBPL entitlements.
+- **Sandbox-compatible.** Runs in the App Sandbox from 2.2.0, with an SBPL entitlement for the Discord socket.
 - Payloads are built by the pure `DiscordPresenceBuilder`.
 
 #### Paused state

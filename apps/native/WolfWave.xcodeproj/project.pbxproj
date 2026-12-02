@@ -41,6 +41,7 @@
 			membershipExceptions = (
 				Config.Debug.xcconfig,
 				Config.xcconfig,
+				"container-migration.plist",
 				Info.plist,
 			);
 			target = D40965C92F0F906C00B292B6 /* WolfWave */;
@@ -134,6 +135,7 @@
 				D40965C62F0F906C00B292B6 /* Sources */,
 				D40965C72F0F906C00B292B6 /* Frameworks */,
 				D40965C82F0F906C00B292B6 /* Resources */,
+				5C591C5ABB9C997C40A4E4C9 /* Copy Container Migration (Release only) */,
 			);
 			buildRules = (
 			);
@@ -266,6 +268,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		5C591C5ABB9C997C40A4E4C9 /* Copy Container Migration (Release only) */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/WolfWave/container-migration.plist",
+			);
+			name = "Copy Container Migration (Release only)";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/container-migration.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# container-migration.plist moves an unsandboxed install's data into the sandbox\n# container on first launch. Ship it in Release only: in Debug it would move a\n# real install's data into the WolfWave Dev container. It is excluded from the\n# synchronized group, so this phase is the only way it reaches the bundle.\nif [ \"${CONFIGURATION}\" = \"Release\" ]; then\n  cp \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\nelse\n  rm -f \"${SCRIPT_OUTPUT_FILE_0}\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		D40965C62F0F906C00B292B6 /* Sources */ = {

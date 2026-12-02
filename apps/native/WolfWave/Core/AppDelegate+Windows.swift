@@ -120,9 +120,40 @@ extension AppDelegate {
     /// "visible" window.
     private var hasOpenAppWindow: Bool {
         NSApp.windows.contains { window in
-            window.canBecomeKey && (window.isVisible || window.isMiniaturized) &&
-                (window.level == .normal || window.level == .floating)
+            Self.countsAsOpenAppWindow(
+                canBecomeKey: window.canBecomeKey,
+                isVisible: window.isVisible,
+                isMiniaturized: window.isMiniaturized,
+                level: window.level
+            )
         }
+    }
+
+    /// Whether a window with these properties keeps the app `.regular` in
+    /// Menu Bar Only mode.
+    ///
+    /// Pure so the rule is unit-testable without driving real windows.
+    /// - A window must be able to become key, which excludes windows that can
+    ///   never take focus (borderless overlays and other non-activating chrome).
+    /// - It must be on screen or minimized. A minimized window is not visible,
+    ///   but dropping to `.accessory` would remove it from the Dock and Cmd-Tab,
+    ///   so it could never be restored.
+    /// - Its level must be `.normal` or `.floating`. The floating level is the
+    ///   always-on-top Request Queue window; higher levels (panels, menus,
+    ///   popups) never count.
+    ///
+    /// - Parameters:
+    ///   - canBecomeKey: `NSWindow.canBecomeKey`.
+    ///   - isVisible: `NSWindow.isVisible`.
+    ///   - isMiniaturized: `NSWindow.isMiniaturized`.
+    ///   - level: `NSWindow.level`.
+    static func countsAsOpenAppWindow(
+        canBecomeKey: Bool,
+        isVisible: Bool,
+        isMiniaturized: Bool,
+        level: NSWindow.Level
+    ) -> Bool {
+        canBecomeKey && (isVisible || isMiniaturized) && (level == .normal || level == .floating)
     }
 
     /// Sets activation policy and status item visibility based on the given mode.

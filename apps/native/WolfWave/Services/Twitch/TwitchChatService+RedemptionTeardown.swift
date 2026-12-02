@@ -98,9 +98,44 @@ extension TwitchChatService {
             && channelOwnershipGeneration == generation
     }
 
+    /// Re-reconciles the managed reward after a teardown paused it and then
+    /// aborted, so viewers can redeem again on the session that stays signed in.
+    ///
+    /// The reconcile runs in a new task, under its own setup lease, once the
+    /// aborted teardown has returned and released its quiesce fence. It is
+    /// skipped (the reward stays paused) when a newer join, leave, or
+    /// reconnect has taken over since `ownershipGeneration` and
+    /// `connectionGeneration` were captured, while another teardown is still
+    /// quiescing, or when redemption storage is unsafe for intake.
+    ///
+    /// - Parameters:
+    ///   - ownershipGeneration: `channelOwnershipGeneration` when the aborted
+    ///     teardown began.
+    ///   - connectionGeneration: `connectionGeneration` when the aborted
+    ///     teardown began.
+    private func reopenManagedRewardAfterAbortedTeardown(
+        ownershipGeneration: UInt64,
+        connectionGeneration expectedConnectionGeneration: UInt64
+    ) {
+        Task {
+            guard channelOwnershipGeneration == ownershipGeneration,
+                  connectionGeneration == expectedConnectionGeneration,
+                  !eventSubTeardownQuiescing.value,
+                  redemptionStorageIsSafeForCredentialTeardown() else { return }
+            await refreshRedemptionSubscriptions()
+        }
+    }
+
     /// Waits for live intake to record an outcome, then replays and drains the
     /// durable work for one broadcaster. Polling task ownership keeps this
     /// boundary bounded even when a network worker is sleeping or wedged.
+    ///
+    /// - Parameters:
+    ///   - broadcasterID: The account whose paid work must settle.
+    ///   - refundWaitingRequests: Removes and refunds songs still waiting to
+    ///     play, after live intake settles and before the replay.
+    ///   - timeout: One budget shared by the live-intake wait and the drain.
+    /// - Returns: `true` when no paid work is left for `broadcasterID`.
     func settleRedemptionWorkBeforeCredentialTeardown(
         broadcasterID: String,
         refundWaitingRequests: Bool = false,
@@ -176,7 +211,24 @@ extension TwitchChatService {
             }
         }
         replayPendingBitsEvents()
+        return await drainPersistedRedemptionWorkBeforeCredentialTeardown(
+            broadcasterID: broadcasterID,
+            deadline: deadline)
+    }
 
+    /// Polls until every replayed paid-event worker for `broadcasterID` has
+    /// finished and nothing is left in the outbox, the shared `deadline`
+    /// passes, or the task is cancelled. This is the last step of
+    /// ``settleRedemptionWorkBeforeCredentialTeardown(broadcasterID:refundWaitingRequests:timeout:)``,
+    /// run after the replay has woken the durable work.
+    ///
+    /// - Returns: `true` only when no work remains. `false` when an item is
+    ///   left with no worker to finish it, on timeout, or on cancellation.
+    private func drainPersistedRedemptionWorkBeforeCredentialTeardown(
+        broadcasterID: String,
+        deadline: ContinuousClock.Instant
+    ) async -> Bool {
+        let clock = ContinuousClock()
         while true {
             let pendingItems = redemptionResolutionOutbox.pendingItems().filter {
                 $0.broadcasterID == broadcasterID
@@ -286,15 +338,9 @@ extension TwitchChatService {
                     broadcasterID: credentials.broadcasterID,
                     generation: teardownGeneration)
                 if rewardWasPaused {
-                    // Reconcile under a new setup lease after this teardown
-                    // returns. Keep the reward closed if intake is unsafe.
-                    Task {
-                        guard channelOwnershipGeneration == teardownGeneration,
-                              connectionGeneration == teardownConnectionGeneration,
-                              !eventSubTeardownQuiescing.value,
-                              redemptionStorageIsSafeForCredentialTeardown() else { return }
-                        await refreshRedemptionSubscriptions()
-                    }
+                    reopenManagedRewardAfterAbortedTeardown(
+                        ownershipGeneration: teardownGeneration,
+                        connectionGeneration: teardownConnectionGeneration)
                 }
             }
         }

@@ -68,8 +68,8 @@ Most of these are called by the `Makefile` or a workflow, so you rarely run them
 | `scripts/generate-app-icons.ts` | Derives `AppIcon-Dev.icon` from `AppIcon.icon` | `make icons` |
 | `scripts/generate-about-icons.sh` | Renders the About window's icon PNGs from the Icon Composer files | By hand |
 | `scripts/generate-dmg-background.swift` | Draws the DMG background PNGs in `assets/` | By hand |
-| `scripts/release-notes.mjs` | Renders one `CHANGELOG.md` section into the HTML Sparkle shows in its update window. Drops `### Developer` | Release |
-| `scripts/codesign-app.sh` | Signs the app inside-out with Developer ID | `make prod-build`, Release, Nightly |
+| `scripts/release-notes.mjs` | Renders one `CHANGELOG.md` section into the HTML Sparkle shows in its update window, and into the Markdown body of the GitHub release. Drops `### Developer`. Fails when the `## [X.Y.Z]` section is missing | Release |
+| `scripts/codesign-app.sh` | Signs the app inside-out with Developer ID, then fails unless the signed app keeps the sandbox and network entitlements, Sparkle's two mach-lookup names, and the container migration manifest | `make prod-build`, Release, Nightly |
 | `scripts/create-dmg.sh` | Builds the styled DMG | `make prod-build`, Release, Nightly |
 | `scripts/notarize-dmg.sh` | Signs, notarizes, staples, and validates the DMG | `make notarize`, Release, Nightly |
 | `scripts/generate-appcast.sh` | Generates and validates the Sparkle appcast | Release, Nightly |
@@ -80,7 +80,7 @@ Most of these are called by the `Makefile` or a workflow, so you rarely run them
 | Workflow | When it runs | What it does |
 |---|---|---|
 | `test.yml` (CI) | Every push to `main` and every pull request | Unit tests, drift checks, widget tests, UI tests, docs build and tests, Stream Deck plugin, SwiftLint, crash-safety, headers, sync, design-system lint |
-| `build_release.yml` | `v*` tag push, or a manual run | Runs the unit tests, then (after approval in the `release` environment) builds, signs, notarizes, embeds release notes in the Sparkle appcast, and uploads the DMG to a **draft** GitHub Release |
+| `build_release.yml` | `v*` tag push, or a manual run | Runs the unit tests, then (after approval in the `release` environment) checks the `CHANGELOG.md` section, builds, signs, notarizes, embeds release notes in the Sparkle appcast, and uploads the DMG to a **draft** GitHub Release whose body is that section plus GitHub's generated notes |
 | `update_homebrew.yml` | After a release is published | After approval in the `homebrew-tap` environment, opens a PR bumping the Homebrew cask |
 | `docs.yml` | Pushes to `main` that change the docs, the design system, or JS tooling, or a published stable release | Deploys this site to GitHub Pages |
 | `nightly.yml` | Daily at 05:00 UTC | Signed build off `main` for the [Nightly channel](/docs/nightly). Skipped when nothing that ships changed |
@@ -130,7 +130,7 @@ git push origin vX.Y.Z
 ```
 
 1. The workflow runs the unit tests, then waits for manual approval in the `release` environment.
-2. It uploads to a draft release. Rerunning updates the draft; it never replaces a published release.
+2. It checks the `## [X.Y.Z]` section in `CHANGELOG.md` before building, so a missing section fails before the build, signing, and notarization. It then uploads to a draft release whose body is that section (without `### Developer`) followed by GitHub's generated notes. Rerunning updates the draft's title and files but keeps its body, including any hand edits; to pick up a CHANGELOG fix, delete the draft and rerun. It never replaces a published release.
 3. Review the draft and publish it.
 4. Publishing starts the Homebrew cask PR (it waits for approval in the `homebrew-tap` environment) and a docs redeploy.
 5. Right after the release lands, bump `MARKETING_VERSION` to the next version, open a new `## [X.Y.Z] - Unreleased` block in both changelogs, and move the example nightly version in `nightly.mdx`. Until you do, every nightly claims the version you just shipped.

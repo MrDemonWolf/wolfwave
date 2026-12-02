@@ -42,8 +42,16 @@ extension NSUbiquitousKeyValueStore: SettingsSyncStore {
 /// Reuses `SettingsBackupService` wholesale: the cloud copy is byte-for-byte
 /// the same JSON an Export writes, so the exportable / account-linked /
 /// runtime key classification is the sync boundary too. Accounts and tokens
-/// never leave the Mac. Twitch is never auto-reconnected on a pull. Before
-/// applying incoming settings for the first time, save a local recovery copy.
+/// never leave the Mac. Twitch is never auto-reconnected on a pull.
+///
+/// Recovery copy: before this Mac applies a cloud payload and no recovery file
+/// exists yet, the current local settings are saved to `recoveryBackupURL`. The
+/// first file wins and is never refreshed. On a fresh setup it holds the
+/// settings from before any sync. A Mac that already synced on a build without
+/// this copy (2.2.0 nightlies before it shipped) gets it before its next
+/// incoming change, so it may already include synced values. If the copy can't
+/// be written, the cloud payload is not applied and local pushes stay paused;
+/// the next local change, iCloud change, or start-up re-check retries.
 ///
 /// Conflict rule: last write wins on the whole blob, ordered by
 /// `SettingsBackup.exportedAt`. The newest timestamp this Mac pushed or applied
@@ -66,7 +74,13 @@ final class SettingsSyncService {
     /// KVS key holding the encoded `SettingsBackup`.
     static let payloadKey = "settings.v1"
 
-    /// The importable copy of this Mac's preferences from before its first pull.
+    /// Posted on the service's notification center (`object` is the service)
+    /// right after the recovery copy is written, so the Advanced pane can show
+    /// its restore button without polling the disk.
+    static let recoveryBackupSavedNotification = Notification.Name("SettingsSyncService.recoveryBackupSaved")
+
+    /// The importable copy of this Mac's preferences, saved before it first
+    /// applied a cloud payload. See the type's "Recovery copy" notes.
     static var defaultRecoveryBackupURL: URL {
         AppContainer.directory("Backups").appending(path: "wolfwave-settings-before-icloud.json")
     }
@@ -99,7 +113,13 @@ final class SettingsSyncService {
     private var isApplying = false
     /// During the first startup reconciliation, local defaults changes wait
     /// for iCloud to deliver its initial payload before scheduling an upload.
+    /// Also set while a newer cloud payload is blocked on the recovery copy.
     private var awaitingInitialCloud = false
+    /// Set when the last pull skipped a newer cloud payload because the recovery
+    /// copy could not be saved. While set, a local change retries the pull
+    /// (debounced) instead of being dropped, so sync isn't stalled until an
+    /// iCloud change or a relaunch. Cleared once a pull applies.
+    private(set) var isWaitingForRecoveryBackup = false
 
     /// Whether mirroring is running (observers installed).
     private(set) var isEnabled = false
@@ -172,13 +192,22 @@ final class SettingsSyncService {
         do {
             try saveRecoveryBackupIfNeeded()
         } catch {
+            // Never apply over local settings without the recovery copy. Pause
+            // pushes too, so this Mac can't overwrite the newer cloud copy it
+            // hasn't applied; the next sync opportunity retries the pull, see
+            // `schedulePush()`.
+            awaitingInitialCloud = true
+            isWaitingForRecoveryBackup = true
             Log.error(
-                "SettingsSync: cloud settings skipped because the local recovery backup could not be saved",
-                category: .app
+                "SettingsSync: cloud settings skipped because the local recovery backup could not be saved; "
+                    + "will retry on the next change",
+                category: .app,
+                fields: ["error": error.localizedDescription]
             )
             return false
         }
 
+        isWaitingForRecoveryBackup = false
         isApplying = true
         defer { isApplying = false }
         let summary = await backup.apply(
@@ -295,18 +324,39 @@ final class SettingsSyncService {
         pendingPush = nil
         pullTask?.cancel()
         pullTask = nil
+        isWaitingForRecoveryBackup = false
     }
 
     /// Restarts the debounce timer for a push. Ignored while a pull is writing
     /// defaults, so an applied cloud payload isn't echoed back. Initial
     /// reconciliation handles changes made before iCloud delivers its copy.
+    /// While a pull is blocked on the recovery copy, the change retries that
+    /// pull instead (see ``isWaitingForRecoveryBackup``).
     private func schedulePush() {
-        guard isEnabled, !isApplying, !awaitingInitialCloud else { return }
+        guard isEnabled, !isApplying else { return }
+        if awaitingInitialCloud {
+            if isWaitingForRecoveryBackup { scheduleRecoveryRetry() }
+            return
+        }
         pendingPush?.cancel()
         pendingPush = Task { [weak self, debounce] in
             try? await Task.sleep(for: debounce)
             guard !Task.isCancelled else { return }
             self?.push()
+        }
+    }
+
+    /// Retries the reconcile after a local change while a pull is blocked on
+    /// the recovery copy. Debounced like a push, and run as ``pullTask`` (not
+    /// ``pendingPush``) so `flush()` on quit can never push this Mac's copy
+    /// over the unapplied, newer cloud payload. Replaces any pending pull.
+    private func scheduleRecoveryRetry() {
+        pullTask?.cancel()
+        pullTask = Task { [weak self, debounce] in
+            try? await Task.sleep(for: debounce)
+            guard !Task.isCancelled else { return }
+            Log.info("SettingsSync: retrying the cloud pull blocked by the recovery backup", category: .app)
+            await self?.handleExternalChange()
         }
     }
 
@@ -343,7 +393,12 @@ final class SettingsSyncService {
         push()
     }
 
-    /// Keep the original recovery file across future syncs and relaunches.
+    /// Writes the recovery copy unless one already exists. The original file is
+    /// kept across later pulls and relaunches. Posts
+    /// ``recoveryBackupSavedNotification`` after a new write.
+    ///
+    /// - Throws: When the backup can't be built, its folder can't be created,
+    ///   or the file can't be written.
     private func saveRecoveryBackupIfNeeded() throws {
         let files = FileManager.default
         var isDirectory: ObjCBool = false
@@ -355,6 +410,7 @@ final class SettingsSyncService {
         try files.createDirectory(
             at: recoveryBackupURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: recoveryBackupURL, options: .atomic)
+        center.post(name: Self.recoveryBackupSavedNotification, object: self)
     }
 
     /// Records `date` as the newest payload this Mac has pushed or applied.

@@ -136,6 +136,31 @@ final class DiscordPresenceBuilderTests: WolfWaveTestCase {
         XCTAssertEqual(activity["details"] as? String, "X\u{200B}")
     }
 
+    /// Every padded field goes through the same 2-character minimum, not only
+    /// the title: a one-character artist (`state`) or album (`large_text`)
+    /// would otherwise make Discord reject the whole activity.
+    func testOneCharacterArtistAndAlbumRemainVisible() {
+        let activity = DiscordPresenceBuilder.buildActivity(
+            track: "Song", artist: " Y ", album: "\tZ\n", artworkURL: nil,
+            duration: 0, elapsed: 0, appleMusicURL: nil, songLinkURL: nil,
+            defaults: defaults, now: Date())
+        XCTAssertEqual(activity["state"] as? String, "Y\u{200B}")
+        XCTAssertEqual((activity["assets"] as? [String: String])?["large_text"], "Z\u{200B}")
+        XCTAssertEqual(activity["details"] as? String, "Song")
+    }
+
+    /// Whitespace-only metadata omits the key instead of sending a bare
+    /// zero-width space (or blank text) that Discord would reject.
+    func testWhitespaceOnlyFieldsAreOmitted() {
+        let activity = DiscordPresenceBuilder.buildActivity(
+            track: "   ", artist: " \n ", album: "\t", artworkURL: nil,
+            duration: 0, elapsed: 0, appleMusicURL: nil, songLinkURL: nil,
+            defaults: defaults, now: Date())
+        XCTAssertNil(activity["details"])
+        XCTAssertNil(activity["state"])
+        XCTAssertNil((activity["assets"] as? [String: String])?["large_text"])
+    }
+
     func testPreviewOmitsButtonWithInvalidURL() {
         XCTAssertNil(DiscordSettingsView.previewButton(index: 1, url: "javascript:alert(1)", defaults: defaults))
         XCTAssertNil(DiscordSettingsView.previewButton(index: 1, url: nil, defaults: defaults))

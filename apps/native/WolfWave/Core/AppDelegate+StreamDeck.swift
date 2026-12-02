@@ -45,7 +45,8 @@ extension AppDelegate {
     /// Failure reasons are short tokens the plugin renders on the key:
     /// `unavailable` (the backing service does not exist yet), `music`
     /// (playback could not change), `busy` (a playback transition is underway),
-    /// `empty` (nothing to act on),
+    /// `empty` (nothing to act on, including a `skip` whose remaining requests
+    /// were all unplayable and the queue drained),
     /// `full` (`approve_next` with the live request queue at its cap),
     /// `twitch` (not connected to chat), and `playlist-clear-failed`
     /// (`clear_queue` cleared the request queue but not the WolfWave Requests
@@ -126,9 +127,7 @@ extension AppDelegate {
                 return .failure(action.rawValue, "unavailable")
             }
             guard service.queue.nowPlaying != nil else { return .failure(action.rawValue, "empty") }
-            guard !service.isStartingPlayback, !service.isNativeClearInFlight else {
-                return .failure(action.rawValue, "busy")
-            }
+            if let busy = playbackBusyFailure(service, action: action) { return busy }
             return await service.rejectCurrent() != nil
                 ? .success(action) : .failure(action.rawValue, "music")
 
@@ -160,14 +159,30 @@ extension AppDelegate {
         }
     }
 
+    /// The `busy` failure ack for an action that must not interleave with a
+    /// playback transition, or `nil` when the service is free to act.
+    ///
+    /// Single guard for every Stream Deck action that mutates Music.app through
+    /// the request service, so they all report `busy` for the same condition
+    /// (``SongRequestService/isPlaybackTransitioning``) instead of acking success
+    /// or a misleading `music` while a transition is underway.
+    private func playbackBusyFailure(_ service: SongRequestService, action: StreamDeckAction) -> CommandAck? {
+        service.isPlaybackTransitioning ? .failure(action.rawValue, "busy") : nil
+    }
+
+    /// Runs the Stream Deck `skip` action.
+    ///
+    /// Order of intent: a playing request is skipped target-bound; otherwise the
+    /// next queued request starts; otherwise Music's own queue advances.
+    /// A queue that drained while skipping reports `empty` and a head kept for a
+    /// retry reports `music`, so the key never shows a Music error for a queue
+    /// that simply ran out.
     private func performStreamDeckSkip() async -> CommandAck {
         let action = StreamDeckAction.skip
         guard let service = songRequestService else {
             return .failure(action.rawValue, "unavailable")
         }
-        guard !service.isStartingPlayback, !service.isNativeClearInFlight else {
-            return .failure(action.rawValue, "busy")
-        }
+        if let busy = playbackBusyFailure(service, action: action) { return busy }
         if let current = service.queue.nowPlaying {
             return await service.skipPlayingRequest(current)
                 ? .success(action) : .failure(action.rawValue, "music")
@@ -176,7 +191,8 @@ extension AppDelegate {
             switch await service.skip() {
             case .started: return .success(action)
             case .busy: return .failure(action.rawValue, "busy")
-            case .drained, .retained: return .failure(action.rawValue, "music")
+            case .drained: return .failure(action.rawValue, "empty")
+            case .retained: return .failure(action.rawValue, "music")
             }
         }
         do { try await service.musicController.skipToNext() } catch {

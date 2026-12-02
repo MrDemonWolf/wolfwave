@@ -100,3 +100,50 @@ struct SettingsWindowConfiguratorTests {
         return (window, split)
     }
 }
+
+/// The Menu Bar Only rule for "an app window is open", which decides whether the app stays
+/// `.regular` (Dock icon, Cmd-Tab, main menu) or drops to `.accessory`. Tested as a pure
+/// truth table so it never has to drive real windows or the activation policy.
+@MainActor
+struct MenuOnlyOpenWindowTests {
+    /// Window levels the rule distinguishes. A plain enum so test arguments stay `Sendable`.
+    enum LevelKind: Sendable {
+        case normal, floating, modalPanel
+
+        var level: NSWindow.Level {
+            switch self {
+            case .normal: return .normal
+            case .floating: return .floating
+            case .modalPanel: return .modalPanel
+            }
+        }
+    }
+
+    @Test(
+        "A window counts only when key-capable, on screen or minimized, and normal or floating",
+        arguments: [
+            // canBecomeKey, isVisible, isMiniaturized, level, expected
+            (true, true, false, LevelKind.normal, true),
+            (true, true, false, LevelKind.floating, true),
+            (true, false, true, LevelKind.normal, true),
+            (true, false, true, LevelKind.floating, true),
+            (true, false, false, LevelKind.normal, false),
+            (true, false, false, LevelKind.floating, false),
+            (false, true, false, LevelKind.normal, false),
+            (false, false, true, LevelKind.floating, false),
+            (true, true, false, LevelKind.modalPanel, false),
+            (true, false, true, LevelKind.modalPanel, false)
+        ]
+    )
+    func truthTable(
+        canBecomeKey: Bool, isVisible: Bool, isMiniaturized: Bool, kind: LevelKind, expected: Bool
+    ) {
+        let result = AppDelegate.countsAsOpenAppWindow(
+            canBecomeKey: canBecomeKey,
+            isVisible: isVisible,
+            isMiniaturized: isMiniaturized,
+            level: kind.level
+        )
+        #expect(result == expected)
+    }
+}

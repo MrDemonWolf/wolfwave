@@ -359,6 +359,11 @@ struct AdvancedSettingsView: View {
     @AppStorage(AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt)
     private var iCloudSettingsSyncLastAppliedAt = 0.0
 
+    /// Whether iCloud sync's local recovery copy exists, which shows the
+    /// Restore Pre-Sync Backup button. Kept in state so `body` never touches
+    /// the disk; see `refreshPreSyncBackupAvailability()` for when it updates.
+    @State var hasPreSyncBackup = false
+
     /// "Last synced …" once a sync has been applied while enabled, otherwise
     /// the explainer line.
     private var iCloudSyncSubtitle: String {
@@ -369,7 +374,8 @@ struct AdvancedSettingsView: View {
         return "Last synced \(date.formatted(date: .abbreviated, time: .shortened))."
     }
 
-    /// iCloud sync toggle plus file Export / Import. Import goes through
+    /// iCloud sync toggle plus file Export / Import, and Restore Pre-Sync Backup
+    /// once sync has saved its recovery copy. Import goes through
     /// `chooseImportFile` → `loadImportFile` → `SettingsImportSheet` →
     /// `applyImport`, and every failure lands in one of the alerts here.
     @ViewBuilder
@@ -412,14 +418,31 @@ struct AdvancedSettingsView: View {
                         accessibilityIdentifier: "importSettingsButton"
                     )
                 }
-            }
-            if FileManager.default.fileExists(atPath: SettingsSyncService.defaultRecoveryBackupURL.path) {
-                Button("Restore Pre-Sync Backup", action: restorePreSyncBackup)
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("restorePreSyncBackupButton")
+                if hasPreSyncBackup {
+                    GridRow {
+                        // VoiceOver label is the title (set by ActionGridButton).
+                        ActionGridButton(
+                            title: "Restore Pre-Sync Backup",
+                            systemImage: "clock.arrow.circlepath",
+                            action: restorePreSyncBackup,
+                            accessibilityIdentifier: "restorePreSyncBackupButton"
+                        )
+                        .accessibilityHint(
+                            "Opens a review of the copy of this Mac's settings saved before iCloud settings "
+                                + "were applied. Nothing changes until you confirm."
+                        )
+                        .gridCellColumns(2)
+                    }
+                }
             }
         }
         .cardStyle()
+        .onAppear { refreshPreSyncBackupAvailability() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: SettingsSyncService.recoveryBackupSavedNotification)
+        ) { _ in
+            refreshPreSyncBackupAvailability()
+        }
         .sheet(isPresented: $showingImportSheet) {
             if let backup = pendingBackup {
                 SettingsImportSheet(

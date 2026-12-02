@@ -69,7 +69,7 @@ Errors that can come back for any action:
 | `action` | Effect | Fail `error` |
 |---|---|---|
 | `play_pause` | Apple Music play/pause | `unavailable` / `music` |
-| `skip` | Advance the request queue, or skip to the next Music track when the request queue is idle | `unavailable` / `busy` / `music` |
+| `skip` | Advance the request queue, or skip to the next Music track when the request queue is idle | `unavailable` / `busy` / `empty` / `music`. `empty`: every queued request was unplayable and the queue drained. `music`: Music failed or the head request was kept for a retry |
 | `hold_queue` / `resume_queue` | Song-request queue hold on/off | `unavailable` |
 | `approve_next` | Approve the first pending request | `empty` / `full` |
 | `clear_queue` | Clear the request queue, Music.app's queue, and the WolfWave Requests playlist | `unavailable` / `playlist-clear-failed` |

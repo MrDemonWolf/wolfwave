@@ -8,6 +8,17 @@
 
 import Foundation
 
+/// Held requests chat has already been told are blocked by a full queue.
+///
+/// Keeps ``SongRequestService/approve(id:)`` from repeating the same chat line
+/// on every press while a request stays blocked (a mashed Stream Deck key, a
+/// double-clicked Approve button). Keyed by request id, which is unique, so one
+/// shared set is safe across service instances. Entries are dropped when the
+/// request is approved, and pruned when it leaves the pending pen another way.
+private enum FullQueueNotices {
+    static var announced: Set<UUID> = []
+}
+
 /// Streamer and chat actions on the live queue: skip, vote-skip, clear,
 /// boost, and the approval holding pen.
 extension SongRequestService {
@@ -29,7 +40,7 @@ extension SongRequestService {
         guard !Task.isCancelled else { return .retained }
         // Take the playback-transition guard so the auto-advance poll can't
         // interleave a second dequeue across the native playback await.
-        guard !isNativeClearInFlight, !isStartingPlayback else { return .busy }
+        guard !isPlaybackTransitioning else { return .busy }
         isStartingPlayback = true
 
         let result: SkipOutcome
@@ -56,6 +67,18 @@ extension SongRequestService {
         isStartingPlayback = false
         await reconcilePendingClearIfNeeded()
         return result
+    }
+
+    /// True while a playback transition owns Music.app: a request is being
+    /// started (`isStartingPlayback`) or a native clear is running
+    /// (`isNativeClearInFlight`).
+    ///
+    /// The one place that names those flags together. Callers that must not
+    /// interleave a second Music.app mutation (``skip()``, ``skip(target:)``,
+    /// the Stream Deck skip and reject paths) check this, so adding a third
+    /// transition flag means extending this property and nothing else.
+    var isPlaybackTransitioning: Bool {
+        isStartingPlayback || isNativeClearInFlight
     }
 
     /// Notes an observed Music track change before AppDelegate dispatches any
@@ -103,8 +126,7 @@ extension SongRequestService {
     func skip(target: PlaybackTarget) async -> Bool {
         guard !Task.isCancelled,
               target.revision == playbackRevision,
-              !isNativeClearInFlight,
-              !isStartingPlayback
+              !isPlaybackTransitioning
         else {
             return false
         }
@@ -206,8 +228,7 @@ extension SongRequestService {
         let shouldClearPlayer = queue.nowPlaying != nil
             || queue.count > 0
             || queue.pendingCount > 0
-            || isStartingPlayback
-            || isNativeClearInFlight
+            || isPlaybackTransitioning
         playbackGeneration &+= 1
         let generation = playbackGeneration
         pendingClearReconciliationGeneration = nil
@@ -273,21 +294,38 @@ extension SongRequestService {
     /// Approve a held request: move it into the live queue and start it if idle.
     /// No-op (returns `nil`) when the ID is unknown or the queue is full.
     ///
-    /// On a full queue the request stays in the pending pen and chat is
-    /// told it's still pending. On success chat gets an "Approved" line.
+    /// On a full queue the request stays in the pending pen and chat is told
+    /// once that it's still pending; repeat approvals of the same blocked request
+    /// stay quiet, so a mashed key or button can't spam chat. On success chat
+    /// gets an "Approved" line.
     @discardableResult
     func approve(id: UUID) async -> SongRequestItem? {
         guard let (item, added) = queue.approvePending(id: id) else { return nil }
         guard added else {
-            sendChatMessage?("Couldn't queue \"\(item.title)\". The queue is full. Still pending; approve again once there's room.")
+            announceQueueFullOnce(for: item)
             return nil
         }
+        FullQueueNotices.announced.remove(item.id)
         if musicController.isMusicAppRunning, !isHoldEnabled, queue.nowPlaying == nil {
             resetTakeoverTracking()
             await startImmediatelyIfIdle()
         }
         sendChatMessage?("Approved: \"\(item.title)\" by \(item.artist) (requested by \(item.requesterUsername))")
         return item
+    }
+
+    /// Posts the "queue is full" chat line for a blocked approval, at most once
+    /// per held request while it stays blocked.
+    ///
+    /// Also prunes ids of requests that have left the pending pen (declined,
+    /// cleared, or approved another way) so the shared set stays bounded.
+    private func announceQueueFullOnce(for item: SongRequestItem) {
+        FullQueueNotices.announced.formIntersection(queue.pending.map(\.id))
+        guard FullQueueNotices.announced.insert(item.id).inserted else { return }
+        sendChatMessage?(
+            "Couldn't queue \"\(item.title)\". The queue is full. "
+                + "Still pending; approve again once there's room."
+        )
     }
 
     /// Reject a held request and drop it, posting a "Request declined" chat line.
@@ -305,6 +343,12 @@ extension SongRequestService {
     /// Distinct from ``skip()``, which advances playback and says nothing: this
     /// is the streamer rejecting *this request*, and a silent removal reads to
     /// the requester like the bot ate their song.
+    ///
+    /// The chat line goes out after the skip, and only once the skip succeeded,
+    /// so a failed skip never tells chat a request was removed. The order against
+    /// "Now playing" holds because ``skip(target:)`` sends no chat itself, and
+    /// this method resumes straight from it on the MainActor with no suspension
+    /// point, so the poll can't announce the replacement before "Request removed".
     ///
     /// - Returns: The rejected item, or `nil` if playback did not advance.
     @discardableResult

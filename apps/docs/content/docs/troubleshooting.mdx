@@ -84,9 +84,22 @@ Check these in order:
 
 **Message:** "Couldn't sign out of Twitch" or "Couldn't switch Twitch accounts"
 
-**Why:** WolfWave couldn't disconnect from Twitch first. You're still signed in, and nothing was removed.
+**Why:** WolfWave couldn't disconnect from Twitch first. You're still signed in, and nothing was removed. The one exception: if the message says your waiting channel-point requests were already removed, Sign Out took them out of the queue before it failed, and their points are being refunded. **Try Again** finishes signing out.
 
 **Fix:** If the message says you used a different account, reconnect with the original Twitch account. To switch accounts, sign out first. For a temporary failure, click **Try Again**. If the message says macOS wouldn't remove the saved sign-in, see [Couldn't save your Twitch sign-in](#keychain-write-failed).
+
+### Channel-point requests are still waiting [#twitch-paid-requests-waiting]
+
+**Message:** "Channel-point requests are still waiting" or "Couldn't refund waiting requests"
+
+**Why:** Viewers paid channel points for songs that haven't played yet. WolfWave won't leave the channel, switch channels, or replace the account while those requests wait, because it needs the current Twitch sign-in to refund or fulfill them. Nothing was lost and you're still connected. Clicking the **Twitch** row in the menu bar to disconnect, or **Restart Integrations…**, shows the same message in an alert. "Couldn't refund waiting requests" means **Sign Out** stopped before it could refund them, so they're still waiting and you're still signed in.
+
+**Fix:** Pick one:
+
+- **Play or remove them.** Open the Request Queue, then play the songs or remove them. Removed songs are refunded. Then try again.
+- **Sign Out.** In **Settings → Twitch**, **Sign Out** asks you to confirm, then refunds every waiting request and signs you out.
+
+If you saw "Couldn't refund waiting requests", click **Try Again** to run the sign-out again. It refunds them.
 
 ### Couldn't read your saved Twitch sign-in [#twitch-keychain-read-failed]
 
@@ -391,6 +404,19 @@ The panel says **Token format is valid** when the shape is right, and **Connecte
 
 - **"…so nothing was erased."** Twitch couldn't disconnect, or your saved sign-ins couldn't be removed. Click **OK**, then try again. If it keeps failing, restart WolfWave and retry. Still failing? Restart your Mac.
 - **"…your history and logs couldn't be erased."** Your settings and sign-ins are already gone. Click **Relaunch** to finish. If it keeps happening, restart your Mac.
+
+### History or settings look empty after updating to 2.2.0 [#existing-container-after-updating]
+
+**Why:** Starting with 2.2.0, WolfWave runs in the App Sandbox. The first time the sandboxed app launches, macOS moves your WolfWave data (`~/Library/Application Support/WolfWave` and the preferences file) into `~/Library/Containers/com.mrdemonwolf.wolfwave`. macOS only does this when that container doesn't exist yet. If a container is already there, for example from an earlier sandboxed build, nothing is moved and WolfWave starts from what the container holds.
+
+**Fix:** Your old data is still in the old folder.
+
+1. Quit WolfWave.
+2. In Finder, choose **Go → Go to Folder** and open `~/Library/Containers`.
+3. Move `com.mrdemonwolf.wolfwave` somewhere else, such as your Desktop. Don't delete it yet.
+4. Open WolfWave. macOS creates a fresh container and migrates the old data into it.
+
+Check your history and settings. If everything is back, you can delete the folder you moved. If it isn't, quit WolfWave and move the folder back.
 
 ### That backup file won't import [#backup-not-recognized]
 

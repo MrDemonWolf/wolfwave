@@ -586,13 +586,14 @@ extension AppDelegate {
 
     /// Tray action for the Twitch row.
     ///
-    /// When connected it leaves the channel. When not connected it never
-    /// connects from here; it opens the Twitch settings pane, where the
-    /// account and channel needed to join are set up.
+    /// When connected it leaves the channel. When the service refuses (for
+    /// example, paid requests are waiting) an alert says why. When not
+    /// connected it never connects from here; it opens the Twitch settings
+    /// pane, where the account and channel needed to join are set up.
     @objc func toggleTwitchConnection() {
         if twitchService?.currentlyConnected ?? false {
             if let service = twitchService {
-                Task { await service.leaveChannel() }
+                Task { await leaveTwitchChannelFromMenu(service) }
             }
         } else {
             // Connecting requires channel + credentials, open Twitch settings
@@ -845,7 +846,7 @@ extension AppDelegate {
             Task {
                 let credential = await TwitchCredentialStore.shared.loadConnectionSnapshot()
                 guard !Task.isCancelled else { return }
-                guard await twitch.leaveChannel() else {
+                guard await leaveTwitchChannelFromMenu(twitch) else {
                     Log.warn(
                         "AppDelegate: Aborted Twitch restart because channel teardown was not safe",
                         category: .app)
