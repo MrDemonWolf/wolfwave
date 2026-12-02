@@ -61,10 +61,17 @@ manual reinstall is only a shortcut, not the sole escape.
 - **Stable feed (unchanged):** `SUFeedURL` =
   `https://github.com/MrDemonWolf/wolfwave/releases/latest/download/appcast.xml`.
 - **Nightly feed (new):** a single **rolling prerelease** with fixed tag `nightly`.
-  Its assets (`WolfWave-nightly.dmg`, `appcast-nightly.xml`) are re-uploaded every run
-  with `gh release upload nightly --clobber`, so the asset URLs are stable:
+  `appcast-nightly.xml` is re-uploaded every run with `gh release upload nightly --clobber`,
+  so the feed URL is stable. **Revised 2026-12-02:** each run uploads its DMG under its own
+  name, `WolfWave-nightly-<run id>-<run attempt>.dmg`, without `--clobber`, so the archive a
+  cached appcast points at keeps working while the next one uploads. The workflow keeps the
+  newest 7 of those archives and deletes older ones.
   - feed: `https://github.com/MrDemonWolf/wolfwave/releases/download/nightly/appcast-nightly.xml`
-  - dmg:  `https://github.com/MrDemonWolf/wolfwave/releases/download/nightly/WolfWave-nightly.dmg`
+  - dmg:  `https://github.com/MrDemonWolf/wolfwave/releases/download/nightly/WolfWave-nightly-<run id>-<run attempt>.dmg`
+
+  The old fixed-name `WolfWave-nightly.dmg` is no longer uploaded. The prune step does not
+  match it, so it stays frozen at its last build until someone deletes it by hand. Nothing in
+  the repo or the docs links to it; link to the `nightly` release page instead.
 
 Both feeds are signed with the **same** Sparkle EdDSA key (`SPARKLE_PRIVATE_KEY`) and
 the same `SUPublicEDKey` in Info.plist, so the installed app verifies either feed.
@@ -227,7 +234,7 @@ Steps:
    `-showBuildSettings`.)
 4. Import Developer ID cert, build Release (arm64), code-sign inside-out (copy the exact
    step from `build_release.yml`), notarize + staple, build DMG named
-   `WolfWave-nightly.dmg`.
+   `WolfWave-nightly.dmg`. (Superseded: the DMG is now named per run; see Hosting model.)
 5. Generate nightly release notes (reuse `scripts/release-notes.mjs` with a
    "nightly / latest `main`" header, or a short generated changelog from
    `git log <lastNightlySha>..HEAD`).
@@ -247,13 +254,15 @@ Steps:
        --notes "Automated builds off main. Unstable."
    gh release upload nightly \
      builds/WolfWave-nightly.dmg builds/appcast-nightly.xml --clobber
+   # Superseded: nightly.yml now uploads builds/$DMG_NAME (per-run name) without
+   # --clobber, clobbers only the appcast, and prunes all but the newest 7 DMGs.
    # record HEAD sha for the skip-guard
    echo "$(git rev-parse HEAD)" > sha.txt && gh release upload nightly sha.txt --clobber
    ```
 8. Path filter: only run on native changes (mirror `test.yml`'s filter) so doc-only
    commits don't spin a nightly.
 
-> `--clobber` keeps the `nightly` release object (and its fixed asset URLs) stable while
+> `--clobber` keeps the `nightly` release object (and the fixed appcast URL) stable while
 > replacing the bytes. Do **not** delete+recreate; that can briefly 404 the feed URL.
 
 ## Docs

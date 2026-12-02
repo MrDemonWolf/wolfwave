@@ -91,19 +91,25 @@ The next release. These changes ship on the [Nightly channel](/docs/nightly) off
 - **Easier to read, and better with VoiceOver.** In Light mode, status chips, callout icons, and the selected settings rail row use darker icons so they stay readable. VoiceOver reads each status chip once, names every Song Requests picker, says which blocklist entry a Remove button removes, and announces the selected rail row. Return adds a blocklist entry.
 - **Reduce Motion is honored everywhere.** Jumping to a settings section and every setup wizard step, progress dot, and toggle card stop animating when Reduce Motion is on.
 - **The last `!stats` fact can't be switched off.** Its chip locks with "Keep at least one." instead of ignoring your click. See [History & Stats](/docs/listening-history).
+- **Release notes in one place.** The update window links to the public changelog page, and each GitHub release page shows the same notes followed by GitHub's list of changes and contributors.
+- **Clearer privacy policy and troubleshooting.** The privacy policy lists the sandboxed and older data folders and the iCloud pre-sync recovery copy. Troubleshooting covers waiting channel-point requests and empty history after updating.
 
 ### Fixed
 
-- **Twitch reconnect.** Renew access with the same account while channel-point requests are waiting. Confirmed sign-out refunds waiting paid requests, and WolfWave explains when they block a channel switch.
+- **Discord shows one-character song titles.** A song named "X", for example, now keeps its title in your Discord activity.
+- **Twitch reconnect.** Renew access with the same account while channel-point requests are waiting. Confirmed sign-out refunds waiting paid requests, and songs that already started keep their normal settlement. WolfWave explains when waiting requests block a channel switch.
+- **Waiting channel-point requests explain themselves.** Clicking Twitch in the menu bar to disconnect, or Restart Integrations, shows an alert when waiting requests keep Twitch connected, and the banner's Learn more opens the matching troubleshooting entry. If Sign Out stops before it can refund them, WolfWave says so and Try Again repeats the sign-out, which refunds them. A sign-out that fails after its refund step says the requests were already removed and are being refunded.
+- **Reconnect with Twitch shows the code right away.** Renewing an expired sign-in shows the "enter this code" steps while the code is on screen, and stops at once if the Twitch service is unavailable. Its VoiceOver hint no longer says it clears your credentials.
+- **Erase All Data & Reset refunds waiting requests.** The reset alert says so, and channel-point requests that are still waiting are refunded before your data is erased.
 - **Local history retention.** Importing settings or syncing with iCloud leaves each Mac’s listening-history retention alone.
-- **Recover settings from before iCloud sync.** WolfWave saves a local copy before applying its first incoming cloud settings. Open Restore Pre-Sync Backup in Advanced to review it.
-- **Menu Bar Only windows.** Settings waits for its window to attach before coming forward. A floating or minimized Request Queue window keeps WolfWave available from the Dock.
-- **Stream Deck controls.** Next Track follows the request queue when a request is ready, and Reject Request tells chat after the skip succeeds.
+- **Recover settings from before iCloud sync.** WolfWave saves a local copy before applying its first incoming cloud settings. If the copy can't be saved, it tries again on your next settings change instead of waiting for a relaunch. Restore Pre-Sync Backup in Advanced appears as soon as the copy is saved and opens a review first.
+- **Menu Bar Only windows.** Opening Settings from the menu bar brings the window in front of other apps. Settings waits for its window to attach before coming forward, and a floating or minimized Request Queue window keeps WolfWave available from the Dock.
+- **Stream Deck controls.** Next Track follows the request queue when a request is ready, and Reject Request tells chat after the skip succeeds. Next Track shows `empty` instead of a Music error when every remaining request was unplayable.
 - **OBS queue ticker.** Up Next clears when WolfWave disconnects and returns when fresh queue data arrives.
-- **Release signing.** The final signature now includes App Sandbox and the network entitlements used by integrations.
-- Opening Settings from the menu bar brings the window in front of other apps while WolfWave switches out of menu-only mode.
-- Signing out from Twitch settings removes and refunds waiting channel-point requests. Songs that already started keep their normal settlement.
+- **Release builds are sandboxed.** 2.1.0 shipped without App Sandbox because release signing dropped it. 2.2.0 and Nightly builds keep it, along with the network entitlements used by integrations.
+- **One-time data move.** The first time a sandboxed build launches, macOS moves WolfWave's data and preferences into `~/Library/Containers/com.mrdemonwolf.wolfwave`, but only when that folder doesn't exist yet. If history or settings look empty after updating, see [Troubleshooting](/docs/troubleshooting#existing-container-after-updating).
 - Held requests keep their place when you try to approve one while the queue is full, even after lowering the queue limit.
+- **Approve on a full queue posts once.** Pressing Approve again on a request held by a full queue no longer repeats the full-queue message in chat.
 
 - **`!myqueue` shows requests waiting for approval.** Viewers whose song is waiting for you no longer hear that they have nothing queued.
 - **A blocked person hears the right reason.** They're told they can't request songs, instead of being told the song is blocked.

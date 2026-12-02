@@ -93,4 +93,52 @@ for key in com.apple.security.app-sandbox com.apple.security.network.client com.
     exit 1
   fi
 done
+
+# Prints the first few string items of the array at <keypath> in the plist
+# text <plist>, one per line and sorted. Reading a few past the expected count
+# lets a caller notice an extra item. Prints nothing when the key is absent.
+plist_array_items() {
+  local plist="$1" keypath="$2" i
+  for i in 0 1 2 3; do
+    printf '%s' "$plist" | plutil -extract "$keypath.$i" raw - 2>/dev/null || true
+    echo
+  done | sed '/^$/d' | sort
+}
+
+# Sparkle's sandboxed installer talks to its launcher and status services over
+# the global Mach names "<bundle id>-spks" and "<bundle id>-spki". If the
+# signed list drifts from the bundle id, notarization still passes but in-app
+# updates silently fail on users' Macs, so require exactly those two names.
+bundle_id=$(plutil -extract CFBundleIdentifier raw "$app_path/Contents/Info.plist")
+mach_key="com.apple.security.temporary-exception.mach-lookup.global-name"
+mach_names=$(plist_array_items "$signed_entitlements" "${mach_key//./\\.}" | tr '\n' ' ')
+if [ "$mach_names" != "$bundle_id-spki $bundle_id-spks " ]; then
+  echo "::error::Final app signature mach-lookup names are '${mach_names% }';" \
+    "expected exactly $bundle_id-spks and $bundle_id-spki" >&2
+  exit 1
+fi
+
+# The container migration manifest moves 2.1.0's unsandboxed data into the
+# sandbox container on first launch. It ships only in Release (a build phase
+# copies it), and every caller of this script signs a Release build, so a
+# missing or altered manifest here means upgrading users would start empty.
+migration="$app_path/Contents/Resources/container-migration.plist"
+if [ ! -f "$migration" ]; then
+  echo "::error::Release bundle is missing Contents/Resources/container-migration.plist" >&2
+  exit 1
+fi
+# Single quotes on purpose: these are macOS migration macros, not shell vars.
+# shellcheck disable=SC2016
+expected_moves='${ApplicationSupport}/WolfWave ${Library}/Preferences/${BundleId}.plist '
+moves=$(plist_array_items "$(cat "$migration")" Move | tr '\n' ' ')
+if [ "$moves" != "$expected_moves" ]; then
+  echo "::error::container-migration.plist Move list is '${moves% }', expected '${expected_moves% }'" >&2
+  exit 1
+fi
+
+# Deliberately NOT checked: keychain-access-groups still holds the literal
+# "$(AppIdentifierPrefix)com.mrdemonwolf.wolfwave" because this script signs
+# with the raw entitlements file. The owner is leaving that entitlement as is
+# until a manual 2.1.0 -> 2.2.0 upgrade test shows which keychain store
+# existing users' tokens live in; changing it first could strand their tokens.
 echo "App signed inside-out with App Sandbox: $app_path"

@@ -62,7 +62,9 @@ nonisolated struct CommandAck: Sendable, Equatable {
     let ok: Bool
     /// Short machine-readable reason when `ok` is `false`, e.g. `"protocol"`,
     /// `"unknown_action"`, `"unauthorized"`, `"disabled"`, `"unavailable"`,
-    /// `"music"`, `"busy"`, `"twitch"`, `"empty"`, `"full"` (`approve_next` with the live
+    /// `"music"`, `"busy"`, `"twitch"`, `"empty"` (nothing to act on; also a `skip`
+    /// whose remaining requests were all unplayable, so the queue drained),
+    /// `"full"` (`approve_next` with the live
     /// request queue at its cap), `"playlist-clear-failed"` (`clear_queue`
     /// cleared the request queue but not the WolfWave Requests playlist). The
     /// plugin keys its key states off these, so treat them as part of the wire

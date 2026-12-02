@@ -24,7 +24,7 @@ export function ContactEmail() {
 }
 
 **Effective Date:** February 12, 2026
-**Last Updated:** October 30, 2026
+**Last Updated:** December 2, 2026
 
 <Callout title="The short version">
 
@@ -110,33 +110,43 @@ We do **not** sell or rent your personal information. WolfWave has no advertisin
 
 ## Data Retention
 
-WolfWave stores data on your devices, except for the settings payload you explicitly choose to sync through iCloud. You can clear each category at any time:
+WolfWave stores data on your devices, except for the settings payload you explicitly choose to sync through iCloud. You can clear each category at any time.
+
+In the table, the **data folder** is where WolfWave keeps its files. Its location depends on your version:
+
+| Version | Data folder | Preferences (UserDefaults) |
+|---------|-------------|----------------------------|
+| 2.2.0 and later (App Sandbox) | `~/Library/Containers/com.mrdemonwolf.wolfwave/Data/Library/Application Support/WolfWave/` | `~/Library/Containers/com.mrdemonwolf.wolfwave/Data/Library/Preferences/com.mrdemonwolf.wolfwave.plist` |
+| 2.1.0 and earlier | `~/Library/Application Support/WolfWave/` | `~/Library/Preferences/com.mrdemonwolf.wolfwave.plist` |
+
+The first time a 2.2.0 build launches, macOS moves the older folder and preferences file into the container. It only does this when the container doesn't exist yet. See [Existing container after updating](/docs/troubleshooting#existing-container-after-updating).
+
 
 | Category | Location | How to clear |
 |----------|----------|--------------|
-| Paid-event recovery records | `~/Library/Application Support/WolfWave/State/twitch-redemption-resolution-outbox.json*` | Removed automatically after processing; **Settings → Advanced → Erase All Data & Reset** clears all live or quarantined records |
+| Paid-event recovery records | `<data folder>/State/twitch-redemption-resolution-outbox.json*` | Removed automatically after processing; **Settings → Advanced → Erase All Data & Reset** clears all live or quarantined records |
 | Twitch account record / WebSocket tokens | macOS Keychain | **Settings → Advanced → Erase All Data & Reset** |
 | App preferences | UserDefaults | **Settings → Advanced → Erase All Data & Reset** |
 | Settings sync (opt-in) | Apple iCloud Key-Value Storage | Sync updated settings to replace it, or turn sync off on every Mac and delete WolfWave's stored data from your Apple Account's iCloud storage settings |
-| Application logs | `~/Library/Application Support/WolfWave/Logs/` | **Settings → Advanced → Clear Logs** |
-| Artwork and track links | `~/Library/Application Support/WolfWave/Cache/artwork-links.json` | **Settings → Advanced → Clear Artwork Cache**; **Erase All Data & Reset** also removes the Application Support container |
-| Listening history (opt-in) | `~/Library/Application Support/WolfWave/History/` (`plays.ndjson` and `lifetime-tally.json`) | **Settings → History & Stats → Clear History** (retention window is also enforced on its own) |
+| Settings recovery copy (only if you turn on iCloud sync) | `<data folder>/Backups/wolfwave-settings-before-icloud.json`. A plain JSON file of your settings from before the first cloud sync, kept until you remove it. Never uploaded. | **Settings → Advanced → Erase All Data & Reset**, or delete the file yourself in Finder (**Restore Pre-Sync Backup** disappears once it's gone). Turning sync off doesn't remove it. |
+| Application logs | `<data folder>/Logs/` | **Settings → Advanced → Clear Logs** |
+| Artwork and track links | `<data folder>/Cache/artwork-links.json` | **Settings → Advanced → Clear Artwork Cache**; **Erase All Data & Reset** also removes the data folder |
+| Listening history (opt-in) | `<data folder>/History/` (`plays.ndjson` and `lifetime-tally.json`) | **Settings → History & Stats → Clear History** (retention window is also enforced on its own) |
 | Song request blocklist | UserDefaults | **Settings → Song Requests → Blocklist → Clear All** (or per-entry remove) |
 | Song request queue / vote-skip sessions | In-memory only | Quitting the app discards these immediately |
 | Custom bot commands | UserDefaults | Delete them in **Settings → Twitch → Custom Commands** |
 | Settings backups | Wherever you saved the export | Delete the JSON file yourself |
-| MetricKit diagnostics (opt-in) | `~/Library/Application Support/WolfWave/Diagnostics/` | Turn off **Collect on-device diagnostics** in **Settings → Advanced** (this deletes the saved reports) |
-| Crash note | `~/Library/Application Support/WolfWave/State/last-crash.marker` | Deleted automatically on the next launch (a copy stays in the application logs) |
+| MetricKit diagnostics (opt-in) | `<data folder>/Diagnostics/` | Turn off **Collect on-device diagnostics** in **Settings → Advanced** (this deletes the saved reports) |
+| Crash note | `<data folder>/State/last-crash.marker` | Deleted automatically on the next launch (a copy stays in the application logs) |
 
-Deleting WolfWave may leave UserDefaults, Application Support files, and Keychain items on macOS. Use the in-app reset before uninstalling, or remove the remaining local files and Keychain entries manually.
+Deleting WolfWave may leave UserDefaults, data-folder files, and Keychain items on macOS. Use the in-app reset before uninstalling, or remove the remaining local files and Keychain entries manually.
 
 ## Security
 
 - External service traffic uses encrypted transport (HTTPS/WSS)
 - The local OBS transport uses plaintext HTTP/WS. Overlay connections require the per-install read-only overlay token, and commands require a separate control token accepted only from this Mac. Limit LAN access to trusted networks
 - Credentials are encrypted and protected by the macOS Keychain
-- See [Release signing and App Sandbox](/docs/security#entitlements) for the entitlement status of distributed builds.
-- The app is signed with a Developer ID certificate
+- The app is signed with a Developer ID certificate, notarized by Apple, and sandboxed from 2.2.0 on. See [Release signing and App Sandbox](/docs/security#entitlements).
 
 ## Children's Privacy
 

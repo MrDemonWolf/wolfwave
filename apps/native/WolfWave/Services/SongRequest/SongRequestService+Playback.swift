@@ -182,7 +182,7 @@ extension SongRequestService {
     /// reserve and start the same slot.
     @discardableResult
     func playNextInQueue() async -> SongRequestItem? {
-        guard !isNativeClearInFlight, !isStartingPlayback else { return nil }
+        guard !isPlaybackTransitioning else { return nil }
         isStartingPlayback = true
         let result = await playNextInQueueUnguarded(generation: playbackGeneration)
         isStartingPlayback = false

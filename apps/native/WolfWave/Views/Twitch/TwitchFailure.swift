@@ -16,6 +16,15 @@ extension TwitchViewModel {
     /// the action that actually fixes it. Reconnect is offered only where a new
     /// sign-in genuinely helps.
     enum Failure {
+        /// The troubleshooting section for waiting paid requests.
+        private static let waitingRequestsDocsAnchor = "twitch-paid-requests-waiting"
+
+        /// The public troubleshooting page URL for a section anchor, so every
+        /// "Learn more" link opens the page the same way.
+        static func docsURL(anchor: String) -> String {
+            "\(AppConstants.URLs.docs)/docs/troubleshooting#\(anchor)"
+        }
+
         /// The stored grant exists but the Keychain read failed (not "no
         /// credentials"), so Try Again is offered before a new sign-in. Try
         /// Again reads the Keychain again (`RetryTarget.reloadCredentials`).
@@ -175,26 +184,54 @@ extension TwitchViewModel {
             )
         }
 
-        /// The current account must keep ownership of waiting paid requests.
+        /// Leaving or switching is refused while a channel-point request waits
+        /// in the Request Queue: its points are held until the song plays or
+        /// is removed. Sign Out is the exception, because it refunds them
+        /// after confirmation, so this copy points there.
         static func waitingPaidRequests() -> UserFacingError {
             UserFacingError(
                 id: "twitch.waitingPaidRequests",
                 title: "Channel-point requests are still waiting",
-                cause: "WolfWave keeps the Twitch sign-in until those requests are settled.",
-                fix: "Play them or remove them from the Request Queue to refund their points, then try again.",
+                cause: "WolfWave can't disconnect from Twitch while channel-point requests are queued.",
+                fix: "Play them, or remove them from the Request Queue to refund their points, "
+                    + "then try again. Signing out refunds them for you.",
                 severity: .warning,
-                actions: [.openDocs(anchor: "twitch-sign-out-failed")]
+                actions: [.openDocs(anchor: waitingRequestsDocsAnchor)]
+            )
+        }
+
+        /// Sign-out stopped before its refund step ran (the reward pause,
+        /// setup, or live-intake wait failed first), or new requests arrived,
+        /// so paid requests are still waiting and the account stays signed in.
+        /// The refund step itself empties the waiting list whatever Twitch
+        /// answers, so a failure after it lands in `signOutDisconnectFailed`
+        /// instead. Try Again repeats the sign-out, which refunds them.
+        static func signOutRefundIncomplete() -> UserFacingError {
+            UserFacingError(
+                id: "twitch.signOutRefundIncomplete",
+                title: "Couldn't refund waiting requests",
+                cause: "WolfWave stopped signing out before it could refund your waiting "
+                    + "channel-point requests. They're still waiting, and you are still signed in.",
+                fix: "Try again. Signing out refunds them.",
+                severity: .error,
+                actions: [.retry, .openDocs(anchor: waitingRequestsDocsAnchor)]
             )
         }
 
         /// Signing out could not take the live Twitch connection down, so the
         /// account is still signed in and online. Try Again retries the sign-out.
-        static func signOutDisconnectFailed() -> UserFacingError {
+        ///
+        /// - Parameter refundedWaitingRequests: `true` when this sign-out's
+        ///   refund step removed waiting paid requests before it failed. The
+        ///   copy then says so, because not everything is unchanged.
+        static func signOutDisconnectFailed(refundedWaitingRequests: Bool = false) -> UserFacingError {
             UserFacingError(
                 id: "twitch.signOutDisconnectFailed",
                 title: "Couldn't sign out of Twitch",
-                cause: "WolfWave couldn't disconnect from Twitch, "
-                    + "so you are still signed in.",
+                cause: "WolfWave couldn't disconnect from Twitch, so you are still signed in."
+                    + (refundedWaitingRequests
+                        ? " Your waiting channel-point requests were already removed and are being refunded."
+                        : ""),
                 fix: "Try again.",
                 severity: .error,
                 actions: [.retry, .reportBug]
@@ -212,6 +249,34 @@ extension TwitchViewModel {
                 severity: .warning,
                 actions: [.retry]
             )
+        }
+
+        /// The single place that picks the banner for a refused teardown, so a
+        /// leave, a channel switch, an account switch and a sign-out never
+        /// disagree about the same state.
+        ///
+        /// - Parameters:
+        ///   - purpose: What was being torn down.
+        ///   - hasWaitingRequests: Whether paid requests are still waiting.
+        ///   - refundedWaitingRequests: Whether this attempt's refund step
+        ///     removed waiting requests (sign-out only). Requests still waiting
+        ///     after a sign-out mean it stopped before refunding them, which
+        ///     gets its own copy rather than the "play or remove them" guidance.
+        static func teardownRefused(
+            _ purpose: TeardownPurpose,
+            hasWaitingRequests: Bool,
+            refundedWaitingRequests: Bool = false
+        ) -> UserFacingError {
+            switch purpose {
+            case .signOut:
+                return hasWaitingRequests
+                    ? signOutRefundIncomplete()
+                    : signOutDisconnectFailed(refundedWaitingRequests: refundedWaitingRequests)
+            case .accountSwitch:
+                return hasWaitingRequests ? waitingPaidRequests() : accountSwitchDisconnectFailed()
+            case .channelSwitch, .leaveChannel:
+                return hasWaitingRequests ? waitingPaidRequests() : disconnectFailed()
+            }
         }
 
         /// The signed-in account's user ID couldn't be resolved, so WolfWave
@@ -264,6 +329,66 @@ extension TwitchViewModel {
         }
     }
 
+    // MARK: - Refused Teardown
+
+    /// What was being torn down when the Twitch service refused to disconnect.
+    /// It decides which banner explains the refusal and what Try Again re-runs.
+    enum TeardownPurpose {
+        /// A user sign-out: Try Again retries the sign-out, never a join.
+        /// Sign-out refunds waiting paid requests after the user confirms.
+        case signOut
+        /// An OAuth account replacement: Try Again signs in again. Waiting
+        /// paid requests are not refunded.
+        case accountSwitch
+        /// Joining a different channel. Waiting paid requests are not refunded.
+        case channelSwitch
+        /// Leaving the channel without signing out. Waiting paid requests are
+        /// not refunded.
+        case leaveChannel
+    }
+
+    /// The banner for a teardown the service refused. Reads whether paid
+    /// requests are still waiting, then lets `Failure.teardownRefused` pick the
+    /// copy. Join, leave, account switch, sign-out and the menu bar all call
+    /// this, so they cannot disagree about the same state.
+    ///
+    /// - Parameters:
+    ///   - purpose: What was being torn down.
+    ///   - service: The service that refused. `nil` counts as no waiting requests.
+    ///   - refundedWaitingRequests: Whether a sign-out's refund step removed
+    ///     waiting requests before it failed.
+    static func refusedTeardownFailure(
+        for purpose: TeardownPurpose,
+        service: TwitchChatService?,
+        refundedWaitingRequests: Bool = false
+    ) async -> UserFacingError {
+        let hasWaitingRequests = await service?.hasWaitingChannelPointRequests() == true
+        return Failure.teardownRefused(
+            purpose,
+            hasWaitingRequests: hasWaitingRequests,
+            refundedWaitingRequests: refundedWaitingRequests)
+    }
+
+    // MARK: - Reauthorization Guard
+
+    /// Reauthorizing needs the live service to verify the account and adopt the
+    /// new token, so it fails here, before a device code is requested, rather
+    /// than after the user has typed their code on Twitch. Only `startOAuth`
+    /// calls it; it lives beside the failures so the already oversized view
+    /// model does not grow.
+    ///
+    /// - Parameter reauthorization: The stored grant being reauthorized, or
+    ///   `nil` for a new sign-in (which never needs the service up front).
+    /// - Returns: `true` when the flow was rejected and the error is showing.
+    func rejectReauthorizationWithoutService(
+        _ reauthorization: TwitchCredentialStore.AccessSnapshot?
+    ) -> Bool {
+        guard reauthorization != nil, twitchService == nil else { return false }
+        connectionError = Failure.serviceUnavailable()
+        authState = .error("Twitch service isn't available.")
+        return true
+    }
+
     // MARK: - Try Again Routing
 
     /// What the error banner's Try Again button should re-run.
@@ -287,7 +412,8 @@ extension TwitchViewModel {
         case "twitch.oauthFailed", "twitch.deviceCodeExpired",
              "twitch.accountSwitchDisconnectFailed":
             return .signIn
-        case "twitch.credentialClearFailed", "twitch.signOutDisconnectFailed":
+        case "twitch.credentialClearFailed", "twitch.signOutDisconnectFailed",
+             "twitch.signOutRefundIncomplete":
             return .signOut
         case "twitch.keychainUnreadable":
             return .reloadCredentials

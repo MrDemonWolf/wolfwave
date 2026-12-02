@@ -14,11 +14,16 @@ import XCTest
 private final class FakeSyncStore: SettingsSyncStore {
     var storage: [String: Data] = [:]
     var writes = 0
+    /// Count of `data(forKey:)` calls, so a test can prove a pull consulted the store.
+    var reads = 0
     var acceptsWrites = true
     var synchronizeResult = true
     let externalChangeNotificationName = Notification.Name("FakeSyncStore.changed")
 
-    func data(forKey key: String) -> Data? { storage[key] }
+    func data(forKey key: String) -> Data? {
+        reads += 1
+        return storage[key]
+    }
     func set(_ data: Data?, forKey key: String) {
         writes += 1
         if acceptsWrites { storage[key] = data }
@@ -191,9 +196,14 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
         let service = makeService()
         store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
             exportedAt: Date(timeIntervalSince1970: 500), discordEnabled: false)
+        let saved = expectation(
+            forNotification: SettingsSyncService.recoveryBackupSavedNotification,
+            object: service,
+            notificationCenter: center)
 
         let applied = await service.pull()
         XCTAssertTrue(applied)
+        await fulfillment(of: [saved], timeout: 1)
         XCTAssertFalse(defaults.bool(forKey: key))
         let originalData = try Data(contentsOf: recoveryBackupURL)
         let originalBackup = try backup.decode(originalData)
@@ -217,18 +227,79 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
         let service = makeService(initialSyncDelay: .zero)
 
         service.setEnabled(true)
-        await service.pullTask?.value
+        // `#require`-style unwrap: a missing start-up pull must fail, not let
+        // the assertions below pass before any pull ran.
+        let startupPull = try XCTUnwrap(service.pullTask)
+        await startupPull.value
 
+        XCTAssertGreaterThan(store.reads, 0, "the start-up pull never read the cloud copy")
+        XCTAssertTrue(service.isWaitingForRecoveryBackup)
         XCTAssertTrue(defaults.bool(forKey: keys.discordPresenceEnabled))
         XCTAssertEqual(defaults.double(forKey: keys.iCloudSettingsSyncLastAppliedAt), 0)
         XCTAssertEqual(store.writes, 0)
 
         try FileManager.default.removeItem(at: recoveryBackupURL.deletingLastPathComponent())
         center.post(name: store.externalChangeNotificationName, object: store)
-        await service.pullTask?.value
+        let retry = try XCTUnwrap(service.pullTask)
+        XCTAssertNotEqual(retry, startupPull, "the iCloud change did not start a new pull")
+        await retry.value
 
         XCTAssertFalse(defaults.bool(forKey: keys.discordPresenceEnabled))
         XCTAssertTrue(FileManager.default.fileExists(atPath: recoveryBackupURL.path))
+        XCTAssertFalse(service.isWaitingForRecoveryBackup)
+    }
+
+    /// A failed recovery copy must not stall sync until relaunch: each local
+    /// change retries the blocked pull (never pushing over the newer cloud
+    /// copy), and once the copy can be written the cloud applies and local
+    /// pushes resume.
+    func testLocalChangeRetriesPullBlockedByRecoveryBackup() async throws {
+        try Data().write(to: recoveryBackupURL.deletingLastPathComponent())
+        let keys = AppConstants.UserDefaults.self
+        defaults.set(true, forKey: keys.discordPresenceEnabled)
+        store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
+            exportedAt: Date(timeIntervalSince1970: 500), discordEnabled: false)
+        // The 60 s re-check keeps the start-up task from retrying on its own.
+        let service = makeService()
+        defer { service.setEnabled(false) }
+
+        service.setEnabled(true)
+        let startupPull = try XCTUnwrap(service.pullTask)
+        let blocked = await waitUntil { service.isWaitingForRecoveryBackup }
+        XCTAssertTrue(blocked)
+
+        // Still unwritable: the retry fails again, and nothing is pushed.
+        defaults.set(true, forKey: keys.statsEnabled)
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+        XCTAssertNil(service.pendingPush)
+        let failedRetry = try XCTUnwrap(service.pullTask)
+        guard failedRetry != startupPull else {
+            return XCTFail("a local change did not retry the blocked pull")
+        }
+        await failedRetry.value
+        XCTAssertTrue(service.isWaitingForRecoveryBackup)
+        XCTAssertTrue(defaults.bool(forKey: keys.discordPresenceEnabled))
+        XCTAssertEqual(store.writes, 0)
+
+        // Writable again: the next local change applies the cloud copy.
+        try FileManager.default.removeItem(at: recoveryBackupURL.deletingLastPathComponent())
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+        let retry = try XCTUnwrap(service.pullTask)
+        XCTAssertNotEqual(retry, failedRetry)
+        await retry.value
+
+        XCTAssertFalse(service.isWaitingForRecoveryBackup)
+        XCTAssertFalse(defaults.bool(forKey: keys.discordPresenceEnabled))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: recoveryBackupURL.path))
+        XCTAssertEqual(defaults.double(forKey: keys.iCloudSettingsSyncLastAppliedAt), 500)
+        XCTAssertEqual(store.writes, 0)
+
+        // Pushes resume for later local changes.
+        defaults.set(true, forKey: keys.discordPresenceEnabled)
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+        let push = try XCTUnwrap(service.pendingPush)
+        await push.value
+        XCTAssertEqual(store.writes, 1)
     }
 
     func testPullIgnoresOlderCloudPayload() async throws {
@@ -282,19 +353,30 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
     }
 
     func testDelayedStartupPayloadIsAppliedWithoutOverwritingCloud() async throws {
-        let service = makeService(initialSyncDelay: .milliseconds(100))
+        // A long re-check keeps the start-up task parked after its first pull,
+        // so the only reconcile below is the delayed payload's notification.
+        let service = makeService(initialSyncDelay: .seconds(60))
+        defer { service.setEnabled(false) }
         service.setEnabled(true)
-        await Task.yield()
+        let startupPull = try XCTUnwrap(service.pullTask)
+        // Ordering: the start-up pull must have read the (still empty) store
+        // before the local change, or this test proves nothing.
+        let firstPullRan = await waitUntil { store.reads > 0 }
+        XCTAssertTrue(firstPullRan, "the start-up pull never read the store")
+
         defaults.set(true, forKey: AppConstants.UserDefaults.statsEnabled)
         center.post(name: UserDefaults.didChangeNotification, object: defaults)
-        XCTAssertNil(service.pendingPush)
+        XCTAssertNil(service.pendingPush, "a local change pushed before iCloud delivered its copy")
 
         store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
             exportedAt: Date.distantFuture, discordEnabled: true)
 
         center.post(name: store.externalChangeNotificationName, object: store)
-        await service.pullTask?.value
+        let delivered = try XCTUnwrap(service.pullTask)
+        XCTAssertNotEqual(delivered, startupPull)
+        await delivered.value
 
+        XCTAssertNil(service.pendingPush)
         XCTAssertEqual(store.writes, 0)
         XCTAssertTrue(defaults.bool(forKey: AppConstants.UserDefaults.discordPresenceEnabled))
     }

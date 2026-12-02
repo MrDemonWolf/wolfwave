@@ -1,6 +1,6 @@
 ---
 title: Security
-description: How WolfWave protects Twitch and local WebSocket credentials with macOS Keychain, App Sandbox, OAuth Device Code flow, and signed updates.
+description: How WolfWave protects Twitch and local WebSocket credentials with macOS Keychain, the App Sandbox (2.2.0 and later), OAuth Device Code flow, and signed updates.
 keywords:
   - wolfwave security
   - twitch token keychain mac
@@ -8,7 +8,7 @@ keywords:
   - oauth device code twitch swift
   - sparkle eddsa updates
 ogTitle: WolfWave Security. Keychain, Sandbox, OAuth
-ogDescription: Credentials are stored in macOS Keychain and sent only to the services you enable. App Sandbox, OAuth Device Code, and signed updates.
+ogDescription: Credentials are stored in macOS Keychain and sent only to the services you enable. App Sandbox from 2.2.0, OAuth Device Code, and signed updates.
 ogChips:
   - Keychain
   - App Sandbox
@@ -134,7 +134,7 @@ WolfWave ships as a signed and notarized DMG:
 
 - **Developer ID Application** certificate for distribution signing
 - **Hardened Runtime** enabled with all exceptions explicitly disabled
-- **App Sandbox** configured for development and enforced by the updated release signing script. See [Entitlements](#entitlements) for the status of the 2.1.0 artifact.
+- **App Sandbox** enabled in every release from 2.2.0 on. The 2.1.0 build shipped without it. See [Entitlements](#entitlements) for details.
 - **Apple notarization** ensures the app is free of known malware
 - **Stapled ticket** allows offline Gatekeeper verification
 
@@ -162,7 +162,9 @@ All values are public: OAuth client identifiers and branding strings, not secret
 
 ### Entitlements
 
-The WolfWave 2.1.0 Developer ID build 774 was signed without App Sandbox. The updated release signing process requires the sandbox and both network entitlements in the final signature. The app includes a macOS migration manifest for existing WolfWave preferences and Application Support data. Keys drop the `com.apple.security.` prefix, except the iCloud one.
+WolfWave 2.1.0 (build 774) was signed without App Sandbox, even though the project had it turned on, because the release signing step re-signed the app with an entitlements file that lacked the sandbox key. From 2.2.0 on, and in current Nightly builds, the release signing script requires the sandbox and both network entitlements in the final signature, so releases are sandboxed.
+
+The first time a sandboxed build launches, macOS moves WolfWave's Application Support folder and preferences file into `~/Library/Containers/com.mrdemonwolf.wolfwave`. It only does this when that container does not exist yet. See [Existing container after updating](/docs/troubleshooting#existing-container-after-updating) if your history or settings look empty. Keys drop the `com.apple.security.` prefix, except the iCloud one.
 
 | Entitlement | Purpose |
 |-------------|---------|

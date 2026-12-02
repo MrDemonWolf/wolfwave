@@ -128,13 +128,17 @@ struct TwitchSettingsView: View {
     }
 
     /// Title text for the auth card header, adapts to reauth/signed-in/signed-out states.
+    ///
+    /// A device flow in progress wins over every other state, including an
+    /// expired sign-in: `reauthNeeded` stays set for the whole same-account
+    /// reauthorization, and the code on screen is the instruction that matters.
     private var authCardHeaderTitle: String {
-        if viewModel.reauthNeeded {
+        if viewModel.authState.isInProgress {
+            return "Authorize WolfWave with Twitch"
+        } else if viewModel.reauthNeeded {
             return "Sign in again"
         } else if viewModel.credentialsSaved && viewModel.botUsername != "" {
             return "All set"
-        } else if viewModel.authState.isInProgress {
-            return "Authorize WolfWave with Twitch"
         } else {
             return "Connect WolfWave to your Twitch account"
         }
@@ -142,12 +146,12 @@ struct TwitchSettingsView: View {
 
     /// Subtitle text for the auth card header with a short call-to-action.
     private var authCardHeaderSubtitle: String {
-        if viewModel.reauthNeeded {
+        if viewModel.authState.isInProgress {
+            return "Enter the code below at twitch.tv/activate to finish signing in."
+        } else if viewModel.reauthNeeded {
             return "Your sign-in expired. Reconnect to keep chat commands working."
         } else if viewModel.credentialsSaved && viewModel.botUsername != "" {
             return ""
-        } else if viewModel.authState.isInProgress {
-            return "Enter the code below at twitch.tv/activate to finish signing in."
         } else {
             return "Sign in so WolfWave can post chat commands and read redemptions."
         }
@@ -173,7 +177,7 @@ struct TwitchSettingsView: View {
                 case .reportBug:
                     BugReportURL.openPrefilledIssue()
                 case .openDocs(let anchor):
-                    ExternalLink.open("\(AppConstants.URLs.docs)/docs/troubleshooting#\(anchor)")
+                    ExternalLink.open(TwitchViewModel.Failure.docsURL(anchor: anchor))
                 default:
                     viewModel.connectionError = nil
                 }

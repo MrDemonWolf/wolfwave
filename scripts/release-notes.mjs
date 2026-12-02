@@ -10,16 +10,26 @@
 //  picks it up automatically.
 //
 //  The "Developer" subsection is dropped: the update dialog is for users, and
-//  the full developer notes stay on the web changelog (linked in the footer and
-//  via Sparkle's full-release-notes link).
+//  contributor notes stay in the repository changelog. Blockquote lines are
+//  dropped too: the only ones are maintainer notes (the Unreleased "next
+//  release" note under the version heading), never release content.
+//
+//  An optional third path writes the same user-facing section as Markdown for
+//  the GitHub release body. With it, a missing or empty section is an error
+//  (exit 1, nothing written) instead of the fallback notes, so a stable release
+//  never ships a blank or generic body. build_release.yml runs this mode early,
+//  before the long build, so a missed CHANGELOG entry fails in seconds.
 //
 //  Usage:
-//    node scripts/release-notes.mjs <version> [outputPath]
+//    node scripts/release-notes.mjs <version> [outputPath] [githubNotesPath]
 //
 //  Dependency-free ESM. Runs on the plain `node` preinstalled on the macOS CI
 //  runner (and on `bun` locally). The CHANGELOG markdown is a constrained subset
 //  (### headings, - bullets, **bold**, _italics_, `code`, [links](url)), so a
 //  small renderer is enough and keeps the release pipeline free of npm installs.
+//  Link targets must be http(s), mailto, or relative; any other scheme (such as
+//  `javascript:`) fails the run, and quotes are escaped so a URL can never
+//  break out of the href attribute.
 //
 //  The subset is FLAT. Nested/indented bullets, wrapped continuation lines, and
 //  `*` bullets are not supported, so the script fails loudly on them instead of
@@ -33,9 +43,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 const version = process.argv[2];
 /** Where the rendered HTML is written; defaults to the DMG-matching `WolfWave-<version>.html` in the cwd. */
 const outputPath = process.argv[3] ?? `WolfWave-${version}.html`;
+/** Optional Markdown output for the GitHub release body; also turns a missing section into an error. */
+const githubNotesPath = process.argv[4];
 
 if (!version) {
-  console.error("usage: release-notes.mjs <version> [outputPath]");
+  console.error("usage: release-notes.mjs <version> [outputPath] [githubNotesPath]");
   process.exit(1);
 }
 
@@ -43,8 +55,9 @@ if (!version) {
 const CHANGELOG_URL = process.env.CHANGELOG_PATH
   ? process.env.CHANGELOG_PATH
   : new URL("../CHANGELOG.md", import.meta.url);
-/** Target of the footer link in the in-app notes (the `### Developer` block is stripped, so the web changelog is the full record). */
-const FULL_CHANGELOG_URL = "https://wolfwave.mrdemonwolf.dev/docs/changelog";
+/** Target of the footer link in the in-app notes. */
+/// The canonical public page; `/docs/changelog` is the noindex compatibility copy.
+const FULL_CHANGELOG_URL = "https://wolfwave.mrdemonwolf.dev/changelog";
 
 // MARK: - Extract the version's section
 
@@ -76,17 +89,41 @@ function stripDeveloperSection(lines) {
   return [...lines.slice(0, dev), ...lines.slice(dev + 1 + next)];
 }
 
+/// Drops every `>` blockquote line. In CHANGELOG.md these are maintainer notes
+/// (the Unreleased "next release" note, the Developer block's intro), so they
+/// must not reach the Sparkle dialog or the GitHub release body.
+function stripBlockquotes(lines) {
+  return lines.filter((l) => !/^>/.test(l));
+}
+
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 // MARK: - Markdown subset to HTML
 
+/// Escapes text for both element content and double-quoted attribute values.
 function escapeHtml(s) {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/// Returns the link target if it is safe to emit as an href: an http(s) or
+/// mailto URL, or a relative link (no scheme). Exits non-zero on anything else,
+/// such as `javascript:` or `data:`, so a bad CHANGELOG link fails the release
+/// instead of shipping in the Sparkle WebView or the GitHub release body.
+function safeHref(url) {
+  // Browsers ignore whitespace and control characters inside a URL, so
+  // `java\tscript:` must be read as `javascript:`, not as a relative link.
+  const scheme = url.replace(/[\u0000-\u0020\u007f]/g, "").match(/^([a-z][a-z0-9+.-]*):/i);
+  if (scheme && !["http", "https", "mailto"].includes(scheme[1].toLowerCase())) {
+    console.error(`release-notes: unsupported link scheme in CHANGELOG: ${JSON.stringify(url)}`);
+    process.exit(1);
+  }
+  return url;
 }
 
 /// Applies bold and italic to already-escaped plain text. Never runs on code
@@ -114,7 +151,7 @@ function renderInline(text) {
     if (m[1] !== undefined) {
       out += `<code>${escapeHtml(m[1])}</code>`;
     } else {
-      out += `<a href="${escapeHtml(m[3])}">${renderEmphasis(escapeHtml(m[2]))}</a>`;
+      out += `<a href="${escapeHtml(safeHref(m[3]))}">${renderEmphasis(escapeHtml(m[2]))}</a>`;
     }
     last = re.lastIndex;
   }
@@ -145,12 +182,6 @@ function renderBlocks(lines) {
     if (heading) {
       closeList();
       out.push(`<h2>${renderInline(heading[1])}</h2>`);
-      continue;
-    }
-    const quote = line.match(/^>\s?(.*)$/);
-    if (quote) {
-      closeList();
-      out.push(`<blockquote>${renderInline(quote[1])}</blockquote>`);
       continue;
     }
     const bullet = line.match(/^-\s+(.+)$/);
@@ -235,12 +266,6 @@ function document(version, bodyHtml) {
   ul { margin: 0 0 4px; padding-left: 18px; }
   li { margin: 5px 0; }
   p { margin: 8px 0; }
-  blockquote {
-    margin: 8px 0;
-    padding-left: 12px;
-    border-left: 2px solid var(--hairline);
-    color: var(--muted);
-  }
   strong { font-weight: 650; }
   code {
     font-family: "SF Mono", ui-monospace, Menlo, monospace;
@@ -290,15 +315,27 @@ function fallbackDocument(version) {
 const markdown = readFileSync(CHANGELOG_URL, "utf8");
 let section = extractSection(markdown, version);
 
+if (section) section = stripBlockquotes(stripDeveloperSection(section));
+const body = section ? section.join("\n").trim() : "";
+
 let html;
-if (!section) {
+if (body === "") {
+  if (githubNotesPath) {
+    // The GitHub release body has no fallback: fail before anything is written.
+    console.error(
+      `release-notes: no user-facing "## [${version}]" section in CHANGELOG.md for the GitHub release`
+    );
+    process.exit(1);
+  }
   console.warn(
     `release-notes: no "## [${version}]" section in CHANGELOG.md. Writing fallback notes.`
   );
   html = fallbackDocument(version);
 } else {
-  section = stripDeveloperSection(section);
   html = document(version, renderBlocks(section));
+  if (githubNotesPath) {
+    writeFileSync(githubNotesPath, body + "\n", "utf8");
+  }
 }
 
 writeFileSync(outputPath, html, "utf8");

@@ -212,8 +212,9 @@ export interface AckFrame {
   /**
    * Reason code on a failed ack, mirroring `CommandAck.error` in
    * `StreamDeckCommand.swift`: `protocol`, `unknown_action`, `unauthorized`,
-   * `disabled`, `unavailable`, `empty`, `full`, `music`, `busy`, `twitch`. Kept a plain
-   * string so a code added by a newer app still decodes (and alerts the key).
+   * `disabled`, `unavailable`, `empty` (nothing to act on; also a `skip` whose
+   * remaining requests were all unplayable, so the queue drained), `full`, `music`,
+   * `busy`, `twitch`. Kept a plain string so a code added by a newer app still decodes (and alerts the key).
    */
   error?: string;
 }

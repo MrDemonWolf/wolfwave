@@ -296,7 +296,7 @@ struct SignedInView: View {
                 .frame(height: Self.actionButtonHeight)
                 .pointerCursor()
                 .accessibilityLabel("Reconnect with Twitch")
-                .accessibilityHint("Clears credentials and starts a new sign-in")
+                .accessibilityHint("Starts a new Twitch sign-in for the same account. Waiting requests are kept.")
                 .accessibilityIdentifier("twitchReauthButton")
                 .disabled(isAccountTeardownInProgress)
             } else {

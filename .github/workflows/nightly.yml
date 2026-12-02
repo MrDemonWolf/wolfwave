@@ -286,7 +286,9 @@ jobs:
             --title "$TITLE" --notes "$NOTES" --prerelease
 
           # Keep the active archive and the previous six for cached appcasts.
-          # Keep the historical fixed URL for existing links.
+          # The regex skips the legacy fixed-name WolfWave-nightly.dmg, which is
+          # no longer uploaded and stays frozen at its last build. Nothing in the
+          # repo links to it; delete it by hand once it is no longer wanted.
           gh release view "$NIGHTLY_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
             --jq '[.assets[] | select(.name | test("^WolfWave-nightly-[0-9]+-[0-9]+[.]dmg$"))]
               | sort_by(.createdAt) | reverse | .[7:][].name' \

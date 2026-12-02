@@ -63,7 +63,9 @@ Mute the Twitch bot from Settings or the menu bar to stop all chat messages whil
 - **Channel points and Bits.** WolfWave can add a "Request a Song"
   channel-point reward. A Bits cheer can request a song, or bump the
   viewer's queued song to the front. Channel points are only spent when
-  the song plays; failed or removed requests are refunded. Signing out from Twitch settings refunds waiting channel-point requests.
+  the song plays; failed or removed requests are refunded. Confirmed
+  sign-out refunds waiting channel-point requests, and reconnecting the
+  same account keeps them.
 - **Request Queue window.** Approve, reorder, and remove requests in a
   small window you can keep on top while you stream. Right-click for
   actions, drag to reorder, Delete to remove.
@@ -150,8 +152,10 @@ Mute the Twitch bot from Settings or the menu bar to stop all chat messages whil
   Advanced and import them on another Mac. Logins and tokens stay in
   each Mac's Keychain, so you sign in to Twitch once per Mac.
 - **Sync with iCloud.** Opt-in, off by default. Mirrors that same
-  export between your Macs. History retention stays per Mac. The first incoming sync saves a local recovery copy before applying cloud settings. Sync needs a build signed with iCloud
-  access; if your settings don't sync, Export and Import always work.
+  export between your Macs. History retention stays per Mac. The first
+  incoming sync saves a local recovery copy before applying cloud
+  settings. Sync needs a build signed with iCloud access; if your
+  settings don't sync, Export and Import always work.
 - **Menu bar, Dock, or both.** Plus launch at login and Light, Dark,
   or System appearance.
 - **Native settings controls.** Standard macOS switches keep their labels,
@@ -185,8 +189,8 @@ Viewers on a stream running WolfWave can type the commands in
 - **Settings deep links.** `wolfwave://settings/<pane>/<section>` opens
   Settings at a card. The names are listed in the
   [Settings docs](https://wolfwave.mrdemonwolf.dev/docs/settings#deep-links).
-- **Twitch reconnect.** Reconnect the same account to keep waiting requests. Confirmed sign-out refunds waiting channel-point requests.
-- **Native and open source.** Swift 6, SwiftUI, GPL-3.0. See [release signing and sandbox status](https://wolfwave.mrdemonwolf.dev/docs/security#entitlements).
+- **Native and open source.** Swift 6, SwiftUI, GPL-3.0. See
+  [release signing and sandbox status](https://wolfwave.mrdemonwolf.dev/docs/security#entitlements).
 
 ## Usage
 

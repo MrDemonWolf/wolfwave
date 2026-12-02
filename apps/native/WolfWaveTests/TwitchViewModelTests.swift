@@ -435,3 +435,191 @@ struct TwitchViewModelKeychainRetryTests {
         }
     }
 }
+
+/// The banner for a refused disconnect, and the reauthorization guard. One
+/// helper picks the copy for join, leave, account switch, sign-out and the
+/// menu bar, so these pin that choice per path. Holds the shared-state lock
+/// because the reauth test binds its own Keychain backend.
+@Suite("Twitch ViewModel refused teardown", .isolatedSharedTestState)
+@MainActor
+struct TwitchViewModelRefusedTeardownTests {
+
+    /// A service holding one channel-point request that is still waiting in the
+    /// queue, the temp directory its outbox lives in (the caller removes it),
+    /// and the held intake item.
+    private func makeServiceWithWaitingRequest() async throws -> (
+        service: TwitchChatService, directory: URL, intake: TwitchRedemptionResolutionOutbox.Item
+    ) {
+        let directory = makeIsolatedTempDirectory(prefix: "twitch-refused-teardown")
+        let outbox = TwitchRedemptionResolutionOutbox(fileURL: directory.appending(path: "outbox.json"))
+        let service = TwitchChatService(redemptionResolutionOutbox: outbox)
+        let intake = try outbox.enqueueIntake(
+            broadcasterID: "broadcaster", rewardID: "reward", redemptionID: "waiting").item
+        await service.holdRedemptionUntilPlayback(intake)
+        return (service, directory, intake)
+    }
+
+    /// A view model whose account leave always fails, after running `beforeFailing`
+    /// on the service it was asked to leave.
+    private func makeViewModelWithFailingLeave(
+        beforeFailing: @escaping @MainActor @Sendable (TwitchChatService?) async -> Void = { _ in }
+    ) -> TwitchViewModel {
+        TwitchViewModel(
+            cancelTokenValidationSchedule: {},
+            restartTokenValidationSchedule: {},
+            leaveAccountService: { leaving, _, _ in
+                await beforeFailing(leaving)
+                return false
+            })
+    }
+
+    @Test("Waiting requests pick the waiting banner for leave, channel switch and account switch")
+    func waitingRequestsBannerForNonSignOutPaths() {
+        for purpose in [TwitchViewModel.TeardownPurpose.leaveChannel, .channelSwitch, .accountSwitch] {
+            let failure = TwitchViewModel.Failure.teardownRefused(purpose, hasWaitingRequests: true)
+            #expect(failure.id == "twitch.waitingPaidRequests")
+        }
+    }
+
+    @Test("Without waiting requests each path keeps its own disconnect banner")
+    func disconnectBannerPerPath() {
+        let failure = TwitchViewModel.Failure.self
+        #expect(failure.teardownRefused(.leaveChannel, hasWaitingRequests: false).id == "twitch.disconnectFailed")
+        #expect(failure.teardownRefused(.channelSwitch, hasWaitingRequests: false).id == "twitch.disconnectFailed")
+        #expect(
+            failure.teardownRefused(.accountSwitch, hasWaitingRequests: false).id
+                == "twitch.accountSwitchDisconnectFailed")
+        #expect(
+            failure.teardownRefused(.signOut, hasWaitingRequests: false).id == "twitch.signOutDisconnectFailed")
+    }
+
+    @Test("Sign Out never tells the user to remove requests it refunds itself")
+    func signOutWithWaitingRequestsIsARefundFailure() {
+        let failure = TwitchViewModel.Failure.teardownRefused(.signOut, hasWaitingRequests: true)
+        #expect(failure.id == "twitch.signOutRefundIncomplete")
+        #expect(failure.resolvedActions.contains(.retry))
+        #expect(TwitchViewModel.retryTarget(for: failure) == .signOut)
+        // Sign-out copy must not send the user to the Request Queue first.
+        #expect(!failure.message.contains("Request Queue"))
+    }
+
+    @Test("A sign-out that already refunded says so, and one that did not stays plain")
+    func signOutCopyReflectsRefund() {
+        let refunded = TwitchViewModel.Failure.teardownRefused(
+            .signOut, hasWaitingRequests: false, refundedWaitingRequests: true)
+        let untouched = TwitchViewModel.Failure.teardownRefused(.signOut, hasWaitingRequests: false)
+        #expect(refunded.id == untouched.id)
+        #expect(refunded.message.contains("already removed"))
+        #expect(!untouched.message.contains("removed"))
+        #expect(refunded.resolvedActions.contains(.retry))
+    }
+
+    @Test("A sign-out that stops before refunding keeps the requests and says so")
+    func signOutStoppedBeforeRefundKeepsRequests() async throws {
+        let (service, directory, _) = try await makeServiceWithWaitingRequest()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let viewModel = makeViewModelWithFailingLeave()
+        viewModel.twitchService = service
+
+        let signedOut = await viewModel.clearCredentials(refundWaitingRequests: true)
+
+        #expect(!signedOut)
+        #expect(viewModel.connectionError?.id == "twitch.signOutRefundIncomplete")
+        #expect(viewModel.connectionError?.message.contains("before it could refund") == true)
+        #expect(await service.hasWaitingChannelPointRequests())
+    }
+
+    @Test("A sign-out that fails before refunding never claims a refund, even once the songs stop waiting")
+    func failedSignOutWithoutRefundStepClaimsNoRefund() async throws {
+        let (service, directory, intake) = try await makeServiceWithWaitingRequest()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // The leave aborts before its refund step, and the song stops waiting
+        // meanwhile (it played or a mod removed it).
+        let viewModel = makeViewModelWithFailingLeave { leaving in
+            await leaving?.releasePlaybackHold(for: intake)
+        }
+        viewModel.twitchService = service
+
+        let signedOut = await viewModel.clearCredentials(refundWaitingRequests: true)
+
+        #expect(!signedOut)
+        #expect(viewModel.connectionError?.id == "twitch.signOutDisconnectFailed")
+        #expect(viewModel.connectionError?.message.contains("already removed") == false)
+    }
+
+    @Test("The waiting banner links to the paid-requests troubleshooting section")
+    func waitingBannerDocsAnchor() {
+        let failure = TwitchViewModel.Failure.waitingPaidRequests()
+        #expect(failure.resolvedActions.contains(.openDocs(anchor: "twitch-paid-requests-waiting")))
+        #expect(!failure.message.contains("sign-in"))
+        #expect(
+            TwitchViewModel.Failure.docsURL(anchor: "twitch-paid-requests-waiting")
+                == "\(AppConstants.URLs.docs)/docs/troubleshooting#twitch-paid-requests-waiting")
+    }
+
+    @Test("refusedTeardownFailure reads the service's waiting requests")
+    func refusedTeardownFailureReadsService() async throws {
+        let (service, directory, _) = try await makeServiceWithWaitingRequest()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let waiting = await TwitchViewModel.refusedTeardownFailure(for: .leaveChannel, service: service)
+        #expect(waiting.id == "twitch.waitingPaidRequests")
+
+        let emptyDirectory = makeIsolatedTempDirectory(prefix: "twitch-refused-teardown-empty")
+        defer { try? FileManager.default.removeItem(at: emptyDirectory) }
+        let idle = TwitchChatService(
+            redemptionResolutionOutbox: TwitchRedemptionResolutionOutbox(
+                fileURL: emptyDirectory.appending(path: "outbox.json")))
+        let notWaiting = await TwitchViewModel.refusedTeardownFailure(for: .leaveChannel, service: idle)
+        #expect(notWaiting.id == "twitch.disconnectFailed")
+
+        let noService = await TwitchViewModel.refusedTeardownFailure(for: .channelSwitch, service: nil)
+        #expect(noService.id == "twitch.disconnectFailed")
+    }
+
+    @Test("Leave Channel with a waiting request explains why it stayed connected")
+    func leaveChannelExplainsWaitingRequests() async throws {
+        let (service, directory, _) = try await makeServiceWithWaitingRequest()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let viewModel = TwitchViewModel(cancelTokenValidationSchedule: {}, restartTokenValidationSchedule: {})
+        viewModel.twitchService = service
+        viewModel.channelConnected = true
+
+        viewModel.leaveChannel()
+
+        let shown = await waitUntil(timeout: .seconds(3)) { viewModel.connectionError != nil }
+        #expect(shown)
+        #expect(viewModel.connectionError?.id == "twitch.waitingPaidRequests")
+        #expect(viewModel.channelConnected)
+    }
+
+    @Test("Reauthorizing without a Twitch service fails before requesting a device code")
+    func reauthWithoutServiceFailsEarly() async throws {
+        let backend = InspectableKeychainBackend()
+        try KeychainService.$backendBox.withValue(KeychainService.BackendBox(backend)) {
+            try KeychainService.saveTwitchCredentialGrant(.init(
+                accessToken: "access", refreshToken: "refresh",
+                username: "wolfbot", userID: "42", channelID: "mrdemonwolf"))
+            let requests = ThreadSafeBox(0)
+            let auth = TwitchDeviceAuth(
+                clientID: "client",
+                scopes: AppConstants.Twitch.allScopes,
+                session: MockURLProtocol.makeSession { request in
+                    requests.mutate { $0 += 1 }
+                    return (MockURLProtocol.httpResponse(for: request, status: 200), Data("{}".utf8))
+                })
+            let viewModel = TwitchViewModel(
+                cancelTokenValidationSchedule: {},
+                restartTokenValidationSchedule: {},
+                makeOAuthClient: { ("client", auth) },
+                leaveAccountService: { _, _, _ in true })
+            viewModel.reauthNeeded = true
+
+            viewModel.startOAuth()
+
+            #expect(viewModel.oAuthTask == nil)
+            #expect(viewModel.connectionError?.id == "twitch.serviceUnavailable")
+            #expect(viewModel.authState == .error("Twitch service isn't available."))
+            #expect(requests.value == 0)
+        }
+    }
+}

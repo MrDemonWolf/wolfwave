@@ -313,7 +313,7 @@ export default async function HomePage() {
             data-scroll-reveal
             className="ww-card ww-bg-base mt-5 p-6 md:p-8 scroll-mt-24"
           >
-            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div className="flex flex-col items-center text-center md:flex-row md:items-end md:justify-between md:text-left gap-4">
               <div>
                 <h3 className="ww-display ww-text-1 text-xl mb-2">
                   How a song request works
@@ -337,8 +337,11 @@ export default async function HomePage() {
               style={{ borderTop: "1px solid var(--hairline)" }}
             >
               {REQUEST_STEPS.map(({ title, body, href, cta }, i) => (
-                <li key={title} className="flex flex-col">
-                  <div className="flex items-center gap-3 mb-2">
+                <li
+                  key={title}
+                  className="flex flex-col items-center text-center md:items-start md:text-left"
+                >
+                  <div className="flex items-center justify-center md:justify-start gap-3 mb-2">
                     <span
                       className="ww-kicker-num ww-mono text-xs font-semibold"
                       aria-hidden="true"

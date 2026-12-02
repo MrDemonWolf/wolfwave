@@ -727,12 +727,17 @@ struct SettingsWindowConfigurator: NSViewRepresentable {
     /// sidebar width repaired.
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    /// Returns a zero-size placeholder wired to the coordinator. The host
+    /// window usually isn't attached yet during `makeNSView`, so the first
+    /// chrome pass runs once ``WindowAttachmentView`` reports a window.
     func makeNSView(context: Context) -> WindowAttachmentView {
         let view = WindowAttachmentView(frame: .zero)
         updateNSView(view, context: context)
         return view
     }
 
+    /// Refreshes the configure closure with the current column visibility and
+    /// re-applies the chrome on every update, including each sidebar toggle.
     func updateNSView(_ view: WindowAttachmentView, context: Context) {
         let coordinator = context.coordinator
         view.configureWindow = { window in
@@ -741,17 +746,29 @@ struct SettingsWindowConfigurator: NSViewRepresentable {
         view.scheduleConfiguration()
     }
 
+    /// Zero-size placeholder that applies the Settings window chrome whenever
+    /// it joins a window (`viewDidMoveToWindow`) or SwiftUI updates it.
+    ///
+    /// Configuration is always deferred one runloop tick. Toggling the sidebar
+    /// re-themes the title bar (restoring the default title and opaque bar) on
+    /// the same runloop pass, so a synchronous re-assert loses that race. Do not
+    /// drop the async hop.
     final class WindowAttachmentView: NSView {
+        /// Applies the chrome to the host window. Replaced on every
+        /// `updateNSView` so it captures the latest column visibility.
         var configureWindow: ((NSWindow) -> Void)?
 
+        /// Covers a window that attaches after `makeNSView` returned.
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             scheduleConfiguration()
         }
 
+        /// Runs ``configureWindow`` on the next runloop tick, once the view has
+        /// a window. A no-op while detached.
         func scheduleConfiguration() {
-            // Let the host finish attaching and SwiftUI finish updating the
-            // title bar before applying our app chrome.
+            // Let the host finish attaching and SwiftUI finish updating (or
+            // re-theming) the title bar before applying our app chrome.
             DispatchQueue.main.async { [weak self] in
                 guard let self, let window = self.window else { return }
                 self.configureWindow?(window)

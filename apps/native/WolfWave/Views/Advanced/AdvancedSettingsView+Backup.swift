@@ -75,10 +75,24 @@ extension AdvancedSettingsView {
         }
     }
 
-    /// Opens the local backup iCloud sync saved before its first pull.
+    /// Opens the review sheet for the local recovery copy iCloud sync saved
+    /// before it applied cloud settings on this Mac. Nothing is applied until
+    /// the user confirms the sheet.
     @MainActor
     func restorePreSyncBackup() {
+        refreshPreSyncBackupAvailability()
+        guard hasPreSyncBackup else { return }
         loadImportFile(SettingsSyncService.defaultRecoveryBackupURL)
+    }
+
+    /// Re-reads whether the recovery copy exists into `hasPreSyncBackup`. Runs
+    /// on appear, when `SettingsSyncService` posts
+    /// `recoveryBackupSavedNotification`, and around a restore. Never from
+    /// `body`, which must stay free of disk I/O.
+    @MainActor
+    func refreshPreSyncBackupAvailability() {
+        hasPreSyncBackup = FileManager.default.fileExists(
+            atPath: SettingsSyncService.defaultRecoveryBackupURL.path)
     }
 
     /// Reads and validates a backup file, then opens the review sheet or shows
@@ -109,6 +123,7 @@ extension AdvancedSettingsView {
             let summary = await SettingsBackupService().apply(backup, choices: choices)
             importSuccessMessage = Self.successMessage(summary)
             showingImportSuccess = true
+            refreshPreSyncBackupAvailability()
             Log.info(
                 "Settings imported (\(summary.restoredCount) restored, twitch=\(summary.reconnectedTwitch))",
                 category: .app

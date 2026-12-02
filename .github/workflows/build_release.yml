@@ -154,6 +154,23 @@ jobs:
           echo "dmg_name=WolfWave-${VERSION}.dmg" >> "$GITHUB_OUTPUT"
           echo "$RESOLVED"
 
+      - name: Check CHANGELOG section and write GitHub release notes
+        if: ${{ !inputs.dry_run }}
+        env:
+          VERSION: ${{ steps.version.outputs.marketing }}
+        run: |
+          # Runs before the build, signing, and notarization so a tag pushed
+          # without a `## [X.Y.Z]` CHANGELOG.md section fails before that work.
+          # It still runs after the `test` job and the `release` approval, so
+          # it saves the build, sign, and notarize time only. The third
+          # argument writes the user-facing section (no Developer block, no
+          # blockquote notes) as Markdown for the GitHub release body, and
+          # makes a missing or empty section exit non-zero. The HTML written
+          # here is a throwaway; the Sparkle notes are rendered again next to
+          # the DMG below.
+          bun scripts/release-notes.mjs "$VERSION" \
+            "$RUNNER_TEMP/release-notes-check.html" "$RUNNER_TEMP/release-notes.md"
+
       - name: Import Developer ID certificate
         env:
           CERT_P12: ${{ secrets.DEVELOPER_ID_CERT_P12 }}
@@ -232,8 +249,10 @@ jobs:
           # match the DMG (WolfWave-X.Y.Z.html next to WolfWave-X.Y.Z.dmg).
           # generate_appcast picks up the matching-name HTML and embeds it
           # inline as the appcast <description>, so Sparkle renders the notes
-          # in-dialog. The "Developer" section is dropped and the notes footer
-          # links to the full web changelog. See scripts/release-notes.mjs.
+          # in-dialog. The "Developer" section and blockquote notes are dropped,
+          # and the notes footer links to the full web changelog. The GitHub
+          # release body was already written by the early CHANGELOG check step.
+          # See scripts/release-notes.mjs.
           bun scripts/release-notes.mjs "$VERSION" "builds/${DMG_NAME%.dmg}.html"
           ls -l "builds/${DMG_NAME%.dmg}.html"
 
@@ -264,6 +283,15 @@ jobs:
           # asset. Uploading only the DMG + appcast avoids re-introducing the
           # download-instead-of-render bug (a linked GitHub asset is served as
           # an attachment).
+          #
+          # The release body is the curated CHANGELOG section (written by the
+          # early check step), followed by GitHub's generated compare and
+          # contributor list: `--generate-notes` appends it after the
+          # `--notes-file` text. A re-run against an existing draft only updates
+          # the title and assets and leaves the body alone, so notes polished by
+          # hand on the draft are never overwritten. To pick up a CHANGELOG fix
+          # on an existing draft, delete the draft and re-run, or paste the
+          # section in by hand; the notice below says the body was kept.
           TAG="v$VERSION"
           if is_draft="$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null)"; then
             if [ "$is_draft" != "true" ]; then
@@ -272,12 +300,15 @@ jobs:
             fi
 
             gh release edit "$TAG" --title "WolfWave v$VERSION"
+            echo "::notice::Kept the existing body of draft $TAG." \
+              "Delete the draft and re-run to use the current CHANGELOG section."
             gh release upload "$TAG" "builds/$DMG_NAME" "builds/appcast.xml" --clobber
           else
             gh release create "$TAG" \
               "builds/$DMG_NAME" "builds/appcast.xml" \
               --title "WolfWave v$VERSION" \
-              --generate-notes --verify-tag --draft
+              --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes \
+              --verify-tag --draft
           fi
 
       - name: Cleanup keychain

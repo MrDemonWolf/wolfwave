@@ -590,6 +590,11 @@ actor TwitchChatService {
     /// (refund). In memory only: after a quit the queue is gone too, and the
     /// startup replay refunds the leftover intake.
     var queuedRedemptionIntakeIDs: [String: UUID] = [:]
+    /// How many waiting channel-point requests sign-out's refund step has
+    /// removed over this service's life. Only grows. The view model reads it
+    /// before and after a sign-out that fails, so its banner only says requests
+    /// were refunded when this attempt actually removed some.
+    var signOutRefundedRequestCount = 0
     /// Bits represent an irreversible viewer payment. Their request pipeline
     /// therefore outlives EventSub socket generations; only the eventual chat
     /// reply is gated to the originating session.
