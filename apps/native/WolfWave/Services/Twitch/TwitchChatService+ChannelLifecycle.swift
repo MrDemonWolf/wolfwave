@@ -506,8 +506,7 @@ extension TwitchChatService {
         reconnectClientID = nil
         reconnectionAttempts = 0
         networkReconnectCycles = 0
-        reconnectTask?.cancel()
-        reconnectTask = nil
+        cancelPendingReconnects()
 
         // Network monitoring is needed only while a Twitch channel is active.
         // Recreate it on the next join rather than keeping a process-lifetime

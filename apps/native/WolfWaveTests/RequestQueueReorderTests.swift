@@ -45,6 +45,7 @@ struct RequestQueueReorderTests {
         let queue = makeQueue(["A", "B"])
         #expect(!queue.move(fromOffsets: IndexSet(integer: 0), toOffset: 0))
         #expect(!queue.move(fromOffsets: IndexSet(integer: 5), toOffset: 0))
+        #expect(!queue.move(fromOffsets: IndexSet(integer: 0), toOffset: -1))
         #expect(queue.items.map(\.title) == ["A", "B"])
     }
 

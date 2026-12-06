@@ -194,10 +194,10 @@ extension SongRequestService {
     /// skip-unplayable retry can recurse without deadlocking on the guard.
     /// Callers must already hold `isStartingPlayback`.
     ///
-    /// Failure handling: Music closed, cancellation, and command failures keep
-    /// the head for a later retry; `notPlayable` keeps it until
-    /// `maxPlayAttempts`, then drops it with a chat notice and tries the next
-    /// item; any other error drops the item silently and tries the next. The
+    /// Failure handling: Music closed and cancellation keep the head for a later
+    /// retry. `notPlayable` and `commandFailed` keep it until
+    /// `maxPlayAttempts`, then drop it with a chat notice and try the next
+    /// item. Any other error drops the item silently and tries the next. The
     /// queue head remains present across the playback await. Any intervening
     /// clear, remove, move, or boost wins: the stale start is stopped and cannot
     /// rewrite the user's newer queue state.
@@ -241,55 +241,88 @@ extension SongRequestService {
                 return nil
             }
 
-            if error is CancellationError {
-                Log.debug(
-                    "SongRequestService: Playback start was cancelled; retained \"\(item.title)\" at queue head",
-                    category: .songRequest
-                )
-                return nil
-            }
+            return await handleFailedStart(of: item, error: error, generation: generation)
+        }
+    }
 
-            switch error {
-            case PlaybackError.musicAppNotRunning:
-                Log.debug(
-                    "SongRequestService: Music.app closed, retained \"\(item.title)\" at queue head",
-                    category: .songRequest
-                )
-                return nil
+    /// Decides what a failed start does to the queue head. Split out of
+    /// ``playNextInQueueUnguarded(generation:)`` to keep that function inside
+    /// the complexity budget; the caller has already ruled out a stale
+    /// generation.
+    ///
+    /// Cancellation and a closed Music.app keep the head for a later retry.
+    /// `notPlayable` and `commandFailed` keep it until `maxPlayAttempts`, then
+    /// drop it with a chat notice and start the next item. Any other error
+    /// drops it silently and starts the next item.
+    ///
+    /// - Returns: The item that started in its place, or `nil` when none did.
+    private func handleFailedStart(
+        of item: SongRequestItem,
+        error: Error,
+        generation: Int
+    ) async -> SongRequestItem? {
+        if error is CancellationError {
+            Log.debug(
+                "SongRequestService: Playback start was cancelled; retained \"\(item.title)\" at queue head",
+                category: .songRequest
+            )
+            return nil
+        }
 
-            case PlaybackError.notPlayable(let title):
-                let attempts = (playAttemptCounts[item.id] ?? 0) + 1
-                if attempts >= maxPlayAttempts {
-                    playAttemptCounts[item.id] = nil
-                    guard queue.removeNext(id: item.id) != nil else { return nil }
-                    Log.debug(
-                        "SongRequestService: Dropping track, unavailable or no subscription",
-                        category: .songRequest,
-                        fields: ["title": title, "attempt": attempts]
-                    )
-                    sendChatMessage?("Couldn't play \"\(title)\" (not available on Apple Music). Skipping it.")
-                    return await playNextInQueueUnguarded(generation: generation)
-                }
-                playAttemptCounts[item.id] = attempts
-                Log.debug(
-                    "SongRequestService: Track not ready, retained at head",
-                    category: .songRequest,
-                    fields: ["title": title, "attempt": attempts, "limit": maxPlayAttempts]
-                )
-                return nil
+        switch error {
+        case PlaybackError.musicAppNotRunning:
+            Log.debug(
+                "SongRequestService: Music.app closed, retained \"\(item.title)\" at queue head",
+                category: .songRequest
+            )
+            return nil
 
-            case PlaybackError.commandFailed(let command, let message):
-                Log.warn(
-                    "SongRequestService: \(command) failed for \"\(item.title)\": \(message); retained at head",
-                    category: .songRequest
-                )
-                return nil
-
-            default:
-                Log.debug("SongRequestService: Failed to play \"\(item.title)\": \(error)", category: .songRequest)
+        case PlaybackError.notPlayable(let title):
+            let attempts = (playAttemptCounts[item.id] ?? 0) + 1
+            if attempts >= maxPlayAttempts {
+                playAttemptCounts[item.id] = nil
                 guard queue.removeNext(id: item.id) != nil else { return nil }
+                Log.debug(
+                    "SongRequestService: Dropping track, unavailable or no subscription",
+                    category: .songRequest,
+                    fields: ["title": title, "attempt": attempts]
+                )
+                sendChatMessage?("Couldn't play \"\(title)\" (not available on Apple Music). Skipping it.")
                 return await playNextInQueueUnguarded(generation: generation)
             }
+            playAttemptCounts[item.id] = attempts
+            Log.debug(
+                "SongRequestService: Track not ready, retained at head",
+                category: .songRequest,
+                fields: ["title": title, "attempt": attempts, "limit": maxPlayAttempts]
+            )
+            return nil
+
+        case PlaybackError.commandFailed(let command, let message):
+            let attempts = (playAttemptCounts[item.id] ?? 0) + 1
+            if attempts >= maxPlayAttempts {
+                playAttemptCounts[item.id] = nil
+                guard queue.removeNext(id: item.id) != nil else { return nil }
+                Log.warn(
+                    "SongRequestService: Dropping \"\(item.title)\" after \(command) kept failing: \(message)",
+                    category: .songRequest,
+                    fields: ["attempt": attempts, "limit": maxPlayAttempts]
+                )
+                sendChatMessage?("Couldn't play \"\(item.title)\". Skipping it.")
+                return await playNextInQueueUnguarded(generation: generation)
+            }
+            playAttemptCounts[item.id] = attempts
+            Log.warn(
+                "SongRequestService: \(command) failed for \"\(item.title)\": \(message); retained at head",
+                category: .songRequest,
+                fields: ["attempt": attempts, "limit": maxPlayAttempts]
+            )
+            return nil
+
+        default:
+            Log.debug("SongRequestService: Failed to play \"\(item.title)\": \(error)", category: .songRequest)
+            guard queue.removeNext(id: item.id) != nil else { return nil }
+            return await playNextInQueueUnguarded(generation: generation)
         }
     }
 

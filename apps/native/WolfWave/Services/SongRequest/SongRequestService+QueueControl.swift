@@ -44,29 +44,67 @@ extension SongRequestService {
         isStartingPlayback = true
 
         let result: SkipOutcome
+        let generation = playbackGeneration
         guard !queue.isEmpty else {
+            await skipCurrentRequestWhenQueueIsEmpty(generation: generation)
             isStartingPlayback = false
-            await handleQueueEmptied()
             await reconcilePendingClearIfNeeded()
             return .drained
         }
 
-        let generation = playbackGeneration
         if let next = await playNextInQueueUnguarded(generation: generation) {
             resetTakeoverTracking()
             resetRequestPlaybackTracking()
             Log.debug("SongRequestService: Skipped to \"\(next.title)\"", category: .songRequest)
             result = .started(next)
+        } else if queue.isEmpty {
+            // Unplayable items were dropped until nothing was left. The song
+            // that was playing is still in Music. Advance off it; saying the
+            // queue drained without doing that leaves the skipped song playing.
+            await skipCurrentRequestWhenQueueIsEmpty(generation: generation)
+            result = .drained
         } else {
-            // Read the queue synchronously, right after the attempt returns and
-            // before any further await. Unplayable items may have been dropped
-            // on the way, so an empty queue here is a genuine drain; a
-            // non-empty one means the head was kept for a retry.
-            result = queue.isEmpty ? .drained : .retained
+            // The head was kept for a retry. Nothing was skipped.
+            result = .retained
         }
         isStartingPlayback = false
         await reconcilePendingClearIfNeeded()
         return result
+    }
+
+    /// Finishes an explicit skip once nothing playable is left.
+    ///
+    /// A natural end of the queue still leaves Apple Music AutoPlay alone
+    /// (``handleQueueEmptied()``). Skipping the request that is playing has to
+    /// leave that track: the fallback playlist, otherwise `next track` when
+    /// AutoPlay is on, otherwise stop. That matches a passed vote-skip.
+    /// Hold mode and a closed Music.app only clear WolfWave's now-playing slot.
+    func skipCurrentRequestWhenQueueIsEmpty(generation: Int) async {
+        let fallback = DefaultsStore.store.string(
+            forKey: AppConstants.UserDefaults.songRequestFallbackPlaylist) ?? ""
+        let advanceInMusic = queue.nowPlaying != nil
+            && fallback.isEmpty
+            && !isHoldEnabled
+            && isAutoplayWhenEmptyEnabled
+            && musicController.isMusicAppRunning
+        guard advanceInMusic else {
+            isStartingPlayback = false
+            await handleQueueEmptied()
+            return
+        }
+
+        queue.clearNowPlaying()
+        isPlayingFallback = false
+        do {
+            try await musicController.skipToNext()
+        } catch {
+            Log.warn(
+                "SongRequestService: Skip could not advance Music: \(error)",
+                category: .songRequest)
+        }
+        if generation != playbackGeneration {
+            await stopPlaybackStartedBeforeClear()
+        }
     }
 
     /// True while a playback transition owns Music.app: a request is being

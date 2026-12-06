@@ -69,8 +69,9 @@ nonisolated extension TwitchRedemptionResolutionOutbox {
 
     /// Parks an item so replay stops retrying it. The item keeps its business
     /// key, so a redelivery of the same redemption finds it via ``enqueueIntake``
-    /// and is not re-processed. Beyond ``maximumDeadLetterItems`` the earliest
-    /// dead letters in array (insertion) order are dropped.
+    /// and is not re-processed. Dead letters are not deleted once
+    /// ``maximumDeadLetterItems`` is passed: deleting the key lets a later
+    /// reconcile treat the redemption as unknown and refund it.
     ///
     /// No-op for an item already dead-lettered.
     func moveToDeadLetter(_ id: Item.ID) throws {
@@ -93,9 +94,10 @@ nonisolated extension TwitchRedemptionResolutionOutbox {
                 createdAt: current.createdAt,
                 isDeadLetter: true,
                 failureAttempts: current.failureAttempts)
-            while replacement.filter(\.deadLetter).count > Self.maximumDeadLetterItems {
-                guard let oldest = replacement.firstIndex(where: \.deadLetter) else { break }
-                replacement.remove(at: oldest)
+            if replacement.filter(\.deadLetter).count > Self.maximumDeadLetterItems {
+                Log.warn(
+                    "Twitch redemption dead letters exceeded \(Self.maximumDeadLetterItems); keeping every key",
+                    category: .twitchRedeem)
             }
             try persist(
                 replacement,

@@ -385,6 +385,18 @@ final class AppleMusicSource: @unchecked Sendable {
         scheduleTrackCheck(reason: "notification", generation: generation)
     }
 
+    /// `true` when `status` is a bridge failure, not a packed track.
+    ///
+    /// Failures are the literal `ERROR:` prefix plus a message, and they never
+    /// contain the field separator. A real track is packed as
+    /// `title<sep>artist<sep>…`, so a song whose title starts with `ERROR:`
+    /// must not be classified as a script error or the now-playing card,
+    /// Discord presence, and overlay all go blank while Music keeps playing.
+    nonisolated static func isScriptErrorStatus(_ status: String) -> Bool {
+        status.hasPrefix(Constants.Status.errorPrefix)
+            && !status.contains(Constants.trackSeparator)
+    }
+
     /// `true` when a `com.apple.Music.playerInfo` payload reports the player as
     /// stopped. Music sends this both on an explicit stop and as its last gasp
     /// while quitting, so a stopped payload is the signal to skip the Apple
@@ -616,7 +628,7 @@ final class AppleMusicSource: @unchecked Sendable {
             // when Music is running but we resolved to notPlaying. Helps
             // disambiguate genuine pause vs. partial-TCC placeholder reads.
             logGuardOnce(key: "diagnose-not-playing", message: "AppleMusicSource: diagnose-not-playing → \(diag)")
-        } else if result.status.hasPrefix(Constants.Status.errorPrefix), let diag = result.diagnostic {
+        } else if Self.isScriptErrorStatus(result.status), let diag = result.diagnostic {
             // A ScriptingBridge error, not a parse fallback. These two used to
             // share the "playerState bridge unknown" wording, which mislabelled
             // every bridge failure as an unrecognised player-state type and sent
@@ -762,7 +774,7 @@ final class AppleMusicSource: @unchecked Sendable {
     /// the idle grace, and anything else is parsed as a packed track string.
     nonisolated private func handleTrackInfo(_ trackInfo: String, generation: UInt64) {
         guard isCurrentTrackingGeneration(generation) else { return }
-        if trackInfo.hasPrefix(Constants.Status.errorPrefix) {
+        if Self.isScriptErrorStatus(trackInfo) {
             logGuardOnce(key: "script-error", message: "AppleMusicSource: ScriptingBridge returned error: \(trackInfo)")
             notifyDelegate(status: DelegateStatus.scriptError, generation: generation)
         } else if trackInfo == Constants.Status.notRunning {

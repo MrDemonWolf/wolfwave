@@ -164,6 +164,20 @@ struct AppVisibilitySettingsView: View {
         }
     }
 
+    /// A stored display mode the radio group can actually select. Anything else
+    /// renders as the default, so a hand-edited plist cannot hand the picker a
+    /// tag it does not have.
+    private static func displayMode(_ stored: String) -> String {
+        switch stored {
+        case AppConstants.DockVisibility.menuOnly,
+             AppConstants.DockVisibility.dockOnly,
+             AppConstants.DockVisibility.both:
+            return stored
+        default:
+            return AppConstants.DockVisibility.default
+        }
+    }
+
     /// Native radio group for where WolfWave lives. "Dock Only" disables itself
     /// while Launch at Login is on so the app is always reachable.
     private var displayModeGroup: some View {
@@ -172,7 +186,7 @@ struct AppVisibilitySettingsView: View {
                 .sectionEyebrow()
 
             Picker("Display Mode", selection: Binding(
-                get: { dockVisibility },
+                get: { Self.displayMode(dockVisibility) },
                 set: { newValue in
                     // Defensive: never land on Dock Only while Launch at Login is on.
                     if newValue == AppConstants.DockVisibility.dockOnly && launchAtLogin { return }

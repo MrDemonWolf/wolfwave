@@ -475,6 +475,9 @@ actor TwitchChatService {
     /// Unix epoch seconds of the last accepted network-recovery cycle. The
     /// cycle counter resets once `networkReconnectCooldown` has passed.
     var lastNetworkReconnectTime: TimeInterval = 0
+    /// Wakes one reconnect after a path flap used up the fast-cycle cap.
+    /// Without it, chat stays down while the network is up until the next flap.
+    var networkCapRetryTask: Task<Void, Never>?
 
     // What an automatic reconnect rejoins with. Published by a channel join and
     // cleared on leave; `nil` channel means there is nothing to reconnect.
@@ -702,6 +705,7 @@ actor TwitchChatService {
         networkPathMonitor?.cancel()
         networkPathContinuation?.finish()
         networkPathTask?.cancel()
+        networkCapRetryTask?.cancel()
         webSocketTask?.cancel(with: .goingAway, reason: nil)
         migrationSourceWebSocketTask?.cancel(with: .goingAway, reason: nil)
         chatMessagesContinuation.finish()

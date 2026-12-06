@@ -449,7 +449,10 @@ final class SongRequestQueue {
     @discardableResult
     func move(fromOffsets source: IndexSet, toOffset destination: Int) -> Bool {
         let moved: Bool = lock.withLock {
-            guard let last = source.last, last < items.count, destination <= items.count else { return false }
+            guard let last = source.last,
+                  last < items.count,
+                  destination >= 0,
+                  destination <= items.count else { return false }
             let before = items.map(\.id)
             let picked = source.map { items[$0] }
             let insertAt = destination - source.filter { $0 < destination }.count
