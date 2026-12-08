@@ -289,6 +289,36 @@ final class AppleMusicSourceTests: XCTestCase {
         XCTAssertNil(AppleMusicSource.extractPlayerState("kPSPextra"))
     }
 
+    /// A packed track whose title starts with `ERROR:` is still a track. The
+    /// field separator is what separates it from a real bridge failure, which
+    /// is the bare `ERROR:` prefix and never contains that separator.
+    func testSongTitlePrefixedErrorIsNotAScriptError() async {
+        let separator = "\u{1F}"
+        let packed = [
+            "ERROR: not a failure", "Artist", "Album", "180", "12", "", "0"
+        ].joined(separator: separator)
+        let capture = AppleMusicSourceCaptureDelegate()
+        monitor = AppleMusicSource(trackInfoProvider: { packed })
+        monitor.delegate = capture
+        monitor.startTracking()
+
+        let published = await waitUntil { capture.tracks == ["ERROR: not a failure"] }
+        XCTAssertTrue(published)
+        XCTAssertTrue(capture.statuses.isEmpty)
+    }
+
+    /// A real bridge failure stays a status, not a track.
+    func testBareErrorPrefixStaysAScriptError() async {
+        let capture = AppleMusicSourceCaptureDelegate()
+        monitor = AppleMusicSource(trackInfoProvider: { "ERROR: bridge failed" })
+        monitor.delegate = capture
+        monitor.startTracking()
+
+        let published = await waitUntil { capture.statuses == ["Script error"] }
+        XCTAssertTrue(published)
+        XCTAssertTrue(capture.tracks.isEmpty)
+    }
+
     func testExtractPlayerStateRejectsUnknownType() {
         struct Bogus {}
         XCTAssertNil(AppleMusicSource.extractPlayerState(Bogus()))
@@ -426,6 +456,8 @@ private actor SuspendedAppleMusicProbe {
 private final class AppleMusicSourceCaptureDelegate: PlaybackSourceDelegate {
     private(set) var statuses: [String] = []
 
+    private(set) var tracks: [String] = []
+
     // Protocol conformance intentionally mirrors all playback fields.
     // swiftlint:disable:next function_parameter_count
     func playbackSource(
@@ -436,7 +468,9 @@ private final class AppleMusicSourceCaptureDelegate: PlaybackSourceDelegate {
         duration: TimeInterval,
         elapsed: TimeInterval,
         isPaused: Bool
-    ) {}
+    ) {
+        tracks.append(track)
+    }
 
     func playbackSource(didUpdateStatus status: String) {
         statuses.append(status)

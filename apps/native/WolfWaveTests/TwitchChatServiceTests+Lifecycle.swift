@@ -181,6 +181,46 @@ extension TwitchChatServiceTests {
         await service.handleNetworkReachabilityChange(false)
     }
 
+    @Test("A refreshed token during backoff schedules a new reconnect")
+    func staleReconnectResumesWhenTokenChanges() async {
+        let service = TwitchChatService()
+        await service.configureReconnectCredentialsForTesting()
+        await service.resumeReconnectAfterCredentialChange(capturedToken: "old-token")
+        #expect(await service.hasScheduledReconnectForTesting)
+        await service.handleNetworkReachabilityChange(false)
+    }
+
+    @Test("A cleared token during backoff does not reconnect")
+    func staleReconnectStopsWhenTokenIsCleared() async {
+        let service = TwitchChatService()
+        await service.configureReconnectCredentialsForTesting()
+        await service.clearReconnectTokenForTesting()
+        await service.resumeReconnectAfterCredentialChange(capturedToken: "test-token")
+        #expect(!(await service.hasScheduledReconnectForTesting))
+    }
+
+    @Test("The path-flap cap arms one reconnect after the cooldown")
+    func networkCapArmsADeferredReconnect() async {
+        let service = TwitchChatService()
+        await service.configureReconnectCredentialsForTesting()
+        await service.configureNetworkRecoveryForTesting(attempts: 0)
+        for _ in 0..<AppConstants.Twitch.maxNetworkReconnectCycles {
+            await service.handleNetworkReachabilityChange(true)
+            await service.handleNetworkReachabilityChange(false)
+        }
+        await service.handleNetworkReachabilityChange(true)
+
+        #expect(await service.networkReconnectCycles == AppConstants.Twitch.maxNetworkReconnectCycles)
+        #expect(await service.hasNetworkCapRetryForTesting)
+        #expect(!(await service.hasScheduledReconnectForTesting))
+
+        await service.expireNetworkCapForTesting()
+        await service.releaseNetworkCapAndReconnect()
+        #expect(await service.networkReconnectCycles == 0)
+        #expect(await service.hasScheduledReconnectForTesting)
+        await service.handleNetworkReachabilityChange(false)
+    }
+
     @Test("System wake resets the reconnect budget")
     func wakeResetsReconnectBudget() async {
         let service = TwitchChatService()

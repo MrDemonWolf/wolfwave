@@ -532,7 +532,10 @@ final class AppleMusicController: AppleMusicControlling {
         \(guardSource)
         set ms to (every track of playlist "\(playlist)" whose name is "\(name)" and artist is "\(artist)")
         if (count of ms) > 0 then
-            play (item 1 of ms)
+            -- The last match is the newest copy. The first match is an older
+            -- request of the same song, and Music then keeps playing whatever
+            -- follows that old entry.
+            play (item -1 of ms)
             return "ok"
         end if
         return "miss"

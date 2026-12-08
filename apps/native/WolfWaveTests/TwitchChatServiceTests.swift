@@ -556,6 +556,20 @@ extension TwitchChatService {
         reconnectTask != nil
     }
 
+    var hasNetworkCapRetryForTesting: Bool {
+        networkCapRetryTask != nil
+    }
+
+    func clearReconnectTokenForTesting() {
+        reconnectToken = nil
+    }
+
+    /// Cancels the sleeping cap retry so a test can run the wake-up itself.
+    func expireNetworkCapForTesting() {
+        networkCapRetryTask?.cancel()
+        networkCapRetryTask = nil
+    }
+
     /// Models a network outage: unreachable, `attempts` already used, no recovery cycles, last
     /// reconnect stamped now.
     func configureNetworkRecoveryForTesting(attempts: Int) {

@@ -31,6 +31,46 @@ extension SongRequestServiceTests {
         XCTAssertEqual(queue.nowPlaying?.title, "Song B")
     }
 
+    func testSkipOfPlayingRequestAdvancesMusicWhenAutoplayIsOn() async {
+        DefaultsStore.store.set(true, forKey: AppConstants.UserDefaults.songRequestAutoplayWhenEmpty)
+        DefaultsStore.store.removeObject(forKey: AppConstants.UserDefaults.songRequestFallbackPlaylist)
+        mockController.isMusicAppRunning = true
+        let current = makeTestRequestItem(
+            title: "Now", artist: "Artist", requesterUsername: "viewer")
+        _ = queue.add(current)
+        queue.dequeue()
+
+        let outcome = await service.skip()
+
+        XCTAssertEqual(outcome, .drained)
+        XCTAssertNil(queue.nowPlaying)
+        XCTAssertTrue(mockController.skipCalled)
+        XCTAssertFalse(mockController.clearCalled)
+    }
+
+    func testRepeatedCommandFailureDropsTheHead() async {
+        let head = makeTestRequestItem(
+            title: "Stuck", artist: "Artist", requesterUsername: "viewer")
+        _ = queue.add(head)
+        service = SongRequestService(
+            queue: queue,
+            musicController: mockController,
+            playbackOverride: { _ in
+                throw PlaybackError.commandFailed(command: "play request", message: "missing playlist")
+            }
+        )
+
+        for _ in 0..<2 {
+            let kept = await service.playNextInQueue()
+            XCTAssertNil(kept)
+            XCTAssertEqual(queue.items.map(\.id), [head.id])
+        }
+
+        let dropped = await service.playNextInQueue()
+        XCTAssertNil(dropped)
+        XCTAssertTrue(queue.items.isEmpty)
+    }
+
     func testSkipCallsNativeSkip() async {
         // No fallback + autoplay-off → draining the queue via skip stops Music.app.
         DefaultsStore.store.set(false, forKey: AppConstants.UserDefaults.songRequestAutoplayWhenEmpty)

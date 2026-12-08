@@ -79,6 +79,12 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **Discord shows one-character song titles.** A song named "X", for example, now keeps its title in your Discord activity.
+- **Songs titled "ERROR:" stay on screen.** A track whose name starts with "ERROR:" no longer blanks the now-playing card, Discord, and the overlay.
+- **Requests play the copy you asked for.** When a song is requested twice, Music plays the newest copy, and a request Music keeps refusing is skipped after a few tries with a note in chat.
+- **Skipping the last request moves on.** Skipping the playing request with nothing else queued moves Music along instead of leaving the skipped song playing.
+- **Twitch chat comes back on its own.** After a burst of network drops, WolfWave reconnects once the cooldown passes, and a sign-in refreshed during a reconnect no longer leaves chat offline.
+- **Played channel-point songs are never refunded late.** WolfWave keeps the record of every settled redemption, so an old one can't be refunded after its song played.
+- **Settings pickers handle odd saved values.** Display Mode and the widget Font picker show a valid choice when the saved value is unknown, repeated, or not installed.
 - **Twitch reconnect.** Renew access with the same account while channel-point requests are waiting. Confirmed sign-out refunds waiting paid requests, and songs that already started keep their normal settlement. WolfWave explains when waiting requests block a channel switch.
 - **Waiting channel-point requests explain themselves.** Clicking Twitch in the menu bar to disconnect, or Restart Integrations, shows an alert when waiting requests keep Twitch connected, and the banner's Learn more opens the matching troubleshooting entry. If Sign Out stops before it can refund them, WolfWave says so and Try Again repeats the sign-out, which refunds them. A sign-out that fails after its refund step says the requests were already removed and are being refunded.
 - **Reconnect with Twitch shows the code right away.** Renewing an expired sign-in shows the "enter this code" steps while the code is on screen, and stops at once if the Twitch service is unavailable. Its VoiceOver hint no longer says it clears your credentials.

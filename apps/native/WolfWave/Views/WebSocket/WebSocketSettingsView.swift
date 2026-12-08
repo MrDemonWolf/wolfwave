@@ -494,6 +494,24 @@ fileprivate struct WebSocketWidgetAppearanceCard: View {
     /// inside `body`. Keep it lazy + off the main thread.
     @State private var fontFamilies: [String] = []
 
+    /// Installed families in first-seen order, without the system-default tag
+    /// and without duplicate names. A repeated id in the `ForEach` traps.
+    private var fontPickerFamilies: [String] {
+        var seen = Set<String>()
+        return fontFamilies.filter { family in
+            family != AppConstants.Widget.Defaults.fontFamily && seen.insert(family).inserted
+        }
+    }
+
+    /// The saved family while it is not yet one of the picker's other tags.
+    private var fontPendingTag: String? {
+        let selected = draft.fontFamily
+        guard !selected.isEmpty,
+              selected != AppConstants.Widget.Defaults.fontFamily,
+              !fontPickerFamilies.contains(selected) else { return nil }
+        return selected
+    }
+
     /// Shorthand for the standard settings card inset.
     private let cardPadding = AppConstants.SettingsUI.cardPadding
 
@@ -640,10 +658,17 @@ fileprivate struct WebSocketWidgetAppearanceCard: View {
             // leftover beneath the paired controls above.
             controlCell("Font") {
                 Picker("", selection: $draft.fontFamily) {
-                    Text("System Default").tag("System Default")
-                    if !fontFamilies.isEmpty {
+                    Text("System Default").tag(AppConstants.Widget.Defaults.fontFamily)
+                    // The family list loads off the main thread. Until it
+                    // arrives, and afterwards if the saved family is not
+                    // installed, the current value has to be a tag or the
+                    // picker is handed a selection it cannot represent.
+                    if let pending = fontPendingTag {
+                        Text(pending).tag(pending)
+                    }
+                    if !fontPickerFamilies.isEmpty {
                         Divider()
-                        ForEach(fontFamilies, id: \.self) { font in
+                        ForEach(fontPickerFamilies, id: \.self) { font in
                             Text(font).tag(font)
                         }
                     }

@@ -297,12 +297,14 @@ extension TwitchChatService {
             // Reset cycle counter if enough time has passed
             if now - lastNetworkReconnectTime > AppConstants.Twitch.networkReconnectCooldown {
                 networkReconnectCycles = 0
+                cancelNetworkCapRetry()
             }
 
             guard networkReconnectCycles < maxNetworkReconnectCycles else {
                 Log.error(
-                    "TwitchChatService: Max network reconnect cycles reached, not reconnecting",
+                    "TwitchChatService: Max network reconnect cycles reached, retrying after the cooldown",
                     category: .twitchEvents)
+                scheduleNetworkCapRetry()
                 return
             }
 
@@ -317,8 +319,7 @@ extension TwitchChatService {
             Log.warn("TwitchChatService: Network unavailable, disconnecting", category: .twitchEvents)
             // Do this before tearing down the socket so a delayed backoff task
             // cannot wake and consume an attempt while the machine is offline.
-            reconnectTask?.cancel()
-            reconnectTask = nil
+            cancelPendingReconnects()
             disconnectFromEventSub()
         }
     }
@@ -377,11 +378,79 @@ extension TwitchChatService {
         }
     }
 
+    /// Arms one reconnect for when the path-flap cap expires.
+    ///
+    /// The fast cycle budget stops a flapping path from reconnecting forever.
+    /// If the path then stays up, nothing else calls ``scheduleReconnect()``,
+    /// so chat would stay down. This waits out the rest of the cooldown and
+    /// tries once, if the service is still disconnected and reachable.
+    func scheduleNetworkCapRetry() {
+        guard networkCapRetryTask == nil else { return }
+        let elapsed = Date().timeIntervalSince1970 - lastNetworkReconnectTime
+        let wait = max(
+            0,
+            AppConstants.Twitch.networkReconnectCooldown - elapsed)
+        networkCapRetryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard let self, !Task.isCancelled else { return }
+            await self.releaseNetworkCapAndReconnect()
+        }
+    }
+
+    /// Cancels the scheduled backoff reconnect and any pending flap-cap retry,
+    /// so nothing reconnects after the path goes offline or the channel is left.
+    func cancelPendingReconnects() {
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        cancelNetworkCapRetry()
+    }
+
+    /// Drops a pending cap retry. Called when the cooldown resets, the path
+    /// goes offline, or the channel is left.
+    func cancelNetworkCapRetry() {
+        networkCapRetryTask?.cancel()
+        networkCapRetryTask = nil
+    }
+
+    /// Opens a new reconnect cycle after the flap cap has been waited out.
+    func releaseNetworkCapAndReconnect() {
+        networkCapRetryTask?.cancel()
+        networkCapRetryTask = nil
+        guard isNetworkReachable, !isConnected else { return }
+        networkReconnectCycles = 0
+        reconnectionAttempts = 0
+        scheduleReconnect()
+    }
+
+    /// A backoff task captured a token that is no longer the reconnect token.
+    ///
+    /// A Helix 401 can refresh the grant while this attempt is still asleep.
+    /// That refresh updates ``reconnectToken`` and, when it is not itself
+    /// reconnecting, leaves this task to wake up and quit. Schedule a fresh
+    /// attempt with the token the service holds now. A sign-out clears the
+    /// token, and this then does nothing.
+    func resumeReconnectAfterCredentialChange(capturedToken: String) {
+        guard isNetworkReachable,
+              let current = reconnectToken,
+              !current.isEmpty,
+              current != capturedToken else {
+            Log.info(
+                "TwitchChatService: Stored credential changed, skipping stale reconnect",
+                category: .twitchEvents)
+            return
+        }
+        Log.info(
+            "TwitchChatService: Reconnect token changed during backoff; scheduling a fresh reconnect",
+            category: .twitchEvents)
+        scheduleReconnect()
+    }
+
     /// A wake starts a fresh fast tier without changing credential ownership.
     func handleSystemWake() {
         reconnectionAttempts = 0
         networkReconnectCycles = 0
         lastNetworkReconnectTime = 0
+        cancelNetworkCapRetry()
         if !isConnected, isNetworkReachable { scheduleReconnect() }
     }
 
@@ -403,11 +472,14 @@ extension TwitchChatService {
             return
         }
         guard reconnectChannelName == channelName,
-              reconnectToken == token,
               reconnectClientID == clientID else {
             Log.info(
                 "TwitchChatService: Connection configuration changed, skipping stale reconnect",
                 category: .twitchEvents)
+            return
+        }
+        guard reconnectToken == token else {
+            resumeReconnectAfterCredentialChange(capturedToken: token)
             return
         }
         guard isNetworkReachable else {
@@ -420,9 +492,7 @@ extension TwitchChatService {
             .connectionSnapshot(
                 matchingAccessToken: token
             )?.accessExpectation else {
-            Log.info(
-                "TwitchChatService: Stored credential changed, skipping stale reconnect",
-                category: .twitchEvents)
+            resumeReconnectAfterCredentialChange(capturedToken: token)
             return
         }
         let attemptNumber = min(reconnectionAttempts + 1, maxReconnectionAttempts)

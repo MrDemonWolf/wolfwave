@@ -145,8 +145,10 @@ nonisolated final class TwitchRedemptionResolutionOutbox: @unchecked Sendable {
     /// channels could evict early.
     /// Seconds. Applies to both tombstone kinds.
     static let paidEventTombstoneRetention: TimeInterval = 10 * 60 + 30
-    /// Cap on retained dead letters; ``moveToDeadLetter(_:)`` evicts the
-    /// earliest-inserted ones beyond this.
+    /// How many dead letters are worth warning about. ``moveToDeadLetter(_:)``
+    /// does not delete past this count: the business key is the only record
+    /// that a redemption was already decided, and dropping it makes the next
+    /// session insert a fresh intake and refund a song that already played.
     static let maximumDeadLetterItems = 100
 
     /// On-disk JSON shape. Version 0 was a bare `[Item]` array and is migrated
