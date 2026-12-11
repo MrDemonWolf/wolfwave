@@ -56,6 +56,9 @@ function fakeKey(id = "key-1") {
     id,
     feedback,
     isKey: () => true,
+    setImage: async () => {},
+    setState: async () => {},
+    setTitle: async () => {},
     showOk: async () => {
       feedback.push("ok");
     },
@@ -65,9 +68,14 @@ function fakeKey(id = "key-1") {
   };
 }
 
+function connect(client: WolfWaveClient): void {
+  (client as unknown as { setState(state: WolfWaveState): void }).setState(connected);
+}
+
 /** Records commands instead of opening a socket. */
 function recordingClient(): WolfWaveClient & { sent: string[] } {
   const client = new WolfWaveClient() as WolfWaveClient & { sent: string[] };
+  connect(client);
   client.sent = [];
   (client as unknown as { sendAwaitingAck: unknown }).sendAwaitingAck = async (
     action: string,
@@ -134,6 +142,25 @@ describe("ClearQueueAction hold-to-confirm", () => {
     expect(client.sent).toEqual([]);
   });
 
+  test.each(["disappear", "reappear", "reconnect"])("cancels an unfinished hold on %s", async (event) => {
+    let time = 1_000;
+    setClock(() => time);
+    const client = recordingClient();
+    const key = new ClearQueueAction(client);
+    const action = fakeKey();
+    key.onWillAppear({ action } as never);
+    await key.onKeyDown({ action });
+    if (event === "disappear") key.onWillDisappear({ action } as never);
+    if (event === "reappear") key.onWillAppear({ action } as never);
+    if (event === "reconnect") {
+      client.stop();
+      connect(client);
+    }
+    time += 900;
+    await key.onKeyUp({ action });
+    expect(client.sent).toEqual([]);
+  });
+
   test("two keys bound to the same action time independently", async () => {
     let time = 1_000;
     setClock(() => time);
@@ -178,6 +205,22 @@ describe("NowPlayingAction", () => {
 
 describe("BlockRequesterAction", () => {
   afterEach(() => setClock());
+
+  test("a hold started offline cannot block someone after reconnect", async () => {
+    let time = 1_000;
+    setClock(() => time);
+    const client = recordingClient();
+    const key = new BlockRequesterAction(client);
+    const action = fakeKey();
+    client.stop();
+    key.onWillAppear({ action } as never);
+    await key.onKeyDown({ action });
+    connect(client);
+    time += 900;
+    await key.onKeyUp({ action });
+    expect(client.sent).toEqual([]);
+    expect(action.feedback).toEqual(["alert"]);
+  });
 
   test("needs a hold, same as Clear Queue", async () => {
     let time = 1_000;

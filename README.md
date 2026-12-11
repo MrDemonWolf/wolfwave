@@ -117,7 +117,8 @@ Mute the Twitch bot from Settings or the menu bar to stop all chat messages whil
   (`Default`, `Dark`, `Light`, `Glass`, `Neon`) and five layouts
   (`Horizontal`, `Vertical`, `Compact`, `Vinyl`, `Classic`).
 - **Queue ticker.** Opt-in `?queueTicker=1` panel showing the next 3
-  requests and who asked for them.
+  requests and who asked for them. After the source wakes up, it waits
+  for a fresh queue before showing names.
 - **Two-PC setups.** An OBS PC on the same network can show the
   overlay with a read-only token.
 - **Light on OBS.** Progress updates are batched, rendering sleeps
@@ -131,6 +132,8 @@ Mute the Twitch bot from Settings or the menu bar to stop all chat messages whil
 - **Thirteen keys.** Play / Pause, Next Track, Hold / Resume Queue, Approve Next,
   Reject Request, Clear Queue, Block Song, Block Requester, Request
   Audience, Announce Song, Show / Hide Overlay, Now Playing, and Track Time.
+- **Hold to confirm.** Hold Clear Queue or Block Requester for about a
+  second and release. Switching profiles or disconnecting cancels the hold.
 - **Manual install for now.** The plugin is built from
   `apps/streamdeck/` until it's on the Elgato Marketplace. See the
   [Stream Deck guide](https://wolfwave.mrdemonwolf.dev/docs/streamdeck).

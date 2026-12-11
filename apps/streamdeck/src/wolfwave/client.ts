@@ -25,6 +25,7 @@ import {
 import {
   initialState,
   reduce,
+  sameTrack,
   withPhase,
   type WolfWaveState,
 } from "./state.js";
@@ -293,8 +294,7 @@ export class WolfWaveClient {
     this.setState(reduce(previous, frame));
     if (frame.kind === "now_playing" || frame.kind === "progress") {
       this.setProgress(frame.data);
-    } else if (frame.kind === "playback_state" &&
-      (!frame.data.track || frame.data.track !== previous.track || frame.data.artist !== previous.artist || frame.data.album !== previous.album)) {
+    } else if (frame.kind === "playback_state" && !sameTrack(previous, frame.data)) {
       this.setProgress(null);
     }
   }

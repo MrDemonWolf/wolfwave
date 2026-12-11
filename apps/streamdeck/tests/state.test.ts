@@ -44,7 +44,7 @@ describe("reduce", () => {
     });
   });
 
-  test("playback_state flips isPlaying without touching artwork", () => {
+  test("playback_state keeps artwork only for the same loaded track", () => {
     const playing = reduce(connected, {
       kind: "now_playing",
       data: {
@@ -68,6 +68,14 @@ describe("reduce", () => {
     });
     expect(paused.isPlaying).toBe(false);
     expect(paused.artworkURL).toBe("art");
+
+    for (const data of [
+      { track: "", artist: "", album: "" },
+      { track: "Howl", artist: "Grey Wolf", album: "Live" },
+    ]) {
+      const next = reduce(paused, { kind: "playback_state", data: { ...data, isPlaying: false } });
+      expect(next.artworkURL).toBe("");
+    }
   });
 
   test("queue_state folds counts and hold state", () => {
