@@ -1,6 +1,7 @@
 import { defineConfig, defineDocs } from 'fumadocs-mdx/config';
 // fumadocs-mdx 14.3+ deprecated its forwarded schemas; the core ones are canonical.
 import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
+import { remarkStructureDefaultOptions } from 'fumadocs-core/mdx-plugins/remark-structure';
 import { z } from 'zod';
 import { remarkReleasedChangelog } from './lib/remark-released-changelog';
 import { rehypeIssueBlocks, rehypeMermaid, rehypeUiPaths } from './lib/rehype-docs';
@@ -37,6 +38,10 @@ export const docs = defineDocs({
 export default defineConfig({
   mdxOptions: {
     remarkPlugins: [remarkReleasedChangelog],
+    // Link cards otherwise appear as raw JSX and compete with the guide they link to.
+    remarkStructureOptions: {
+      filterElement: (node) => node.name !== 'Card' && remarkStructureDefaultOptions.filterElement(node),
+    },
     // `defaults` is Fumadocs' [rehypeCode, rehypeToc]. Mermaid must run before
     // rehypeCode, or the fence turns into a highlighted code block first.
     rehypePlugins: (defaults) => [rehypeMermaid, ...defaults, rehypeUiPaths, rehypeIssueBlocks],

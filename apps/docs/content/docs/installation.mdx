@@ -20,7 +20,10 @@ keywords:
   - macos 26 streamer app
 ---
 
-**TL;DR:** For streamers setting up WolfWave for the first time. Install the app, follow the setup wizard, then turn on the features you want.
+import Image from 'next/image';
+import { getAssetPath } from '@/lib/utils';
+
+Already installed? Jump to [Music access](#apple-music), [Twitch chat](#twitch), or [OBS setup](/docs/obs-overlay).
 
 ## What you need
 
@@ -35,7 +38,7 @@ keywords:
 
 <Tab value="DMG (recommended)">
 
-**Pick this if you're not sure.** It's signed and notarized by Apple. If macOS asks you to confirm the first launch, click **Open**.
+WolfWave is signed by MrDemonWolf and notarized by Apple. If macOS asks you to confirm the first launch, click **Open**.
 
 <Cards>
   <Card
@@ -124,9 +127,11 @@ Turn on **Show on Discord** to show your song on your Discord profile.
 2. WolfWave shows a code. Click **Open twitch.tv/activate**, enter the code, and approve.
 3. **Which channel should WolfWave join?** starts filled in with your Twitch name. Change it if chat lives on another channel, then click **Join**. When it works, the row reads **In your chat**.
 
-Under **Chat commands**, `!song` and `!last` each have a switch. On a new install both are already on, so chat can ask what's playing right away. Turn either off here.
+<Image src={getAssetPath('/twitch-setup.png')} alt="Step 4 of the Mac setup wizard with Connect with Twitch above the !song and !last switches" width={680} height={632} unoptimized />
 
-Used WolfWave before? They stay as you had them. More commands and cooldowns are in **Settings → Twitch**.
+**Test the connection.** Play a song in Music and type `!song` in your Twitch chat. The bot should reply with the title and artist. [No reply? Check the bot settings and cooldowns](/docs/bot-commands#why-didnt-the-bot-answer).
+
+New installs enable `!song` and `!last`. Returning users keep their choices. Change them in **Settings → Twitch**.
 
 Your sign-in is saved in your Mac's Keychain. You never type your Twitch password into WolfWave.
 
@@ -142,7 +147,7 @@ Your sign-in is saved in your Mac's Keychain. You never type your Twitch passwor
 
 **Link hidden?** [Streamer Mode](/docs/streamer-mode) hides it and turns the copy button off. Turn it off in the menu bar, copy the link, then turn it back on.
 
-Sizes and styles are in [Stream Widgets](/docs/features#now-playing-widget).
+Use the [OBS size table](/docs/obs-overlay#pick-a-size) to match the browser source to your layout.
 
 </Step>
 
@@ -186,7 +191,7 @@ Pick the features you want. Each link shows how to set it up.
 <Cards>
   <Card title="Twitch chat bot" href="/docs/features#twitch-chat-bot" description="Let chat ask what's playing with !song and !last." />
   <Card title="Song requests" href="/docs/features#song-requests" description="Let chat queue songs with !sr, channel points, or Bits." />
-  <Card title="OBS overlay" href="/docs/features#now-playing-widget" description="Show the current song on stream." />
+  <Card title="OBS overlay" href="/docs/obs-overlay" description="Show the current song on stream." />
   <Card title="Discord status" href="/docs/features#discord-status" description="Show your song on your Discord profile." />
   <Card title="Stream Deck" href="/docs/streamdeck" description="Skip, hold the queue, and more from physical keys." />
   <Card title="History & Stats" href="/docs/listening-history" description="Charts, top artists, and a Monthly Wrap." />

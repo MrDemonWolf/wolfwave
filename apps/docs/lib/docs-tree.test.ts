@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type * as PageTree from "fumadocs-core/page-tree";
-import { SIDEBAR_LABELS } from "./docs-nav";
+import type { SearchResultRecord } from "fumadocs-core/search/client";
+import { guideFirst, SIDEBAR_LABELS } from "./docs-nav";
 import { applyLabels, docsTreePlugin, groupForUrl, groupIntoFolders, isFallbackTree } from "./docs-tree";
 
 const meta = JSON.parse(readFileSync(new URL("../content/docs/meta.json", import.meta.url), "utf8")) as {
@@ -122,4 +123,19 @@ describe("meta.json and the sidebar labels stay in step", () => {
       expect(next !== undefined && !next.startsWith("---"), `${entry} has no pages`).toBe(true);
     });
   });
+});
+
+test("search prioritizes guides without splitting their results", () => {
+  const hit = (content: string, url: string, type: SearchResultRecord["type"] = "page"): SearchResultRecord =>
+    ({ type, content, url, id: url, hastContent: { type: "root", children: [] } });
+  const dev = hit("Architecture", "/docs/architecture");
+  const heading = hit("Stream Deck", "/docs/architecture#stream-deck", "heading");
+  const deck = hit("Stream Deck", "/docs/streamdeck");
+  const commands = hit("Bot Commands", "/docs/bot-commands");
+  const obs = hit("OBS Overlay", "/docs/obs-overlay");
+  const items = [dev, heading, commands, obs, deck];
+  expect(guideFirst(items, " Stream DECK ")).toEqual([deck, dev, heading, commands, obs]);
+  expect(guideFirst(items, "!song")[0]).toBe(commands);
+  expect(guideFirst(items, "obs")[0]).toBe(obs);
+  expect(guideFirst(items, "unrelated")).toEqual(items);
 });

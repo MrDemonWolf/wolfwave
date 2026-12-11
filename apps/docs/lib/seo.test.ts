@@ -145,6 +145,7 @@ describe.skipIf(!hasBuild)('built pages', () => {
     const html = readFileSync(join(OUT, '404.html'), 'utf8');
     expect(html).toMatch(/<meta name="robots" content="[^"]*noindex/);
     expect(jsonLdTypes(html)).toEqual([]);
+    expect(html).toContain('id="nd-page"');
   });
 
   test('the home SoftwareApplication links to the public release log', () => {
@@ -167,6 +168,12 @@ describe.skipIf(!hasBuild)('built pages', () => {
       expect(content).not.toContain(draft?.[0].split('\n')[0] ?? 'IMPOSSIBLE_DRAFT_HEADING');
       if (firstLead) expect(content).not.toContain(firstLead);
     }
+  });
+
+  test('search indexes the guides without raw navigation cards', () => {
+    const index = readFileSync(join(OUT, 'api/search'), 'utf8');
+    expect(index).toContain('/docs/bot-commands#see-whats-playing');
+    expect(index.includes('<Card ')).toBe(false);
   });
 
   test('the sitemap lists exactly the indexable pages, by canonical URL', () => {

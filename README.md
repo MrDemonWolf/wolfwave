@@ -251,8 +251,8 @@ trusted network only.
 
 ## Docs
 
-Full docs live at
-[wolfwave.mrdemonwolf.dev](https://wolfwave.mrdemonwolf.dev).
+Search the [WolfWave docs](https://wolfwave.mrdemonwolf.dev/docs/)
+for a command like `!song` or a guide like **Stream Deck**.
 
 Read released updates on the public [Changelog](https://wolfwave.mrdemonwolf.dev/changelog/),
 or explore the [Design system](https://wolfwave.mrdemonwolf.dev/design-system/)
