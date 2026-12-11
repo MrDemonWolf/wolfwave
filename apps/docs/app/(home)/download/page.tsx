@@ -128,7 +128,7 @@ export default async function DownloadPage() {
             </p>
 
             <p className="mt-6 text-sm ww-text-2">
-              Free · Open source · Signed and notarized by Apple
+              Free · Open source · Signed by MrDemonWolf · Notarized by Apple
             </p>
           </div>
         </div>
