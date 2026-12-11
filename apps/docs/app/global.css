@@ -182,11 +182,11 @@ h2.ww-display {
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
-  align-items: start;
+  align-items: center;
   gap: clamp(2.5rem, 5vw, 5rem);
   width: min(100%, 75rem);
   margin-inline: auto;
-  padding: clamp(3.5rem, 5vw, 5rem) 1.5rem 3.5rem;
+  padding: clamp(3rem, 7vw, 6rem) 1.5rem;
 }
 
 .ww-hero-copy {
@@ -368,17 +368,6 @@ h2.ww-display {
   letter-spacing: -0.01em;
 }
 
-.ww-window-brand-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.48rem;
-  background: linear-gradient(145deg, #46b2ff, var(--brand-500) 58%, #2554cb);
-  color: white;
-}
-
 .ww-live-status {
   display: inline-flex;
   justify-self: end;
@@ -399,6 +388,24 @@ h2.ww-display {
 
 .ww-player-body {
   padding: clamp(1.2rem, 4vw, 2rem);
+}
+
+.ww-player-reply {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--hairline);
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.ww-player-reply code {
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.5rem;
+  background: var(--brand-50);
+  color: var(--txt-1);
+  font-weight: 600;
 }
 
 .ww-player-overline,
@@ -605,7 +612,6 @@ a.ww-proof-chip:hover {
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
     max-width: 42rem;
-    padding-top: 4.25rem;
     text-align: center;
   }
 
@@ -619,8 +625,8 @@ a.ww-proof-chip:hover {
 
 @media (max-width: 639px) {
   .ww-home-hero {
-    gap: 1.45rem;
-    padding: 3.35rem 1.25rem 3.5rem;
+    gap: 1.25rem;
+    padding: 2.25rem 1.25rem;
   }
 
   .ww-hero-headline {
@@ -629,9 +635,9 @@ a.ww-proof-chip:hover {
   }
 
   .ww-hero-description { margin-top: 1.15rem; }
-  .ww-hero-actions { flex-direction: column; align-items: stretch; margin-top: 1.45rem; }
+  .ww-hero-actions { flex-direction: column; align-items: stretch; margin-top: 1.15rem; gap: 0.3rem; }
   .ww-hero-actions > * { width: 100%; }
-  .ww-hero-reassurance { flex-wrap: wrap; font-size: 0.78rem; }
+  .ww-hero-reassurance { flex-wrap: wrap; margin-top: 0.35rem; font-size: 0.78rem; }
   .ww-hero-stage { padding: 0; }
   .ww-product-window { border-radius: 1.25rem; transform: none; }
   .ww-product-header { min-height: 3.1rem; padding-inline: 0.85rem; }
@@ -645,10 +651,6 @@ a.ww-proof-chip:hover {
 
 /* A single product preview, with room for the headline to breathe. */
 .ww-broadcast-hero { background: var(--bg-base); }
-.ww-broadcast-hero .ww-home-hero {
-  align-items: center;
-  padding-block: clamp(4rem, 8vw, 7rem);
-}
 .ww-broadcast-hero .ww-hero-stage { padding: 0; max-width: 31rem; }
 .ww-broadcast-hero .ww-hero-stage { isolation: isolate; }
 .ww-broadcast-hero .ww-hero-stage::before {

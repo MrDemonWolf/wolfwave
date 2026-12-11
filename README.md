@@ -7,7 +7,7 @@ Apple Music. Play a song and your Twitch chat, Discord profile, and
 OBS overlay all update on their own. Your chat can request songs, and
 you stay in charge of what plays.
 
-Your music plays. Everything else keeps up.
+[See how `!song` works](https://wolfwave.mrdemonwolf.dev/) with a sample track.
 
 [![GitHub license](https://img.shields.io/github/license/mrdemonwolf/wolfwave.svg?style=for-the-badge&logo=github)](https://github.com/MrDemonWolf/WolfWave/blob/main/LICENSE)
 

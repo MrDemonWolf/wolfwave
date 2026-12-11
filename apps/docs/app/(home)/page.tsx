@@ -194,13 +194,11 @@ export default async function HomePage() {
         <div className="ww-home-hero">
           <div className="ww-hero-copy">
             <h1 className="ww-reveal ww-reveal-1 ww-hero-headline ww-text-1">
-              Apple Music.
-              <br />
-              <span className="ww-text-brand">Meet your stream.</span>
+              Apple Music{" "}
+              <span className="ww-text-brand block">for streamers.</span>
             </h1>
             <p className="ww-reveal ww-reveal-2 ww-hero-description ww-text-2">
-              The free Mac app that puts Apple Music in your Twitch chat,
-              Discord profile, and OBS.
+              {homepageSeo.socialDescription}
             </p>
             <div className="ww-reveal ww-reveal-3 ww-hero-actions">
               {/* Desktop primary: the .dmg itself. Phones get SendToMac
@@ -384,7 +382,7 @@ export default async function HomePage() {
               then make it yours in WolfWave.
             </p>
             <Link
-              href="/docs/features#now-playing-widget"
+              href="/docs/obs-overlay"
               className="ww-text-brand mt-6 inline-flex items-center gap-1.5 text-sm font-semibold"
             >
               Set up the overlay

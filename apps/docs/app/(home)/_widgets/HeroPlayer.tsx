@@ -1,8 +1,9 @@
 "use client";
 
-import { Music } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { formatTime } from "@/lib/format-time";
+import { getAssetPath } from "@/lib/utils";
 import { AlbumArt } from "./AlbumArt";
 import { demoVisibilityRef, pauseDemo, resumeDemo, useCyclingTrack } from "./useCyclingTrack";
 
@@ -17,11 +18,11 @@ export function HeroPlayer() {
   }, [paused]);
   return (
     <div>
-    <div className="ww-product-window" ref={demoVisibilityRef} role="group" aria-label="WolfWave app demo">
+    <div className="ww-product-window" ref={demoVisibilityRef} role="group" aria-label="WolfWave Apple Music and Twitch chat demo">
       <div className="ww-product-header">
         <div className="ww-window-dots" aria-hidden="true"><span /><span /><span /></div>
         <div className="ww-window-brand">
-          <span className="ww-window-brand-icon"><Music className="w-4 h-4" aria-hidden="true" /></span>
+          <Image src={getAssetPath("/logo.svg")} width={26} height={26} alt="" unoptimized />
           WolfWave
         </div>
       </div>
@@ -40,9 +41,13 @@ export function HeroPlayer() {
         </div>
         <div className="ww-player-time" aria-hidden="true"><span>{formatTime(elapsedSec)}</span><span>{formatTime(track.durationSec)}</span></div>
       </div>
+      <div className="ww-player-reply ww-text-2">
+        <code className="ww-mono">!song</code>
+        <span>Playing <strong className="ww-text-1">{track.title}</strong> by {track.artist}</span>
+      </div>
     </div>
     <div className="ww-hero-demo-footer">
-      <span>Illustrative preview · Fictional song</span>
+      <span>Demo · Fictional song</span>
       <button type="button" onClick={() => setPaused(!paused)}>
         {paused ? "Resume preview" : "Pause preview"}
       </button>
