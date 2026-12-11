@@ -55,7 +55,7 @@ Your preferences, for example:
 2. Click **Import Settings** and choose a backup file.
 3. Read the review sheet. It shows how many preferences will be restored.
 4. **Reconnect Twitch** (only shown if the backup had a channel):
-   - **On**: after import, WolfWave tells you to open **Settings → Twitch** and sign in again. It checks the channel and saves it with your new sign-in.
+   - **On**: open **Settings → Twitch** after import. If this Mac has no saved sign-in, connect your account so WolfWave can check the imported channel. If you're already signed in, reconnecting renews the same account and keeps its current channel.
    - **Off**: Twitch is skipped. Everything else still imports.
 5. **Import local sharing and server settings** (off by default):
    - **Off**: diagnostics sharing, automatic update checks, the update channel, and the Stream Widget and Stream Deck server switches and ports stay as they are on this Mac.
@@ -89,7 +89,7 @@ What to expect:
 - **Servers stay per Mac.** Sync never brings over diagnostics sharing, automatic update checks, the update channel, or the Stream Widget and Stream Deck server switches and ports. Turning on a server on one Mac never opens it on another.
 - **Streamer Mode syncs too.** Turn it on or off on one Mac and the others follow.
 - **Song Requests need setup on each Mac.** Sync never switches them on for a Mac that hasn't finished setup.
-- **Opt-in on each Mac.** The switch itself doesn't sync. A new Mac starts with it off. The first time this Mac receives cloud settings, WolfWave saves a local recovery copy before applying them. It's a plain JSON file in WolfWave's `Backups` data folder, and it stays there until you erase all data or delete it yourself. If it can’t save the recovery copy, it leaves your settings alone and tries again the next time a setting changes or iCloud updates.
+- **Opt-in on each Mac.** The switch itself doesn't sync. A new Mac starts with it off. The first time this Mac receives cloud settings, WolfWave saves a local recovery copy before applying them. It's a plain JSON file in WolfWave's `Backups` data folder, and it stays there until you erase all data or delete it yourself. If it can’t save the recovery copy, it pauses uploads, including any already queued, and tries again the next time a setting changes or iCloud updates.
 - **Restore your previous settings.** Use **Restore Pre-Sync Backup** in **Settings → Advanced → Back Up Settings** to review the recovery copy. Turn off iCloud sync first if you want the restore to stay on this Mac.
 - **Newest change wins.** If two Macs change settings at once, the later one replaces the earlier one as a whole. Good for a stream Mac plus a desk Mac. Not for two people.
 - **Stored in your iCloud, not ours.** It sits in iCloud Key-Value Storage under your Apple Account. Turning the switch off stops syncing but leaves that copy there.

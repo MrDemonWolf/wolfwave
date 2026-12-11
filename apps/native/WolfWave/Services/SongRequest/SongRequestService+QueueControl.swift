@@ -230,6 +230,7 @@ extension SongRequestService {
                 return false
             }
             playAttemptCounts[reservedItem.id] = nil
+            stoppedPollStreak = 0
             isPlayingFallback = false
         } else {
             queue.clearNowPlaying()

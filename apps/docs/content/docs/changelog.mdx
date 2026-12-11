@@ -96,6 +96,9 @@ The next release. These changes ship on the [Nightly channel](/docs/nightly) off
 
 ### Fixed
 
+- **iCloud sync** cancels a queued upload if WolfWave can't save a local recovery copy. Quitting no longer risks replacing newer settings on your other Mac.
+- **Song requests** get a fresh playback check when each song starts. Turning off approval no longer lets someone request the same song twice while their first request is still waiting.
+- **Twitch setup** now shows why a channel couldn't connect. Try Again repeats the step that failed, and signing out clears the warning. A new Mac no longer says your sign-in expired after you import settings.
 - **Discord shows one-character song titles.** A song named "X", for example, now keeps its title in your Discord activity.
 - **Songs titled "ERROR:" stay on screen.** A track whose name starts with "ERROR:" no longer blanks the now-playing card, Discord, and the overlay.
 - **Requests play the copy you asked for.** When a song is requested twice, Music plays the newest copy, and a request Music keeps refusing is skipped after a few tries with a note in chat.

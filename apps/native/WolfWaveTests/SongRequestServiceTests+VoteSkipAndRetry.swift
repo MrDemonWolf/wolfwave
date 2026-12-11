@@ -129,6 +129,7 @@ extension SongRequestServiceTests {
         _ = queue.add(queued)
         queue.dequeue()
         mockController.currentTrackID = "Current\tArtist"
+        await service.pollTick() // One stopped read before the vote.
         guard let target = await service.capturePlaybackTarget() else {
             return XCTFail("Expected a playback target")
         }
@@ -153,6 +154,23 @@ extension SongRequestServiceTests {
         XCTAssertTrue(didSkip)
         XCTAssertEqual(queue.nowPlaying?.id, queued.id)
         XCTAssertTrue(queue.isEmpty)
+        await service.pollTick()
+        XCTAssertEqual(queue.nowPlaying?.id, queued.id, "The previous track's stop must not count against this one")
+    }
+
+    func testAutoAdvanceRequiresTwoFreshStoppedReadsPerRequest() async {
+        for title in ["A", "B", "C"] {
+            _ = queue.add(makeTestRequestItem(title: title, artist: "Wolf", requesterUsername: title))
+        }
+        queue.dequeue()
+        await service.pollTick()
+        await service.pollTick()
+        XCTAssertEqual(queue.nowPlaying?.title, "B")
+
+        await service.pollTick()
+        XCTAssertEqual(queue.nowPlaying?.title, "B", "One transient stopped read must not skip the new request")
+        await service.pollTick()
+        XCTAssertEqual(queue.nowPlaying?.title, "C")
     }
 
     // MARK: - NotPlayable Retry-to-Drop

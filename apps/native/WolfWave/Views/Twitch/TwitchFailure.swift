@@ -389,7 +389,44 @@ extension TwitchViewModel {
         return true
     }
 
-    // MARK: - Try Again Routing
+    // MARK: - Error Presentation and Recovery
+
+    /// Settings and the wizard keep the account controls visible if a failed
+    /// sign-out leaves the grant in place. A device code always takes priority.
+    var showsSignedInCard: Bool {
+        switch integrationState {
+        case .connected: true
+        case .error: credentialsSaved
+        case .notConnected, .authorizing: false
+        }
+    }
+
+    /// Handles both surfaces' error buttons. Start sign-in synchronously so the
+    /// presenting window owns the flow before it can request cancellation.
+    func performConnectionAction(_ action: ErrorAction, for error: UserFacingError, owner: OAuthPresentationOwner) {
+        switch action {
+        case .reconnectTwitch:
+            startOAuth(owner: owner)
+        case .retry:
+            connectionError = nil
+            switch Self.retryTarget(for: error) {
+            case .signIn:
+                startOAuth(owner: owner)
+            case .signOut:
+                Task { @MainActor in await self.clearCredentials(refundWaitingRequests: true) }
+            case .joinChannel:
+                joinChannel()
+            case .reloadCredentials:
+                Task { @MainActor in await self.loadSavedCredentials() }
+            }
+        case .reportBug:
+            BugReportURL.openPrefilledIssue()
+        case .openDocs(let anchor):
+            ExternalLink.open(Failure.docsURL(anchor: anchor))
+        default:
+            connectionError = nil
+        }
+    }
 
     /// What the error banner's Try Again button should re-run.
     ///

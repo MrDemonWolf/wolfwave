@@ -249,6 +249,31 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
         XCTAssertFalse(service.isWaitingForRecoveryBackup)
     }
 
+    func testFailedRecoveryBackupCancelsAnAlreadyScheduledPush() async throws {
+        try Data().write(to: recoveryBackupURL.deletingLastPathComponent())
+        let keys = AppConstants.UserDefaults.self
+        defaults.set(100.0, forKey: keys.iCloudSettingsSyncLastAppliedAt)
+        let service = makeService(debounce: .seconds(60))
+        defer { service.setEnabled(false) }
+        service.setEnabled(true)
+        defaults.set(true, forKey: keys.discordPresenceEnabled)
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+        let pending = try XCTUnwrap(service.pendingPush)
+
+        let cloud = try cloudPayload(exportedAt: Date(timeIntervalSince1970: 500), discordEnabled: false)
+        store.storage[SettingsSyncService.payloadKey] = cloud
+        center.post(name: store.externalChangeNotificationName, object: store)
+        let pull = try XCTUnwrap(service.pullTask)
+        await pull.value
+
+        XCTAssertTrue(service.isWaitingForRecoveryBackup)
+        XCTAssertTrue(pending.isCancelled)
+        XCTAssertNil(service.pendingPush)
+        service.flush(now: Date(timeIntervalSince1970: 600))
+        XCTAssertEqual(store.writes, 0)
+        XCTAssertEqual(store.storage[SettingsSyncService.payloadKey], cloud)
+    }
+
     /// A failed recovery copy must not stall sync until relaunch: each local
     /// change retries the blocked pull (never pushing over the newer cloud
     /// copy), and once the copy can be written the cloud applies and local

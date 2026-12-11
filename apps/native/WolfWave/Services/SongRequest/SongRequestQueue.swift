@@ -27,9 +27,7 @@ final class SongRequestQueue {
     /// The ordered queue of pending song requests.
     private(set) var items: [SongRequestItem] = []
 
-    /// Requests awaiting streamer approval (approval mode only). Empty when the
-    /// `songRequestApprovalRequired` toggle is off, since requests go straight to
-    /// `items` then.
+    /// Held requests stay here even when the streamer turns off approval for new requests.
     private(set) var pending: [SongRequestItem] = []
 
     /// The item currently being played from the queue (nil if none).
@@ -134,20 +132,19 @@ final class SongRequestQueue {
                 return .userLimitReached(max: effectiveUserLimit)
             }
 
-            // Check for duplicate (same song by same user). The now-playing
-            // slot counts too, mirroring the per-user limit above: a requester
-            // shouldn't be able to immediately re-queue the song that's
-            // currently playing for them.
-            let isDuplicate = (nowPlaying?.isSameRequest(as: item) ?? false)
-                || items.contains { $0.isSameRequest(as: item) }
-            guard !isDuplicate else {
-                return .alreadyInQueue
-            }
+            guard !containsRequest(item) else { return .alreadyInQueue }
 
             return insertRespectingCapacity(item)
         }
         postQueueChanged()
         return result
+    }
+
+    /// Both admission paths check all three slots while holding the queue lock.
+    private func containsRequest(_ item: SongRequestItem) -> Bool {
+        (nowPlaying?.isSameRequest(as: item) ?? false)
+            || items.contains { $0.isSameRequest(as: item) }
+            || pending.contains { $0.isSameRequest(as: item) }
     }
 
     /// Fair-share (round-robin) insert index for a new item, assuming the lock is
@@ -214,13 +211,7 @@ final class SongRequestQueue {
             guard pending.count < maxQueueSize else {
                 return .queueFull(max: maxQueueSize)
             }
-            // Dedupe across the pending pen, the live queue, and now-playing, so a
-            // song already queued/playing for a user can't be re-parked in pending
-            // and later approved as a duplicate. Mirrors `add(_:)`.
-            let isDuplicate = pending.contains { $0.isSameRequest(as: item) }
-                || items.contains { $0.isSameRequest(as: item) }
-                || (nowPlaying?.isSameRequest(as: item) ?? false)
-            guard !isDuplicate else { return .alreadyInQueue }
+            guard !containsRequest(item) else { return .alreadyInQueue }
             pending.append(item)
             return .added(position: pending.count)
         }
