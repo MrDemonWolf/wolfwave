@@ -234,7 +234,7 @@ All notable changes to this project will be documented in this file.
 
 ### Developer
 
-- **Orca worktrees set themselves up.** `orca.yaml` installs with the pinned Bun before an agent starts, and `.worktreeinclude` copies the gitignored `Config.xcconfig`, so a new worktree can run `make build` right away.
+- **Orca worktrees get the build config.** `.worktreeinclude` copies the gitignored `Config.xcconfig` into a new Orca worktree, so `make build` works there right away.
 - **Release notes render bold that wraps code.** `scripts/release-notes.mjs` let a code span or link split a `**bold**` heading, so nine 2.2.0 headings such as the `!myqueue` one would have shown literal `**` in Sparkle's dialog. Code spans and links now render first behind private-use placeholders, and `release-notes.test.mjs` fails if the real CHANGELOG renders a stray `**`.
 - **Control API guidance.** The Stream Deck Control API page documents that a refused token is HTTP `400`, that `welcome` arrives as soon as a connection opens, that acks for the same `action` can't be told apart, and that a client should reconnect (never resend) after an ack timeout.
 - **One refused-teardown selector.** `TwitchViewModel.TeardownPurpose`, `Failure.teardownRefused`, and `TwitchViewModel.refusedTeardownFailure(for:service:)` replace the private `AccountTeardownPurpose` and three copied ternaries. `retryTarget` maps `twitch.signOutRefundIncomplete` to `.signOut`, `Failure.docsURL(anchor:)` builds every Learn more link, and the tray's Twitch leave and alert live in `AppDelegate+TwitchMenu.swift`. `clearCredentials` compares `TwitchChatService.signOutRefundedRequestCount` across a failed leave, so the sign-out banner says requests were refunded only when its refund step removed some.
