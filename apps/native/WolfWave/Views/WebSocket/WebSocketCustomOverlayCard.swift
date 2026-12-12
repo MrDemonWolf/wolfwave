@@ -199,7 +199,7 @@ struct WebSocketCustomOverlayCard: View {
                     Text("Port").font(.system(size: DSFont.Size.base, weight: .medium))
                     Text(verbatim: "Default: \(AppConstants.WebSocketServer.defaultPort)")
                         .font(.system(size: DSFont.Size.sm))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
                 TextField("Port", text: $portText)

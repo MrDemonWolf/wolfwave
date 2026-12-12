@@ -175,11 +175,15 @@ struct SongRequestSetupView: View {
 
     /// Cancel, Back (hidden on the first step), and Next / Skip or the final
     /// "Turn On Song Requests", which calls `viewModel.complete()`.
+    ///
+    /// Return triggers the forward button and Escape triggers Cancel, like
+    /// any macOS sheet. Cancel is a real bordered button, not grey text.
     private var navigationBar: some View {
         HStack(spacing: DSSpace.s2) {
             Button("Cancel") { dismiss() }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+                .keyboardShortcut(.cancelAction)
                 .pointerCursor()
                 .accessibilityIdentifier("songRequestSetup.cancel")
 
@@ -204,6 +208,7 @@ struct SongRequestSetupView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.regular)
+                .keyboardShortcut(.defaultAction)
                 .pointerCursor()
                 .accessibilityIdentifier("songRequestSetup.finish")
             } else {
@@ -213,6 +218,7 @@ struct SongRequestSetupView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.regular)
+                .keyboardShortcut(.defaultAction)
                 .pointerCursor()
                 .disabled(!viewModel.canAdvance || (viewModel.currentStep == .shareLink
                     && Preferences.normalizedHTTPSURL(songListDraft) == nil))

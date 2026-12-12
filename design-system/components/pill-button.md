@@ -25,6 +25,22 @@ PillButton(
 | `action` | `() -> Void` | Tap handler. |
 | `label` | `() -> Label` | `@ViewBuilder`, icon + text typically. |
 
+### Fills in use
+
+The label is always white, so every fill must clear AA (4.5:1) against it.
+
+| Step | Fill | White label |
+|---|---|---|
+| Apple Music ("Allow Apple Music access") | `DSColor.partnerAppleMusicCtaStart` → `partnerAppleMusicCtaEnd` (#E0153A → #C4102F), top to bottom | 4.84:1 to 6.07:1 |
+| Twitch ("Connect with Twitch") | `AppConstants.Brand.twitch` (`DSColor.partnerTwitch`, #9146FF) | about 4.6:1 |
+| Notifications ("Allow notifications") | `DSColor.brand600` (#0066CC), WolfWave's own blue | about 5.6:1 |
+
+The Apple Music pill does not use the brand gradient, whose white label fails AA (2.92:1). The Apple Music brand tile and glow keep `AppConstants.Brand.appleMusicGradientStart/End`.
+
+### Return key
+
+`PillButton` binds no shortcut itself. A caller that wants Return applies `.keyboardShortcut(.defaultAction)` to the pill. The Apple Music step does: while the wizard footer reads **Skip** it gives up Return, so Return grants access instead of moving past the step.
+
 ## Tokens used
 - `DSDimension.Onboarding.primaryButtonRadius` (8): rounded rect radius
 - `DSDimension.Onboarding.primaryButtonHeight` (32 → rendered 36 for pill weight): fixed height
@@ -47,7 +63,7 @@ graph TB
 - Disabled state dims visually *and* sets `.disabled(true)` so VoiceOver announces it.
 
 ## Do / Don't
-- ✅ Reserve for primary integration CTAs in onboarding. One per step.
+- ✅ Reserve for primary integration CTAs and one-time macOS permission prompts in onboarding (Apple Music, Twitch, Notifications). One per step, centered, with a short secondary caption under it.
 - ✅ Keep it flat. The fill plus the hairline highlight carry the affordance, no glow needed.
 - ❌ Don't use outside onboarding. Settings panes use `.borderedProminent` for primary actions.
 - ❌ Don't omit the brand glyph for integration buttons; the icon makes the destination unmistakable.

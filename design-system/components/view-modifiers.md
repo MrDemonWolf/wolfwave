@@ -21,10 +21,15 @@ extension View {
     func skeleton(_ isLoading: Bool) -> some View
     func paneTitle() -> some View        // standalone title (sheet), not a Settings pane
     func sectionHeader() -> some View    // H2
+    func cardTitle() -> some View        // card title (H3)
+    func cardCaption() -> some View      // card description under cardTitle()
     func sectionEyebrow() -> some View   // H3
     func fieldSubtitle() -> some View    // body
     func captionText() -> some View      // caption
-    func stableWidth<Ghost: View>(@ViewBuilder ghosts: () -> Ghost) -> some View
+    func stableWidth<Ghost: View>(
+        alignment: Alignment = .center,
+        @ViewBuilder ghosts: () -> Ghost
+    ) -> some View
     func motionSafe<Value: Equatable>(_ animation: Animation?, value: Value) -> some View
     @ViewBuilder func accessibilityIdentifier(optional identifier: String?) -> some View
 }
@@ -102,15 +107,28 @@ QueueRow(item: placeholder).skeleton(isLoading)
 - **When to use:** first-paint loading states with content shape (lists, grids, stat cards).
 - **When _not_:** for short, indeterminate spinners; `ProgressView()` is the right tool there.
 
-### Heading ramp: `.paneTitle()` / `.sectionHeader()` / `.sectionEyebrow()`
+### Heading ramp: `.paneTitle()` / `.sectionHeader()` / `.cardTitle()` / `.sectionEyebrow()`
 
 Standardized heading typography. Each adds `.isHeader` for VoiceOver where appropriate and
 scales via `@ScaledMetric` for Dynamic Type.
 
 - `.paneTitle()` (top of the ramp): `DSFont.Size.x2xl` (22) / `.bold`. For a standalone title with no window toolbar above it, such as a sheet (the custom command editor). **Not for a Settings pane:** the native window toolbar names the selected pane (`navigationTitle`), so a title in the content would repeat it. Use it at most once per sheet or window.
-- `.sectionHeader()` (H2): `DSFont.Size.lg` (17) / `.semibold`. The title of a section inside a Settings pane.
-- `.sectionEyebrow()` (H3): sentence-case micro-header inside cards. See [`section-eyebrow.md`](section-eyebrow.md).
+- `.sectionHeader()` (H2): `DSFont.Size.lg` (17) / `.semibold`. The title of a section inside a Settings pane. Its description stacks under it, never trailing on the right.
+- `.cardTitle()` (card step): `DSFont.Size.base` (13) / `.semibold`, scaled relative to `.headline`, with the `.isHeader` trait. The title that opens a settings card. A `ToggleSettingRow` title is 13 *medium*; the semibold weight and the heading trait are what set the card title above its rows. Use it instead of a hand-rolled `.font(.system(size: DSFont.Size.base, weight: .semibold))`, and never put a 17pt `.sectionHeader()` on a card inside a section.
+- `.cardCaption()`: `DSFont.Size.body` (12), `.secondary`, scaled relative to `.callout`, wrapping vertically. The one-sentence description stacked directly under `.cardTitle()`. One step below the card title, one step above a row subtitle (11).
+- `.sectionEyebrow()`: sentence-case micro-header for a sub-section inside a card (11). See [`section-eyebrow.md`](section-eyebrow.md).
 - Body text: `.fieldSubtitle()` (13) and `.captionText()` (10).
+
+Every Settings pane reads in four steps: the window toolbar names the pane, `.sectionHeader()` names the section, `.cardTitle()` + `.cardCaption()` open each card, and each row is a `ToggleSettingRow` / `PickerSettingRow` (13 medium title over 11 secondary subtitle).
+
+```swift
+VStack(alignment: .leading, spacing: DSSpace.s0) {
+    Text("Queue settings").cardTitle()
+    Text("How requests line up and how many each viewer can add.").cardCaption()
+}
+```
+
+A lint rule for ad-hoc card titles is deferred until every pane has migrated to `.cardTitle()`.
 
 The old `.sectionSubHeader()` (15) was retired 2026-06-05 because it collided with the
 former 17pt pane title. Do not reintroduce a size between 14 and 17.
@@ -120,6 +138,11 @@ former 17pt pane title. Do not reintroduce a size between 14 and 17.
 Sizes a view to the widest of a set of invisible ghost variants, so a label that swaps text
 ("Connect" to "Disconnect") does not resize its container mid-animation. `AsyncActionButton`
 uses it to pin its width across the idle / running / success phases.
+
+`alignment` (default `.center`) places the content inside the reserved width. A button label
+keeps the centered default. `StatusChip` passes `.leading`, so its visible pill hugs the
+current label at the leading edge of the reserved footprint instead of floating a short
+label ("Off") away from its glyph.
 
 ### `.motionSafe(_:value:)` / `withMotionSafeAnimation(_:reduceMotion:_:)`
 
@@ -152,7 +175,7 @@ hex strings. `init?(hex:)` is `nonisolated` so it can be called off the main act
 
 - `DSDimension.Settings.cardPadding` (16) and `DSDimension.Settings.cardCornerRadius` (14) for `cardStyle()` and the `subtleCardShell` default. Call sites reach them through the `AppConstants.SettingsUI` alias, which re-exports the generated `DSDimension.Settings` values; `tokens.json` is still the source of truth.
 - `DSRadius.lg2` (12) is what onboarding-language cards pass to `subtleCardShell(cornerRadius:)`.
-- `DSFont.Size.x2xl` / `.lg` / `.sm` / `.base` / `.xs` for the five text modifiers, each behind `@ScaledMetric`.
+- `DSFont.Size.x2xl` / `.lg` / `.base` / `.body` / `.sm` / `.xs` for the seven text modifiers, each behind `@ScaledMetric`.
 - `DSRadius.sm` (6) for the clip shape in the file's `#Preview`.
 - `Color(nsColor: .controlBackgroundColor)` and `Color(nsColor: .separatorColor)` for the card surface and hairline. System colors on purpose: they are the macOS grouped-content surface and adapt to appearance.
 
@@ -163,15 +186,16 @@ graph LR
     Content["any View"]
     Content -. .cardStyle() .-> Card["padding 16 → controlBackgroundColor fill → separator hairline, radius 14"]
     Content -. .subtleCardShell() .-> Shell["controlBackgroundColor fill → primary 6% stroke 0.5pt, continuous corners"]
-    Content -. .paneTitle() / .sectionHeader() / .sectionEyebrow() .-> Heading["scaled size + weight + .isHeader"]
+    Content -. .paneTitle() / .sectionHeader() / .cardTitle() .-> Heading["scaled size + weight + .isHeader"]
+    Content -. .cardCaption() / .sectionEyebrow() .-> Secondary["scaled size + .secondary"]
     Content -. .skeleton(true) .-> Redacted["redacted + hit-testing off + VoiceOver hidden"]
     Content -. .stableWidth(ghosts:) .-> Stable["ZStack of hidden ghosts, widest wins"]
 ```
 
 ## Accessibility
 
-- `paneTitle()` and `sectionHeader()` add `.accessibilityAddTraits(.isHeader)`, so VoiceOver users can jump between headings with the rotor. `sectionEyebrow()` does not; add the trait on the container when the eyebrow labels a section.
-- All five text modifiers size through `@ScaledMetric`, so they follow the user's text size setting.
+- `paneTitle()`, `sectionHeader()`, and `cardTitle()` add `.accessibilityAddTraits(.isHeader)`, so VoiceOver users can jump between sections and cards with the heading rotor. `cardCaption()` and `sectionEyebrow()` do not; add the trait on the container when an eyebrow labels a section.
+- All seven text modifiers size through `@ScaledMetric`, so they follow the user's text size setting. `cardCaption()` and `fieldSubtitle()` wrap vertically instead of truncating.
 - `skeleton(true)` hides the content from VoiceOver and disables hit testing, so a placeholder is never read aloud or tapped.
 - `motionSafe(_:value:)` and `withMotionSafeAnimation` drop the animation under Reduce Motion; the state change still lands instantly.
 - `pointerCursor()` is a hover affordance only; it does not change focus or keyboard behavior.
@@ -181,7 +205,9 @@ graph LR
 
 - ✅ Reach for `cardStyle()` before drawing your own rounded rectangle.
 - ✅ Combine `pointerCursor()` with any custom `.onTapGesture` to make affordance obvious.
-- ✅ Use the three-step heading ramp. A heading that needs a size not on the ramp is a sign the hierarchy is wrong, not that the ramp is missing a step.
+- ✅ Use the heading ramp (pane title 22, section 17, card 13 semibold, eyebrow 11). A heading that needs a size not on the ramp is a sign the hierarchy is wrong, not that the ramp is missing a step.
+- ✅ Open each settings card with `.cardTitle()` and, when it needs a description, `.cardCaption()` stacked under it.
+- ❌ Don't hand-roll a card title with `.font(.system(size: DSFont.Size.base, weight: .semibold))`; it misses the heading trait.
 - ❌ Don't hand-roll your own card surface. `cardStyle()` is the neutral settings-card chrome; `subtleCardShell()` is the quieter onboarding/setup variant.
 - ❌ Don't hand-roll hover states on rows. Use a `Button` with `.buttonStyle(.plain)`.
 - ❌ Don't nest `cardStyle()` inside `cardStyle()`.
@@ -191,6 +217,10 @@ graph LR
 ```swift
 VStack(alignment: .leading, spacing: DSSpace.s2) {
     Text("Bundle & build")
+        .cardTitle()
+    Text("What this build is and where it came from.")
+        .cardCaption()
+    Text("Recently played")
         .sectionEyebrow()
     Text("Opaque surface, internal padding, rounded corners.")
         .fieldSubtitle()

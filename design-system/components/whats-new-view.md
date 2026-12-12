@@ -14,7 +14,7 @@ WhatsNewView(onClose: (() -> Void)? = nil)
 |---|---|---|
 | `onClose` | `(() -> Void)?` | Closes the hosting window. `AppDelegate.showWhatsNew()` hosts the view in an `NSWindow`, where `@Environment(\.dismiss)` does nothing, so it passes `{ whatsNewWindow?.close() }`. When `nil` (a sheet or a preview) the CTA calls `dismiss()`. |
 
-Otherwise self-contained. The version string is read from `Bundle.main.infoDictionary?["CFBundleShortVersionString"]`. The feature list is hardcoded inside the view and updated each release.
+Otherwise self-contained. The version string is `AppConstants.AppInfo.whatsNewVersion`, the feature release the list describes. The feature list is hardcoded inside the view and updated each release.
 
 ## Feature row shape
 ```swift
@@ -26,7 +26,7 @@ Example entries (current release):
 - `"sparkles"` · `.indigo` · *Liquid Glass Redesign*: refreshed for macOS 26 Tahoe
 
 ## Tokens used
-- `.sectionHeader()` view modifier: title typography
+- `.paneTitle()` view modifier: title typography (`DSFont.Size.x2xl` 22 bold, scaled with Dynamic Type, header trait). It is the window's own title, so it takes the top of the ramp, not the 17pt section header
 - `DSFont.Size.base` (13) `.secondary`: header tagline + feature title
 - `DSFont.Size.body` (12) `.secondary`: feature description
 - `DSFont.Size.xl` (20) icons in 36×36 colour-tinted tiles (`opacity 0.12` background, `DSRadius.md` 8)
@@ -40,7 +40,7 @@ Example entries (current release):
 ```mermaid
 graph TB
   Sheet[VStack spacing 20 padding 24] --> Header[VStack spacing s1h=6]
-  Header --> Title[Text, version sectionHeader]
+  Header --> Title[Text, version paneTitle, centered]
   Header --> Tagline[Text, Highlights from this release base secondary]
   Sheet --> List[ScrollView]
   List --> Rows[ForEach features → featureRow]
@@ -51,6 +51,7 @@ graph TB
 ```
 
 ## Accessibility
+- The title carries the `.isHeader` trait (from `.paneTitle()`), so the VoiceOver heading rotor lands on it.
 - Each feature row uses `accessibilityElement(children: .combine)` and labels as `"<title>. <description>"`.
 - CTA has `accessibilityIdentifier("whatsNew.gotIt")` and a hint. Its visible title is the label, so no custom `accessibilityLabel` repeats it. Return activates it.
 - Rows have stable identifiers (`whatsNew.feature.<title>`) for UI tests.

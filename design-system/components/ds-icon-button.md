@@ -22,6 +22,7 @@ DSIconButton(
 | `isDisabled` | `Bool` | Defaults `false`. |
 | `accessibilityLabel` | `String` | Required. Describes the action ("Reveal token", not "Eye"). |
 | `accessibilityIdentifier` | `String?` | For UI tests. |
+| `helpText` | `String?` | Hover tooltip. `nil` (default) shows `accessibilityLabel`. Pass it when the tooltip should read differently from the VoiceOver label. |
 
 ## Tokens used
 - `DSFont.Size.sm` (11): glyph size matches `CopyButton` icon.
@@ -39,11 +40,12 @@ graph LR
 - `accessibilityLabel` is **required** at the API boundary; pass an action-describing string ("Reveal token", "Regenerate"), not the glyph name.
 - `accessibilityIdentifier` is only applied when non-nil, so the button never emits an empty-string identifier when omitted.
 - Disabled state surfaced via `.disabled(isDisabled)`.
-- Pair with `.help(...)` at the call site for hover tooltips on macOS.
+- Every icon-only button gets a hover tooltip by default: `.help(helpText ?? accessibilityLabel)`. Pointer users see the same action name VoiceOver reads, without each call site remembering a `.help`. For different wording pass `helpText:` rather than chaining a second `.help(...)`, so the button carries one tooltip.
 
 ## Do / Don't
 - ✅ Use beside `CopyButton` or any other `.bordered .small` text control; they'll height-match.
-- ✅ Pass a real `accessibilityLabel` (action verb, not icon name).
+- ✅ Pass a real `accessibilityLabel` (action verb, not icon name). It doubles as the tooltip.
+- ❌ Don't chain your own `.help(...)` on the button. Use `helpText:`.
 - ❌ Don't wrap in another `Button` or apply a second `buttonStyle`.
 - ❌ Don't override `.font(...)` to change glyph size. Adjust `DSFont.Size.sm` at the token level if a redesign is warranted.
 
@@ -58,8 +60,7 @@ HStack(spacing: DSSpace.s1h) {
         action: { isTokenRevealed.toggle() },
         accessibilityLabel: isTokenRevealed ? "Hide token" : "Reveal token",
         accessibilityIdentifier: "websocketTokenRevealButton"
-    )
-    .help(isTokenRevealed ? "Hide token" : "Reveal token")
+    ) // tooltip defaults to the accessibility label
 
     CopyButton(
         text: currentToken,

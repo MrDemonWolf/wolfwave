@@ -52,11 +52,13 @@ struct OnboardingView: View {
     /// Tracks navigation direction for slide transitions.
     @State private var navigationDirection: Edge = .trailing
 
-    /// Re-read on every step change so the primary button's "Skip" label stays
-    /// in sync with permission grants without each step publishing state up.
-    /// Seeded from the last persisted decision (a cheap defaults read) and then
-    /// filled by an off-main probe (see `refreshMusicPermissionState()`), so
-    /// building the view never blocks on the Apple Events check.
+    /// The Apple Music grant, which decides whether the primary button reads
+    /// "Skip" or "Next" on that step. The Apple Music step reports each change
+    /// through `onStateChange`, so the footer flips the moment the grant lands;
+    /// it is also re-read on every step change. Seeded from the last persisted
+    /// decision (a cheap defaults read) and then filled by an off-main probe (see
+    /// `refreshMusicPermissionState()`), so building the view never blocks on the
+    /// Apple Events check.
     @State private var musicPermissionState: MusicPermissionState =
         MusicPermissionChecker.loadPersisted() ?? .unknown
 
@@ -172,7 +174,7 @@ struct OnboardingView: View {
             case .welcome:
                 OnboardingWelcomeStepView()
             case .permissions:
-                OnboardingPermissionsStepView()
+                OnboardingPermissionsStepView(onStateChange: { musicPermissionState = $0 })
             case .discordConnect:
                 OnboardingDiscordStepView(presenceEnabled: $discordPresenceEnabled)
             case .twitchConnect:
@@ -205,42 +207,31 @@ struct OnboardingView: View {
     /// The primary button reads **Skip** while a step's main action (Twitch
     /// sign-in, Apple Music access) is still undone, **Next** otherwise, and
     /// **Finish** on the last step. One button, so there is never a Skip and a
-    /// Next side by side that do the same thing.
+    /// Next side by side that do the same thing. **Skip setup** ends the whole
+    /// wizard, so it sits on the opposite side from Skip (which only moves on one
+    /// step) and a near-miss click on one never lands on the other.
     ///
     /// Every exit path calls `cancelTwitchOAuthIfNeeded()` first, so a pending
     /// device-code poll never outlives the Twitch step.
     private var navigationBar: some View {
         HStack(spacing: DSSpace.s4) {
-            // Back is laid out (hidden) on step one so the bar never shifts.
-            Button("Back") {
-                navigationDirection = .leading
-                cancelTwitchOAuthIfNeeded()
-                viewModel.goToPreviousStep()
+            HStack(spacing: DSSpace.s3) {
+                // Back is laid out (hidden) on step one, so Skip setup and the
+                // rest of the bar never shift when it appears.
+                if viewModel.isFirstStep {
+                    backButton
+                        .hidden()
+                        .accessibilityHidden(true)
+                } else {
+                    backButton
+                }
+
+                if !viewModel.isLastStep {
+                    skipSetupButton
+                }
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            // Escape steps back. Never bound to anything that ends setup.
-            .keyboardShortcut(viewModel.isFirstStep ? nil : .cancelAction)
-            .pointerCursor()
-            .opacity(viewModel.isFirstStep ? 0 : 1)
-            .disabled(viewModel.isFirstStep)
-            .accessibilityHidden(viewModel.isFirstStep)
-            .accessibilityLabel("Back")
-            .accessibilityHint("Returns to the previous step")
-            .accessibilityIdentifier("onboarding.back")
 
             Spacer()
-
-            if !viewModel.isLastStep {
-                Button("Skip setup") {
-                    finishOnboarding(skipped: true)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .pointerCursor()
-                .accessibilityHint("Ends setup now. You can change everything later in Settings.")
-                .accessibilityIdentifier("onboarding.skipAll")
-            }
 
             primaryButton
         }
@@ -249,9 +240,50 @@ struct OnboardingView: View {
         .transaction { $0.animation = nil }
     }
 
-    /// Next / Skip / Finish. Bound to Return except on the Twitch step, whose
-    /// channel field owns Return (it submits the join, and would otherwise also
-    /// advance the wizard before the join result is shown).
+    /// Steps back one screen. Escape is bound to it from step two on, and never
+    /// to anything that ends setup.
+    private var backButton: some View {
+        Button("Back") {
+            navigationDirection = .leading
+            cancelTwitchOAuthIfNeeded()
+            viewModel.goToPreviousStep()
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .keyboardShortcut(viewModel.isFirstStep ? nil : .cancelAction)
+        .pointerCursor()
+        .disabled(viewModel.isFirstStep)
+        .accessibilityLabel("Back")
+        .accessibilityHint("Returns to the previous step")
+        .accessibilityIdentifier("onboarding.back")
+    }
+
+    /// Ends the wizard now and shows the skipped ending. Borderless and quiet,
+    /// but at the large control size with a full-row hit area, so it is an easy
+    /// target without competing with the primary button.
+    private var skipSetupButton: some View {
+        Button {
+            finishOnboarding(skipped: true)
+        } label: {
+            Text("Skip setup")
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .controlSize(.large)
+        .foregroundStyle(.secondary)
+        .pointerCursor()
+        .accessibilityHint("Ends setup now. You can change everything later in Settings.")
+        .accessibilityIdentifier("onboarding.skipAll")
+    }
+
+    /// Next / Skip / Finish.
+    ///
+    /// Next and Finish are the prominent default button, bound to Return. Skip is
+    /// a plain bordered button with no Return binding, so it never outranks the
+    /// step's own call to action (the Apple Music pill takes Return instead). The
+    /// Twitch step never binds Return here: its channel field owns it (it submits
+    /// the join, and would otherwise also advance the wizard before the join
+    /// result is shown).
     @ViewBuilder
     private var primaryButton: some View {
         if viewModel.isLastStep {
@@ -270,7 +302,7 @@ struct OnboardingView: View {
                 cancelTwitchOAuthIfNeeded()
                 viewModel.goToNextStep()
             }
-            .buttonStyle(.borderedProminent)
+            .modifier(OnboardingFooterButtonStyle(isProminent: !shouldOfferSkip))
             .controlSize(.large)
             .keyboardShortcut(nextShortcut)
             .pointerCursor()
@@ -286,17 +318,20 @@ struct OnboardingView: View {
     // MARK: - Helpers
 
     /// Return-key shortcut for Next. Nil on the Twitch step, whose channel
-    /// field owns Return.
+    /// field owns Return, and while the button reads Skip, so Return goes to the
+    /// step's own action instead of past it.
     private var nextShortcut: KeyboardShortcut? {
-        viewModel.currentStep == .twitchConnect ? nil : .defaultAction
+        if viewModel.currentStep == .twitchConnect || shouldOfferSkip { return nil }
+        return .defaultAction
     }
 
     /// Whether the primary button should read "Skip": the step's main action is
     /// a sign-in or a system grant that hasn't happened yet.
     ///
     /// Twitch: until a sign-in is saved. Apple Music: until the Automation grant
-    /// is `.granted`, read from `musicPermissionState`, which is refreshed on
-    /// each step change rather than live.
+    /// is `.granted`, read from `musicPermissionState`, which the Apple Music
+    /// step reports live through `onStateChange` (and which is also re-probed on
+    /// each step change).
     private var shouldOfferSkip: Bool {
         switch viewModel.currentStep {
         case .twitchConnect:
@@ -331,6 +366,25 @@ struct OnboardingView: View {
     private func finishOnboarding(skipped: Bool = false) {
         cancelTwitchOAuthIfNeeded()
         viewModel.completeOnboarding(skipped: skipped)
+    }
+}
+
+// MARK: - Footer Button Style
+
+/// The footer's primary button style: `.borderedProminent` for Next, plain
+/// `.bordered` while it reads Skip. `buttonStyle` can't take a ternary of two
+/// different style types, so the branch lives here.
+private struct OnboardingFooterButtonStyle: ViewModifier {
+    /// `true` for the filled accent look, `false` for the quieter bordered one.
+    let isProminent: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isProminent {
+            content.buttonStyle(.borderedProminent)
+        } else {
+            content.buttonStyle(.bordered)
+        }
     }
 }
 

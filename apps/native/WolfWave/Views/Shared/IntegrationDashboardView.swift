@@ -21,6 +21,10 @@ import SwiftUI
 /// The view holds no integration state. `MusicMonitorSettingsView` passes each
 /// service's live state in, `Status` turns it into chip + subtitle, and
 /// "Configure ›" routes back through `configure`.
+///
+/// Rows pad by `AppConstants.SettingsUI.cardPadding`, like every other card
+/// row. At narrow widths a row stacks, and its chip and "Configure ›" move
+/// into the text column, so they keep the title's left edge.
 struct IntegrationDashboardView: View {
 
     /// Streamer Mode masks the Twitch channel and widget URL in the subtitles.
@@ -41,6 +45,9 @@ struct IntegrationDashboardView: View {
     var discordEnabled: Bool
     /// Discord IPC connection lifecycle.
     var discordState: DiscordRPCService.ConnectionState
+    /// Why the last Discord connect attempt failed, so a disconnected row
+    /// reads the same as the Discord pane ("Refused", "Discord not running").
+    var discordFailure: DiscordRPCService.ConnectionFailure = .none
     /// Lifecycle of the server behind Stream Widgets.
     var serverState: WebSocketServerService.ServerState
     /// Browser-source link, shown only while the server is listening; masked
@@ -49,6 +56,10 @@ struct IntegrationDashboardView: View {
     /// Music Automation permission is denied. Every row switches to a Paused
     /// chip and explains why.
     var permissionPaused: Bool = false
+    /// The "Sync Music" setting. Off clears the song from Discord and the
+    /// widget, so those two rows show Paused instead of a green chip. Twitch
+    /// stays as is: its chat commands and paid requests still work.
+    var trackingEnabled: Bool = true
 
     /// Routes to a specific Settings section when "Configure ›" is tapped.
     var configure: (Section) -> Void = { _ in }
@@ -60,14 +71,11 @@ struct IntegrationDashboardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s3) {
-            HStack {
-                Text("Integrations")
-                    .sectionHeader()
-                Spacer()
-                Text("Connection status and setup.")
-                    .font(.system(size: DSFont.Size.body))
-                    .foregroundStyle(.secondary)
-            }
+            SectionHeaderWithStatus(
+                title: "Integrations",
+                subtitle: "Connection status and setup.",
+                prominence: .section
+            )
 
             VStack(spacing: 0) {
                 row(
@@ -76,21 +84,25 @@ struct IntegrationDashboardView: View {
                     status: twitchStatus,
                     action: { configure(.twitch) }
                 )
-                Divider().padding(.leading, DSSpace.s11)
+                Divider().padding(.leading, Self.dividerInset)
                 row(
                     icon: brandIcon("DiscordLogo", fallback: "headphones", color: AppConstants.Brand.discord),
                     name: "Discord profile",
                     status: Status.discord(
-                        enabled: discordEnabled, state: discordState, permissionPaused: permissionPaused
+                        enabled: discordEnabled,
+                        state: discordState,
+                        failure: discordFailure,
+                        permissionPaused: permissionPaused,
+                        trackingEnabled: trackingEnabled
                     ),
                     action: { configure(.discord) }
                 )
-                Divider().padding(.leading, DSSpace.s11)
+                Divider().padding(.leading, Self.dividerInset)
                 row(
                     icon: Image(systemName: "tv.badge.wifi")
                         .font(.system(size: DSFont.Size.md, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .frame(width: 22),
+                        .frame(width: Self.iconColumnWidth),
                     name: "Stream Widgets",
                     status: widgetStatus,
                     action: { configure(.obs) }
@@ -102,9 +114,21 @@ struct IntegrationDashboardView: View {
 
     // MARK: - Row
 
+    /// Width of the icon column. Brand assets and SF Symbol fallbacks differ in
+    /// natural width, so every row pins its icon to this column.
+    private static let iconColumnWidth: CGFloat = 22
+
+    /// Leading inset of the hairline between rows: card padding, the icon
+    /// column, and the icon-to-text gap. The line starts at the text column.
+    private static let dividerInset: CGFloat = AppConstants.SettingsUI.cardPadding + iconColumnWidth + DSSpace.s4
+
     /// Builds a single integration row: brand icon, name + subtitle, status
     /// chip, and a "Configure" affordance that opens the corresponding
     /// settings pane.
+    ///
+    /// Wide rows put everything on one line. Narrow rows keep the icon on the
+    /// left and stack the chip and "Configure" under the text, inside the text
+    /// column, so the controls share the title's left edge.
     ///
     /// - Parameters:
     ///   - icon: View rendering the brand or fallback icon.
@@ -150,20 +174,19 @@ struct IntegrationDashboardView: View {
             }
             .frame(minWidth: DSDimension.Settings.inlineActionsMinWidth)
 
-            VStack(alignment: .leading, spacing: DSSpace.s3) {
-                HStack(alignment: .top, spacing: DSSpace.s4) {
-                    icon
+            HStack(alignment: .top, spacing: DSSpace.s4) {
+                icon
+                VStack(alignment: .leading, spacing: DSSpace.s3) {
                     details
-                    Spacer(minLength: 0)
-                }
-                HStack {
-                    chip
-                    Spacer()
-                    configureButton
+                    HStack {
+                        chip
+                        Spacer()
+                        configureButton
+                    }
                 }
             }
         }
-        .padding(.horizontal, DSSpace.s5)
+        .padding(.horizontal, AppConstants.SettingsUI.cardPadding)
         .padding(.vertical, DSSpace.s4)
     }
 
@@ -201,7 +224,7 @@ struct IntegrationDashboardView: View {
                 Image(asset)
                     .renderingMode(.template)
                     .resizable()
-                    .aspectRatio(contentMode: .fit)
+                    .scaledToFit()
                     .frame(width: 16, height: 16)
                     .foregroundStyle(color)
             } else {
@@ -210,7 +233,7 @@ struct IntegrationDashboardView: View {
                     .foregroundStyle(color)
             }
         }
-        .frame(width: 22)
+        .frame(width: Self.iconColumnWidth)
     }
 
     // MARK: - Masked inputs
@@ -218,13 +241,23 @@ struct IntegrationDashboardView: View {
     /// Twitch row status, with the channel masked for Streamer Mode.
     private var twitchStatus: Status {
         let channel = twitchChannel.map { StreamerMode.mask($0, style: .channel, isOn: streamerMode) }
-        return Status.twitch(connected: twitchConnected, channel: channel, permissionPaused: permissionPaused, muted: twitchBotMuted)
+        return Status.twitch(
+            connected: twitchConnected,
+            channel: channel,
+            permissionPaused: permissionPaused,
+            muted: twitchBotMuted
+        )
     }
 
     /// Stream Widgets row status, with the link masked for Streamer Mode.
     private var widgetStatus: Status {
         let link = StreamerMode.mask(widgetURL, style: .url, isOn: streamerMode)
-        return Status.widget(serverState: serverState, link: link, permissionPaused: permissionPaused)
+        return Status.widget(
+            serverState: serverState,
+            link: link,
+            permissionPaused: permissionPaused,
+            trackingEnabled: trackingEnabled
+        )
     }
 }
 
@@ -237,7 +270,8 @@ extension IntegrationDashboardView {
     /// Pure and `nonisolated` so every state is testable without rendering the
     /// view (same shape as `StreamDeckPaneStatus`). Each resolver reports the
     /// first thing in the user's way: missing Music permission, then the
-    /// integration being off, then its connection state.
+    /// integration being off, then Sync Music being off (Discord and Stream
+    /// Widgets only), then its connection state.
     nonisolated struct Status: Equatable {
         /// The row's chip: label, tint, and glyph.
         let chip: StatusChip.Descriptor
@@ -248,7 +282,9 @@ extension IntegrationDashboardView {
         /// widest, so the chips line up in a column and never resize.
         static let allLabels = [
             "Paused", "Connected", "Disconnected", "Off", "Muted",
-            "Connecting", "Running", "Starting", "Couldn't start"
+            "Connecting", "Running", "Starting", "Couldn't start",
+            // Discord failures, shared with the Discord pane's chip.
+            "Discord not running", "Refused", "Blocked", "Not configured"
         ]
 
         // MARK: - Resolvers
@@ -272,60 +308,105 @@ extension IntegrationDashboardView {
 
         /// Discord profile row.
         ///
+        /// "Off" outranks Sync Music being off: a streamer who switched Discord
+        /// off is better served by that than by a Paused chip. A connecting or
+        /// disconnected session takes its chip from
+        /// `DiscordSettingsView.connectionChip`, so General and the Discord
+        /// pane name the same state with the same word and tint.
+        ///
         /// - Parameters:
         ///   - enabled: The "Show on Discord" switch.
         ///   - state: Discord IPC connection lifecycle.
+        ///   - failure: Why the last connect attempt failed, if it did.
         ///   - permissionPaused: Music Automation permission is denied.
+        ///   - trackingEnabled: The "Sync Music" setting. Off clears the song
+        ///     from the profile, so a live connection reads as Paused.
         static func discord(
             enabled: Bool,
             state: DiscordRPCService.ConnectionState,
-            permissionPaused: Bool
+            failure: DiscordRPCService.ConnectionFailure = .none,
+            permissionPaused: Bool,
+            trackingEnabled: Bool = true
         ) -> Status {
             if permissionPaused { return paused("Paused while Music permission is missing.") }
             guard enabled else {
                 return off("Off", "Turn it on to share Apple Music on your Discord profile.")
             }
-            switch state {
-            case .connected:
+            if !trackingEnabled { return paused("Paused while Sync Music is off.") }
+            if state == .connected {
                 return on("Connected", "Your profile shows the song while music plays.")
-            case .connecting:
-                return starting("Connecting", "Looking for the Discord app.")
-            case .disconnected:
-                return off("Disconnected", "Open the Discord app, or check Discord settings.")
+            }
+            return Status(
+                chip: DiscordSettingsView.connectionChip(presenceEnabled: true, state: state, failure: failure),
+                subtitle: discordSubtitle(state: state, failure: failure)
+            )
+        }
+
+        /// Detail line for a Discord session that isn't connected. Only a
+        /// recorded `.notRunning` failure tells the user to open Discord; a
+        /// refused, blocked, or unconfigured connection points at the Discord
+        /// pane, which explains the fix.
+        ///
+        /// - Parameters:
+        ///   - state: Discord IPC connection lifecycle (`.connecting` or
+        ///     `.disconnected`).
+        ///   - failure: Why the last connect attempt failed, if it did.
+        private static func discordSubtitle(
+            state: DiscordRPCService.ConnectionState,
+            failure: DiscordRPCService.ConnectionFailure
+        ) -> String {
+            guard state == .disconnected else { return "Looking for the Discord app." }
+            switch failure {
+            case .none: return "Looking for the Discord app."
+            case .notRunning: return "Open the Discord app and WolfWave connects on its own."
+            case .handshakeRejected: return "Discord refused the connection. Open Discord settings to see why."
+            case .socketUnavailable: return "WolfWave couldn't reach Discord. Open Discord settings to see why."
+            case .notConfigured: return "This build can't connect to Discord. Open Discord settings for details."
             }
         }
 
         /// Stream Widgets row.
         ///
+        /// A stopped server reads "Off" even while Sync Music is off, matching
+        /// the Discord row: the integration being off outranks the pause. A
+        /// server that couldn't start keeps its error, since turning Sync Music
+        /// back on would not fix it.
+        ///
         /// - Parameters:
         ///   - serverState: Lifecycle of the widget server.
         ///   - link: Browser-source link, already masked for Streamer Mode.
         ///   - permissionPaused: Music Automation permission is denied.
+        ///   - trackingEnabled: The "Sync Music" setting. Off clears the
+        ///     widget, so a running or starting server reads as Paused.
         static func widget(
             serverState: WebSocketServerService.ServerState,
             link: String,
-            permissionPaused: Bool
+            permissionPaused: Bool,
+            trackingEnabled: Bool = true
         ) -> Status {
             if permissionPaused { return paused("Track updates are paused until Music permission is restored.") }
             switch serverState {
+            case .stopped:
+                return off("Off", "Turn on Stream Widgets to feed your overlay.")
+            case .error:
+                return Status(
+                    chip: .init(text: "Couldn't start", color: DSColor.error, symbol: StatusChip.StateGlyph.error),
+                    subtitle: "The widget server couldn't start. Open Stream Widgets to see why."
+                )
+            case _ where !trackingEnabled:
+                return paused("Track updates are paused while Sync Music is off.")
             case .listening:
                 // "Running", not "Ready for OBS": the server can't see whether
                 // a browser source ever loaded the page.
                 return on("Running", "Add this to OBS as a browser source: \(link)")
             case .starting:
                 return starting("Starting", "Starting the widget server.")
-            case .error:
-                return Status(
-                    chip: .init(text: "Couldn't start", color: DSColor.error, symbol: StatusChip.StateGlyph.error),
-                    subtitle: "The widget server couldn't start. Open Stream Widgets to see why."
-                )
-            case .stopped:
-                return off("Off", "Turn on Stream Widgets to feed your overlay.")
             }
         }
 
         // MARK: - Private Helpers
 
+        /// A green chip for a live connection or running server.
         private static func on(_ text: String, _ subtitle: String) -> Status {
             Status(
                 chip: .init(text: text, color: DSColor.success, symbol: StatusChip.StateGlyph.on),
@@ -333,6 +414,7 @@ extension IntegrationDashboardView {
             )
         }
 
+        /// A neutral chip for an integration that is off or disconnected.
         private static func off(_ text: String, _ subtitle: String) -> Status {
             Status(
                 chip: .init(text: text, color: DSColor.neutral, symbol: StatusChip.StateGlyph.off),
@@ -340,6 +422,7 @@ extension IntegrationDashboardView {
             )
         }
 
+        /// An amber chip for a connection or server that is still starting.
         private static func starting(_ text: String, _ subtitle: String) -> Status {
             Status(
                 chip: .init(text: text, color: DSColor.warning, symbol: StatusChip.StateGlyph.starting),
@@ -347,6 +430,7 @@ extension IntegrationDashboardView {
             )
         }
 
+        /// The amber "Paused" chip: the integration works, but no song reaches it.
         private static func paused(_ subtitle: String) -> Status {
             Status(
                 chip: .init(text: "Paused", color: DSColor.warning, symbol: StatusChip.StateGlyph.paused),
@@ -367,6 +451,34 @@ extension IntegrationDashboardView {
     )
     .padding()
     .frame(width: 720)
+    .background(Color(nsColor: .underPageBackgroundColor))
+}
+
+#Preview("Sync Music off") {
+    IntegrationDashboardView(
+        twitchConnected: true,
+        twitchChannel: "nightowlstream",
+        discordEnabled: true,
+        discordState: .connected,
+        serverState: .listening,
+        widgetURL: "http://localhost:8766",
+        trackingEnabled: false
+    )
+    .padding()
+    .frame(width: 720)
+    .background(Color(nsColor: .underPageBackgroundColor))
+}
+
+#Preview("Stacked (narrow)") {
+    IntegrationDashboardView(
+        twitchConnected: false,
+        discordEnabled: true,
+        discordState: .disconnected,
+        serverState: .listening,
+        widgetURL: "http://localhost:8766"
+    )
+    .padding()
+    .frame(width: 380)
     .background(Color(nsColor: .underPageBackgroundColor))
 }
 

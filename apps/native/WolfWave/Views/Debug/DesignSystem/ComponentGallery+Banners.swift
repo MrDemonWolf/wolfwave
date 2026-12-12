@@ -83,8 +83,12 @@ extension DebugComponentGalleryCard {
             )
         }
 
-        GalleryEntry(typeName: "TwitchConnectionNotice", width: GalleryWidth.wide, note: ".ready renders nothing") {
-            VStack(spacing: DSSpace.s4) {
+        GalleryEntry(
+            typeName: "TwitchConnectionNotice",
+            width: GalleryWidth.wide,
+            note: ".ready renders nothing; actions are no-ops here"
+        ) {
+            VStack(alignment: .leading, spacing: DSSpace.s4) {
                 TwitchConnectionNotice(
                     isConnected: false,
                     reauthNeeded: true,
@@ -103,6 +107,14 @@ extension DebugComponentGalleryCard {
                     reauthNeeded: false,
                     expiredMessage: "Your Twitch sign-in expired. Reconnect to keep song requests working.",
                     disconnectedMessage: "Connect with Twitch to enable song requests."
+                )
+                TwitchConnectionNotice(
+                    isConnected: false,
+                    reauthNeeded: false,
+                    expiredMessage: "Your Twitch sign-in expired. Reconnect to keep song requests working.",
+                    disconnectedMessage: "Connect with Twitch to enable song requests.",
+                    onConnect: {},
+                    connectAccessibilityIdentifier: "gallery.twitchNotice.openSettings"
                 )
                 TwitchConnectionNotice(
                     isConnected: true,

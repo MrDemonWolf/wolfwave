@@ -76,11 +76,12 @@ struct OnboardingNotificationsStepView: View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
             permissionRow(isAuthorized: isAuthorized)
 
-            // Dimmed, not hidden, until allowed: a user who skips the
-            // permission still sees what they could turn on later.
+            // Locked, not hidden, until allowed: a user who skips the
+            // permission still reads what they could turn on later. Only the
+            // switches (system disabled look) and icon tiles (OnboardingToggleCard
+            // reads `isEnabled`) dim; the titles and subtitles keep full contrast.
             alertGroup
                 .disabled(!isAuthorized)
-                .opacity(isAuthorized ? 1 : 0.5)
         }
         .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: notificationsStatus)
     }
@@ -111,25 +112,36 @@ struct OnboardingNotificationsStepView: View {
                     .accessibilityIdentifier("onboardingNotificationsOpenSettings")
             }
         } else {
-            HStack(spacing: DSSpace.s3) {
+            // The same centered pill-plus-caption as the Apple Music grant: both
+            // are a one-time macOS prompt.
+            VStack(spacing: DSSpace.s3) {
+                PillButton(
+                    // WolfWave's own brand blue (white label 5.6:1): this grant is
+                    // for WolfWave itself, not a partner service.
+                    background: AnyShapeStyle(DSColor.brand600),
+                    action: requestNotificationAuthorization,
+                    label: { Text("Allow notifications") }
+                )
+                .accessibilityLabel("Allow notifications")
+                .accessibilityIdentifier("onboardingNotificationsToggle")
+
                 Text("macOS asks once. Nothing pings you until you turn an alert on.")
-                    .font(.system(size: DSFont.Size.base))
+                    .font(.system(size: DSFont.Size.sm))
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: DSSpace.s2)
-                Button("Allow notifications", action: requestNotificationAuthorization)
-                    .buttonStyle(.borderedProminent)
-                    .pointerCursor()
-                    .accessibilityIdentifier("onboardingNotificationsToggle")
             }
+            .frame(maxWidth: .infinity)
         }
     }
 
     /// The per-alert toggles, rendered as chrome-free rows stacked inside one
     /// bordered card with text-aligned dividers between them.
     ///
-    /// The toggles stay readable when disabled (dimmed, not hidden), so a user who
-    /// skips the permission still sees what they could turn on later.
+    /// Before notifications are allowed the rows are disabled but not dimmed as a
+    /// whole: only each switch and icon tile fades, so the titles and subtitles
+    /// stay readable and a user who skips the permission still sees what they
+    /// could turn on later.
     @ViewBuilder
     private var alertGroup: some View {
         VStack(spacing: 0) {
@@ -177,7 +189,10 @@ struct OnboardingNotificationsStepView: View {
     /// clears the icon tile (the standard grouped-list look).
     private var rowDivider: some View {
         Divider()
-            .padding(.leading, AppConstants.OnboardingUI.iconTileSize + DSSpace.s4 * 2)
+            .padding(
+                .leading,
+                AppConstants.OnboardingUI.iconTileSize + OnboardingToggleCard.contentPadding + DSSpace.s4
+            )
     }
 
     // MARK: - Notification Actions

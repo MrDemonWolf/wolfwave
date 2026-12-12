@@ -24,9 +24,8 @@ extension DiscordSettingsView {
                     subtitle: "Displays the song and cover art on your profile",
                     isOn: $presenceEnabled,
                     isDisabled: !hasClientID,
-                    accessibilityLabel: "Enable Discord Status",
                     accessibilityIdentifier: "discordPresenceToggle",
-                    accessibilityHint: "Toggle to enable or disable Discord Status",
+                    accessibilityHint: "Shows your current song on your Discord profile",
                     status: statusChip,
                     statusLabels: Self.statusChipLabels,
                     onChange: { newValue in
@@ -103,14 +102,13 @@ extension DiscordSettingsView {
     /// with its resolved URL.
     var buttonsSection: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            cardTitle("Profile Buttons", "Up to two buttons appear under your song on Discord.")
+            cardHeader("Profile buttons", "Up to two buttons appear under your song on Discord.")
 
             VStack(alignment: .leading, spacing: DSSpace.s6) {
                 ToggleSettingRow(
                     title: "Show buttons",
                     subtitle: "Friends can open the song in one click.",
                     isOn: $buttonsEnabled,
-                    accessibilityLabel: "Show Discord profile buttons",
                     accessibilityIdentifier: "discordButtonsMasterToggle"
                 )
 
@@ -143,7 +141,7 @@ extension DiscordSettingsView {
     /// Playlist toggle, display-style picker, and name-privacy toggle.
     var playlistSection: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            cardTitle("Playlist", "Show the Apple Music playlist you're listening from.")
+            cardHeader("Playlist", "Show the Apple Music playlist you're listening from.")
 
             VStack(alignment: .leading, spacing: DSSpace.s6) {
                 ToggleSettingRow(
@@ -158,15 +156,7 @@ extension DiscordSettingsView {
                 if playlistEnabled {
                     Divider()
 
-                    HStack {
-                        VStack(alignment: .leading, spacing: DSSpace.s0) {
-                            Text("Display style")
-                                .font(.system(size: DSFont.Size.base, weight: .medium))
-                            Text(playlistStyleSubtitle)
-                                .font(.system(size: DSFont.Size.sm))
-                                .foregroundStyle(.tertiary)
-                        }
-                        Spacer()
+                    PickerSettingRow(title: "Display style", subtitle: playlistStyleSubtitle) {
                         Picker("Display style", selection: $playlistStyle) {
                             Text("Artist + playlist line").tag(DiscordPlaylistStyle.artistLine)
                             Text("Playlist tooltip").tag(DiscordPlaylistStyle.iconTooltip)
@@ -205,7 +195,7 @@ extension DiscordSettingsView {
     /// whatever the second choice says.
     var behaviorSection: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            cardTitle("When the music isn't playing", "Pick what your profile shows in each case.")
+            cardHeader("When the music isn't playing", "Pick what your profile shows in each case.")
 
             VStack(alignment: .leading, spacing: DSSpace.s6) {
                 behaviorPicker(
@@ -293,18 +283,13 @@ extension DiscordSettingsView {
     /// Stretched across the whole pane it stops reading as a profile.
     private static let previewCardWidth: CGFloat = 380
 
-    /// Live mock of the profile card, centered on a card "stage" so it reads
-    /// as a picture of Discord and not as another settings row, plus a hint
-    /// when the playlist is only visible as the icon tooltip.
+    /// Live mock of the profile card under the same compact header as the
+    /// control cards, plus a hint when the playlist is only visible as the
+    /// icon tooltip. The mock is its own dark Discord surface, so it sits on
+    /// the pane directly rather than inside a second card.
     var previewSection: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            SectionHeaderWithStatus(
-                title: "Preview",
-                subtitle: "How your profile will look on Discord.",
-                prominence: .section,
-                statusText: previewStatusText,
-                statusColor: previewStatusColor
-            )
+            previewHeader
 
             DiscordPreviewCard(
                 mode: previewMode,
@@ -317,8 +302,8 @@ extension DiscordSettingsView {
                 playlistTooltip: previewPlaylistTooltip
             )
             .frame(maxWidth: Self.previewCardWidth)
-            .frame(maxWidth: .infinity)
-            .cardStyle()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("discordPreviewCard")
 
             if previewMode.showsTrack, let tooltip = previewPlaylistTooltip {
                 HStack(spacing: DSSpace.s1h) {
@@ -327,9 +312,24 @@ extension DiscordSettingsView {
                 }
                 .font(.system(size: DSFont.Size.sm))
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, DSSpace.s1)
             }
         }
         .transition(.opacity)
+    }
+
+    /// "Preview" card title with the preview's status chip beside it, over the
+    /// one-line caption. While Discord isn't connected the chip repeats the
+    /// connection chip, so the pane gives one answer.
+    private var previewHeader: some View {
+        VStack(alignment: .leading, spacing: DSSpace.s0) {
+            HStack(alignment: .center, spacing: DSSpace.s2) {
+                Text("Preview")
+                    .cardTitle()
+                StatusChip(previewStatus, sizingLabels: Self.previewStatusLabels)
+                    .accessibilityLabel("Preview status: \(previewStatus.text)")
+            }
+            Text("How your profile will look on Discord.")
+                .cardCaption()
+        }
     }
 }

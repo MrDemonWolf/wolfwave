@@ -18,9 +18,13 @@ enum MenuStatusFormatter {
     // MARK: - Apple Music
 
     /// Status string for the "Apple Music" tray item.
+    ///
+    /// "Off" when tracking is switched off: the user turned it off, so
+    /// "Paused" (which reads as temporary, or as Music being paused) would not
+    /// be true.
     /// - Parameter trackingEnabled: Whether music tracking is currently on.
     static func musicStatus(trackingEnabled: Bool) -> String {
-        trackingEnabled ? "Tracking" : "Paused"
+        trackingEnabled ? "Tracking" : "Off"
     }
 
     // MARK: - Twitch
@@ -29,14 +33,21 @@ enum MenuStatusFormatter {
     /// - Parameters:
     ///   - isConnected: Whether the bot is connected to the broadcaster's channel.
     ///   - channelName: Persisted channel name, or `nil` if none is saved.
-    static func twitchStatus(isConnected: Bool, channelName: String?) -> String {
+    ///   - isMuted: Whether the bot's chat replies are muted. Shown whenever
+    ///     it is on: alone while connected ("Muted"), and after the
+    ///     connection state otherwise ("Not connected · Muted"), so the row
+    ///     never hides that the bot is offline.
+    static func twitchStatus(isConnected: Bool, channelName: String?, isMuted: Bool = false) -> String {
+        let base: String
         if isConnected, let channelName, !channelName.isEmpty {
-            return "@\(channelName)"
+            base = "@\(channelName)"
+        } else if let channelName, !channelName.isEmpty {
+            base = "Not connected"
+        } else {
+            base = "No channel set"
         }
-        if let channelName, !channelName.isEmpty {
-            return "Not connected"
-        }
-        return "No channel set"
+        guard isMuted else { return base }
+        return isConnected ? "Muted" : "\(base) · Muted"
     }
 
     // MARK: - Discord
@@ -67,14 +78,21 @@ enum MenuStatusFormatter {
     // MARK: - OBS Overlay
 
     /// Status string for the "OBS Overlay" tray item.
+    ///
+    /// Counts open connections, not stream viewers, and leaves the port to
+    /// Settings, where it can be copied. Says "connections", not "overlays":
+    /// the Stream Deck plugin shares the same server, so the count includes it
+    /// and an overlay-only claim would be untrue with just Stream Deck open.
     /// - Parameters:
     ///   - enabled: Whether the websocket / widget HTTP servers are on.
-    ///   - widgetPort: Port the widget HTTP server is listening on.
-    ///   - clientCount: Number of overlays currently connected over the websocket.
-    static func widgetsStatus(enabled: Bool, widgetPort: UInt16, clientCount: Int) -> String {
+    ///   - clientCount: Authenticated websocket clients (overlays and Stream Deck).
+    static func widgetsStatus(enabled: Bool, clientCount: Int) -> String {
         guard enabled else { return "Off" }
-        let viewers = clientCount == 1 ? "1 viewer" : "\(clientCount) viewers"
-        return ":\(widgetPort) · \(viewers)"
+        switch clientCount {
+        case ...0: return "No connections"
+        case 1: return "1 connection"
+        default: return "\(clientCount) connections"
+        }
     }
 
     // MARK: - Song Requests
@@ -92,6 +110,16 @@ enum MenuStatusFormatter {
         if queueCount >= 2 { return true }
         if hasNowPlaying && queueCount >= 1 { return true }
         return false
+    }
+
+    /// "Show Request Queue (2 to approve)…", or plain "Show Request Queue…"
+    /// when nothing is waiting. Shared by the tray and the Dock menu, so both
+    /// carry the same pending count.
+    /// - Parameter pendingCount: Requests waiting for approval.
+    static func requestQueueTitle(pendingCount: Int) -> String {
+        pendingCount > 0
+            ? "Show Request Queue (\(pendingCount) to approve)\u{2026}"
+            : "Show Request Queue\u{2026}"
     }
 
     /// Menu title for a request waiting for approval: "Title · requester".

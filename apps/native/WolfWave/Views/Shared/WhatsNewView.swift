@@ -49,8 +49,10 @@ struct WhatsNewView: View {
         VStack(spacing: DSSpace.s7) {
             // MARK: Header
             VStack(spacing: DSSpace.s1h) {
+                // The window's own title: top of the type ramp (22pt bold, header trait).
                 Text("What's New in WolfWave v\(AppConstants.AppInfo.whatsNewVersion)")
-                    .sectionHeader()
+                    .paneTitle()
+                    .multilineTextAlignment(.center)
 
                 Text("The big ones. There's more in the full changelog.")
                     .font(.system(size: DSFont.Size.base))

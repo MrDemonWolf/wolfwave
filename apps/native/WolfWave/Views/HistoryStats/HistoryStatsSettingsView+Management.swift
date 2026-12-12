@@ -28,30 +28,24 @@ extension HistoryStatsSettingsView {
                 title: "!stats command",
                 subtitle: "Lets chat pull up your listening stats. Pick the window and what to show below. Set live-only for all commands in Twitch settings.",
                 isOn: $statsCommandEnabled,
-                accessibilityLabel: "Toggle the stats Twitch command",
                 accessibilityIdentifier: "statsCommandToggle"
             )
 
             if !twitchReady {
+                // The shared notice owns both ways out: Reconnect when the
+                // sign-in expired, Open Twitch Settings when never connected.
+                // The pane's original button identifier is passed through so
+                // UI tests that address it keep working.
                 TwitchConnectionNotice(
                     isConnected: isTwitchConnected,
                     reauthNeeded: twitchReauthNeeded,
                     expiredMessage: "The !stats command is paused until you reconnect.",
                     disconnectedMessage:
                         "Connect with Twitch to let chat use the !stats command.",
-                    onReconnect: reconnectTwitch
+                    onReconnect: reconnectTwitch,
+                    onConnect: { openTwitchSettings() },
+                    connectAccessibilityIdentifier: "statsOpenTwitchSettingsButton"
                 )
-
-                // The actionable expired notice carries its own Reconnect
-                // button, so this link only covers the other cases.
-                if !twitchReauthNeeded || reconnectTwitch == nil {
-                    Button(action: openTwitchSettings) {
-                        Label("Open Twitch settings", systemImage: "arrow.up.forward.app")
-                            .font(.system(size: DSFont.Size.body))
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("statsOpenTwitchSettingsButton")
-                }
             }
 
             if statsCommandEnabled {
@@ -215,7 +209,7 @@ extension HistoryStatsSettingsView {
                 Picker(
                     "Keep for",
                     selection: Binding(
-                        get: { Self.retentionOptions.contains(historyRetentionDays) ? historyRetentionDays : 0 },
+                        get: { effectiveRetentionDays },
                         set: { chooseRetentionDays($0) })
                 ) {
                     Text("Forever").tag(0)
@@ -232,9 +226,13 @@ extension HistoryStatsSettingsView {
                 .disabled(service?.isLoaded != true)
             }
 
-            Text("Old plays clear automatically.")
+            // Follows the snapped value the picker shows, so Forever (and any
+            // stored value outside the picker's list) never claims old plays
+            // clear on their own.
+            Text(Self.retentionFootnote(days: effectiveRetentionDays))
                 .font(.system(size: DSFont.Size.xs))
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(AppConstants.SettingsUI.cardPadding)
@@ -266,12 +264,13 @@ extension HistoryStatsSettingsView {
 
     /// First-run explainer shown when Listening History is off, so the default
     /// state teaches what the feature does and offers a one-tap enable instead
-    /// of looking blank.
+    /// of looking blank. The button turns on History only; the copy says Stats
+    /// & Charts is the next, separate step, because it is not switched on here.
     var firstRunExplainer: some View {
         VStack(alignment: .leading, spacing: DSSpace.s3) {
             CardEyebrowHeader("What you'll get", systemImage: "sparkles")
 
-            Text("Stats & Charts add a weekly view, your top artists, listening by hour, and a monthly wrap. Everything is computed on this Mac.")
+            Text(Self.firstRunExplainerBody)
                 .font(.system(size: DSFont.Size.body))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -281,7 +280,9 @@ extension HistoryStatsSettingsView {
                 historyEnabled = true
                 handleHistoryChange(true)
             } label: {
-                Label("Turn on history", systemImage: "checkmark.circle.fill")
+                // A neutral power glyph: a filled checkmark read as "done"
+                // on a button that starts something.
+                Label("Turn On History", systemImage: "power")
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.regular)
@@ -293,6 +294,12 @@ extension HistoryStatsSettingsView {
         .padding(AppConstants.SettingsUI.cardPadding)
         .cardStyleUnpadded()
     }
+
+    /// Body of the first-run explainer: what the button does (History), then
+    /// what the optional next step (Stats & Charts) adds.
+    static let firstRunExplainerBody =
+        "Turn on History to start saving the songs you play. Then turn on Stats & Charts for a weekly view, "
+        + "your top artists, listening by hour, and a monthly wrap. Everything stays on this Mac."
 
     /// Red danger zone holding the irreversible Clear History action, matching
     /// the Advanced pane's danger-zone treatment so destructive actions read
@@ -310,6 +317,7 @@ extension HistoryStatsSettingsView {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Danger Zone")
+                .accessibilityAddTraits(.isHeader)
 
                 Text("Permanently deletes every recorded play. Can't be undone.")
                     .font(.system(size: DSFont.Size.body))

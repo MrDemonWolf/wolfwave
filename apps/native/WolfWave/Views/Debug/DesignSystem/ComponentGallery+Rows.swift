@@ -13,7 +13,7 @@ import SwiftUI
 
 extension DebugComponentGalleryCard {
 
-    /// Rows & fields: `ToggleSettingRow`, `CommandAliasField`,
+    /// Rows & fields: `ToggleSettingRow`, `PickerSettingRow`, `CommandAliasField`,
     /// `CommandSettingRow`, `CooldownSliderPair`, `LabeledSlider`, `CopyableURLRow`,
     /// `FieldValidationRow`, `LoadingRow`, `SuccessFeedbackRow`, `HintRow`, `StatTile`,
     /// and the `Binding+Sanitized` helpers.
@@ -24,7 +24,6 @@ extension DebugComponentGalleryCard {
                     title: "Enable Feature",
                     subtitle: "A short description of what this does",
                     isOn: .constant(true),
-                    accessibilityLabel: "Enable Feature",
                     accessibilityIdentifier: "gallery.featureToggle"
                 )
                 .cardStyle()
@@ -33,10 +32,50 @@ extension DebugComponentGalleryCard {
                     subtitle: "This one is disabled",
                     isOn: .constant(false),
                     isDisabled: true,
-                    accessibilityLabel: "Disabled Feature",
                     accessibilityIdentifier: "gallery.disabledToggle"
                 )
                 .cardStyle()
+                ToggleSettingRow(
+                    title: "Allow Stream Deck commands",
+                    subtitle: "Let a Stream Deck key skip songs and hold the queue.",
+                    isOn: .constant(true),
+                    accessibilityIdentifier: "gallery.hintedToggle",
+                    hint: "Commands are only accepted from this Mac.",
+                    hintSystemImage: "lock.fill"
+                )
+                .cardStyle()
+                ToggleSettingRow(
+                    title: "Enable Stream Widgets",
+                    subtitle: "Show live song updates in your overlay.",
+                    isOn: .constant(false),
+                    accessibilityIdentifier: "gallery.statusToggle",
+                    status: .init(text: "Off", color: DSColor.neutral, symbol: StatusChip.StateGlyph.off),
+                    statusLabels: ["Off", "Listening", "Couldn't start"]
+                )
+                .cardStyle()
+            }
+        }
+
+        GalleryEntry(
+            typeName: "PickerSettingRow",
+            width: GalleryWidth.full,
+            note: "inline at 480pt+, stacked under the label when narrower"
+        ) {
+            VStack(alignment: .leading, spacing: DSSpace.s6) {
+                pickerRowsCard
+                PickerSettingRow(
+                    title: "!wolfwave reply",
+                    subtitle: "Stacked: the picker moves into the text column."
+                ) {
+                    Picker("!wolfwave reply, narrow", selection: $replyStyle) {
+                        Text("Credit + maker").tag("credit")
+                        Text("How to get it").tag("howto")
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                }
+                .cardStyle()
+                .frame(width: GalleryWidth.narrow)
             }
         }
 
@@ -213,6 +252,48 @@ extension DebugComponentGalleryCard {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// The `PickerSettingRow` states at full gallery width (inline layout):
+    /// a subtitle that changes with the selection, no subtitle, and disabled.
+    private var pickerRowsCard: some View {
+        VStack(alignment: .leading, spacing: AppConstants.SettingsUI.cardRowSpacing) {
+            PickerSettingRow(
+                title: "!wolfwave reply",
+                subtitle: replyStyle == "credit"
+                    ? "Credits WolfWave and its maker."
+                    : "Tells viewers where to get WolfWave."
+            ) {
+                Picker("!wolfwave reply", selection: $replyStyle) {
+                    Text("Credit + maker").tag("credit")
+                    Text("How to get it").tag("howto")
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("gallery.pickerRow")
+            }
+            Divider()
+            PickerSettingRow(title: "Window") {
+                Picker("Window", selection: $unsnappedWindow.snapped(to: [15, 30, 60], fallback: 30)) {
+                    Text("15s").tag(15)
+                    Text("30s").tag(30)
+                    Text("60s").tag(60)
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+            Divider()
+            PickerSettingRow(title: "Disabled picker", subtitle: "Dims with its row.") {
+                Picker("Disabled picker", selection: $replyStyle) {
+                    Text("Credit + maker").tag("credit")
+                    Text("How to get it").tag("howto")
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+            .disabled(true)
+        }
+        .cardStyle()
     }
 }
 #endif

@@ -15,6 +15,7 @@ extension HistoryStatsSettingsView {
     var todaysTopTrackCard: some View
     var topListCard: some View
     var unifiedRecentCard: some View
+    nonisolated static func rowAccessibilityLabel(parts: [String?]) -> String
 }
 ```
 
@@ -24,7 +25,7 @@ extension HistoryStatsSettingsView {
 | `summaryCard` | This week, Today, and All time play counts as `StatTile`s. |
 | `todaysTopTrackCard` | Today's most-played track. |
 | `topListCard` | Artists / Tracks leaderboard behind a segmented picker. |
-| `unifiedRecentCard` | Recent plays with a Load more button. |
+| `unifiedRecentCard` | Recent plays with a Load more button. Composed only while History is on; it covers the empty and populated states. |
 
 Only the pane's `unifiedLayout` composes these; nothing outside the pane should.
 
@@ -50,6 +51,8 @@ flowchart TD
 ## Accessibility
 
 - The leaderboard picker carries the `topListPicker` identifier; Load more carries `loadMoreHistoryButton`.
+- Each recent-play, leaderboard, and top-track row is one VoiceOver element (`.accessibilityElement(children: .combine)`) with an explicit label from `rowAccessibilityLabel(parts:)`: "Track by Artist, 5 min ago" for a recent play, "1, Name, Detail, 12 plays" for a leaderboard row. The decorative `music.note` glyph is hidden.
+- Timestamps and play counts use `.secondary`, never `.tertiary`, so they stay readable.
 - Cards keep a minimum height while loading so focus targets don't jump when data arrives.
 
 ## Do / Don't

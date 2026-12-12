@@ -76,6 +76,10 @@ struct NotificationsSettingsView: View {
                 }
                 .disabled(!voteSkipEnabled)
 
+                // One divider between every pair of rows, so the three toggles
+                // read as peers rather than one row plus a pair.
+                Divider()
+
                 ToggleSettingRow(
                     title: "Skip vote passed",
                     subtitle: "Notify when a chat skip-vote wins and the song is skipped.",

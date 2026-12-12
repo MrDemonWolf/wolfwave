@@ -3,7 +3,7 @@
 **File:** [`apps/native/WolfWave/Views/Shared/SuccessFeedbackRow.swift`](../../apps/native/WolfWave/Views/Shared/SuccessFeedbackRow.swift)
 
 ## Purpose
-Inline green checkmark + confirmation label: the "you did the thing" reassurance after a successful action.
+Inline success checkmark + confirmation label: the "you did the thing" reassurance after a successful action.
 
 ## API
 ```swift
@@ -16,7 +16,7 @@ SuccessFeedbackRow(text: "Discord Status enabled!")
 | `fontWeight` | `Font.Weight` | Default `.regular`. Bump to `.medium` for hero confirmations (onboarding final step). |
 
 ## Tokens used
-- `DSColor.success` (`#34C759`): checkmark glyph (`.green` shorthand)
+- `DSColor.success` through `DSColor.glyph(for:in:)`: checkmark glyph. Dark keeps `DSColor.success`; Light draws the darker `DSColor.glyphSuccessLight`, because the bright success green reads near 2:1 on a light surface
 - `DSFont.Size.base` (13): label
 - `DSSpace.s2` (8): icon ↔ label gap
 - `.secondary` foreground style: label muted so the green dominates
@@ -24,7 +24,7 @@ SuccessFeedbackRow(text: "Discord Status enabled!")
 ## Anatomy
 ```mermaid
 graph LR
-  Row[HStack spacing 8] --> Icon[Image checkmark.circle.fill, 14pt green]
+  Row[HStack spacing 8] --> Icon["Image checkmark.circle.fill, 14pt, glyph(for: success)"]
   Row --> Label[Text, base secondary]
 ```
 
@@ -37,6 +37,7 @@ graph LR
 ## Accessibility
 - Reads naturally as "checkmark, <text>" via VoiceOver; no extra label needed.
 - Colour is decorative; the checkmark glyph + text both convey success.
+- WCAG 1.4.11: the glyph keeps 3:1 in both appearances via `DSColor.glyph(for:in:)`. Never pass a raw `.green`.
 - The `symbolEffect` respects system Reduce Motion automatically (SF Symbol effects degrade to no-op under the system setting).
 
 ## Do / Don't

@@ -17,6 +17,13 @@ import SwiftUI
 /// confirmation (`.granted`), or fix-it steps with Check again (`.denied`).
 struct OnboardingPermissionsStepView: View {
 
+    // MARK: - Properties
+
+    /// Reports every `permissionState` change (and the first probe) to the
+    /// wizard, so its footer flips Skip to Next the moment the grant lands
+    /// instead of on the next step change.
+    var onStateChange: (MusicPermissionState) -> Void = { _ in }
+
     // MARK: - Apple Music State
 
     /// Current Automation grant. Seeded from the last persisted decision (a
@@ -69,6 +76,11 @@ struct OnboardingPermissionsStepView: View {
                 MusicPermissionChecker.currentState()
             }.value
             permissionState = state
+            // Also report an unchanged probe result: `onChange` only fires on a change.
+            onStateChange(state)
+        }
+        .onChange(of: permissionState) { _, newState in
+            onStateChange(newState)
         }
         // The usual fix happens in System Settings, so re-probe when the user
         // switches back to WolfWave instead of making them press Recheck.
@@ -137,10 +149,12 @@ struct OnboardingPermissionsStepView: View {
             VStack(spacing: DSSpace.s3) {
                 PillButton(
                     background: AnyShapeStyle(
+                        // The CTA pair, not the brand gradient: white text on the
+                        // brand pink fails AA (2.92:1); this deeper red passes (4.84:1+).
                         LinearGradient(
                             colors: [
-                                AppConstants.Brand.appleMusicGradientStart,
-                                AppConstants.Brand.appleMusicGradientEnd
+                                DSColor.partnerAppleMusicCtaStart,
+                                DSColor.partnerAppleMusicCtaEnd
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -160,6 +174,10 @@ struct OnboardingPermissionsStepView: View {
                         }
                     }
                 )
+                // Return grants access here: the wizard footer reads Skip on
+                // this step and gives up Return, so the keyboard path leads to
+                // the step's real action rather than past it.
+                .keyboardShortcut(.defaultAction)
                 .accessibilityLabel("Allow Apple Music access")
                 .accessibilityIdentifier("onboardingAppleMusicGrant")
 

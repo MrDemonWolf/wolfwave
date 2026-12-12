@@ -8,7 +8,7 @@
 
 import SwiftUI
 
-/// Inline gate banner shown when a pane's feature depends on a live Twitch
+/// Inline gate notice shown when a pane's feature depends on a live Twitch
 /// connection.
 ///
 /// Twitch auth has two "not ready" states that read very differently to a
@@ -20,24 +20,32 @@ import SwiftUI
 /// sign-in had actually expired, so it never surfaced the orange "reconnect"
 /// warning the Twitch pane did.
 ///
-/// This is the one place that maps `(isConnected, reauthNeeded)` to a banner:
-/// expired → `.warning` (orange triangle), disconnected → `.info` + lock glyph,
-/// connected-and-valid → nothing. Call sites pass copy for their own feature so
-/// the wording stays specific ("…to enable song requests" vs "…chat commands").
+/// This is the one place that maps `(isConnected, reauthNeeded)` to a notice:
+/// expired → `.warning` banner (orange triangle), disconnected → a ``HintRow``
+/// with a lock glyph, connected-and-valid → nothing. Call sites pass copy for
+/// their own feature so the wording stays specific ("…to enable song requests"
+/// vs "…chat commands").
 ///
 /// An expired sign-in is a failure the user can fix, so when the caller passes
 /// `onReconnect` it renders as an ``ErrorCallout`` with a "Reconnect with
 /// Twitch" button (`twitch.signInExpired`). Without a handler there is nothing
-/// to press, so it stays a plain ``CalloutBanner`` note, as does the
-/// never-connected state, which is guidance rather than an error.
+/// to press, so it stays a plain ``CalloutBanner`` note.
+///
+/// The never-connected state is a prerequisite, not an error, so it is a quiet
+/// ``HintRow`` (no washed box that would stack under a pane's error banners).
+/// When the caller passes `onConnect` (a pane outside Twitch), a small
+/// borderless "Open Twitch Settings" button sits under the hint so the note is
+/// never a dead end. Inside the Twitch pane, leave `onConnect` nil: the sign-in
+/// button is already on screen.
 ///
 /// ```swift
 /// TwitchConnectionNotice(
 ///     isConnected: viewModel.channelConnected,
 ///     reauthNeeded: viewModel.reauthNeeded,
 ///     expiredMessage: "Chat commands are paused until you reconnect.",
-///     disconnectedMessage: "Connect with Twitch above to let people use these chat commands.",
-///     onReconnect: reconnectTwitch
+///     disconnectedMessage: "Connect with Twitch to enable song requests.",
+///     onReconnect: reconnectTwitch,
+///     onConnect: openTwitchSettings
 /// )
 /// ```
 struct TwitchConnectionNotice: View {
@@ -77,11 +85,16 @@ struct TwitchConnectionNotice: View {
     let reauthNeeded: Bool
     /// Copy shown when the sign-in expired (orange warning).
     let expiredMessage: String
-    /// Copy shown when Twitch was never connected (blue info + lock glyph).
+    /// Copy shown when Twitch was never connected (secondary hint + lock glyph).
     let disconnectedMessage: String
     /// Starts the Twitch reconnect. When set, the expired state offers a
     /// "Reconnect with Twitch" button; when `nil`, it is a note with no action.
     let onReconnect: (@MainActor () -> Void)?
+    /// Takes the user to the Twitch settings pane. When set, the disconnected
+    /// state adds an "Open Twitch Settings" button under the hint.
+    let onConnect: (@MainActor () -> Void)?
+    /// UI-test identifier for the "Open Twitch Settings" button.
+    let connectAccessibilityIdentifier: String
 
     // MARK: - Init
 
@@ -91,18 +104,25 @@ struct TwitchConnectionNotice: View {
     ///   - expiredMessage: Feature-specific copy for the expired state.
     ///   - disconnectedMessage: Feature-specific copy for the never-connected state.
     ///   - onReconnect: Optional reconnect handler; adds the reconnect button.
+    ///   - onConnect: Optional handler that opens the Twitch pane; adds the
+    ///     "Open Twitch Settings" button to the disconnected state.
+    ///   - connectAccessibilityIdentifier: UI-test identifier for that button.
     init(
         isConnected: Bool,
         reauthNeeded: Bool,
         expiredMessage: String,
         disconnectedMessage: String,
-        onReconnect: (@MainActor () -> Void)? = nil
+        onReconnect: (@MainActor () -> Void)? = nil,
+        onConnect: (@MainActor () -> Void)? = nil,
+        connectAccessibilityIdentifier: String = TwitchConnectionNotice.defaultConnectIdentifier
     ) {
         self.isConnected = isConnected
         self.reauthNeeded = reauthNeeded
         self.expiredMessage = expiredMessage
         self.disconnectedMessage = disconnectedMessage
         self.onReconnect = onReconnect
+        self.onConnect = onConnect
+        self.connectAccessibilityIdentifier = connectAccessibilityIdentifier
     }
 
     // MARK: - Public Methods
@@ -110,6 +130,13 @@ struct TwitchConnectionNotice: View {
     /// Stable identifier of the expired-sign-in error, shared with the Twitch
     /// pane's own `twitch.signInExpired` callout.
     nonisolated static let expiredErrorID = "twitch.signInExpired"
+
+    /// Default UI-test identifier for the disconnected state's button. A pane
+    /// that shows two notices passes its own so each stays addressable.
+    nonisolated static let defaultConnectIdentifier = "twitchNoticeOpenSettingsButton"
+
+    /// Title of the disconnected state's button.
+    nonisolated static let connectButtonTitle = "Open Twitch Settings"
 
     /// The structured error the expired state renders when a reconnect handler
     /// is supplied.
@@ -145,10 +172,33 @@ struct TwitchConnectionNotice: View {
                 CalloutBanner(expiredMessage, style: .warning)
             }
         case .disconnected:
-            CalloutBanner(disconnectedMessage, style: .info, systemImage: "lock.fill")
+            disconnectedNotice
         case .ready:
             EmptyView()
         }
+    }
+}
+
+// MARK: - Disconnected
+
+private extension TwitchConnectionNotice {
+
+    /// The never-connected prerequisite: a lock ``HintRow``, plus a small
+    /// borderless "Open Twitch Settings" button when `onConnect` is set.
+    var disconnectedNotice: some View {
+        VStack(alignment: .leading, spacing: DSSpace.s1h) {
+            HintRow(disconnectedMessage, systemImage: "lock.fill")
+            if let onConnect {
+                Button(Self.connectButtonTitle) { onConnect() }
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                    .font(.system(size: DSFont.Size.sm, weight: .medium))
+                    .pointerCursor()
+                    .accessibilityHint("Opens the Twitch pane, where you sign in")
+                    .accessibilityIdentifier(connectAccessibilityIdentifier)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -174,6 +224,13 @@ struct TwitchConnectionNotice: View {
             reauthNeeded: false,
             expiredMessage: "Your Twitch sign-in expired. Reconnect to keep song requests working.",
             disconnectedMessage: "Connect with Twitch to enable song requests."
+        )
+        TwitchConnectionNotice(
+            isConnected: false,
+            reauthNeeded: false,
+            expiredMessage: "Your Twitch sign-in expired. Reconnect to keep song requests working.",
+            disconnectedMessage: "Connect with Twitch to enable song requests.",
+            onConnect: {}
         )
     }
     .padding()

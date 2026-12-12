@@ -6,6 +6,7 @@
 //  Copyright © 2026 MrDemonWolf, Inc. All rights reserved.
 //
 
+import Accessibility
 import AppKit
 import SwiftUI
 
@@ -19,6 +20,9 @@ struct AboutSettingsView: View {
 
     /// Drops the copy-confirmation animation when Reduce Motion is on.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Picks the light or dark variant of the copied checkmark's success tint.
+    @Environment(\.colorScheme) private var colorScheme
 
     // MARK: - State
 
@@ -101,14 +105,22 @@ struct AboutSettingsView: View {
                     .font(.system(size: DSFont.Size.body, weight: .medium))
                 Image(systemName: versionCopied ? "checkmark" : "doc.on.doc")
                     .font(.system(size: DSFont.Size.xs, weight: .semibold))
-                    .foregroundStyle(versionCopied ? .green : .secondary)
+                    .foregroundStyle(
+                        versionCopied
+                            ? AnyShapeStyle(DSColor.glyph(for: DSColor.success, in: colorScheme))
+                            : AnyShapeStyle(.secondary)
+                    )
+                    .accessibilityHidden(true)
             }
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
         .pointerCursor()
         .help("Copy version info to clipboard")
-        .accessibilityLabel("\(versionString). Click to copy.")
+        // The label is what the pill shows; what a click does is the hint, so
+        // VoiceOver doesn't read "Click to copy" as part of the name.
+        .accessibilityLabel(versionString)
+        .accessibilityHint("Copies version details for bug reports.")
         .accessibilityIdentifier("about-settings.versionPill")
     }
 
@@ -120,12 +132,11 @@ struct AboutSettingsView: View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
             VStack(alignment: .leading, spacing: DSSpace.s1) {
                 Text("Quick actions")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+                    .cardTitle()
                 Text(sponsorLinksEnabled
                      ? "Release notes, docs, feedback, and sponsorship."
                      : "Release notes, docs, and feedback.")
-                    .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(.secondary)
+                    .cardCaption()
             }
 
             actionGrid
@@ -176,10 +187,9 @@ struct AboutSettingsView: View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
             VStack(alignment: .leading, spacing: DSSpace.s1) {
                 Text("Links & legal")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+                    .cardTitle()
                 Text("Privacy, terms, and attributions.")
-                    .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(.secondary)
+                    .cardCaption()
             }
 
             VStack(alignment: .leading, spacing: DSSpace.s3) {
@@ -215,6 +225,8 @@ struct AboutSettingsView: View {
     }
 
     /// Legal text from `AboutCopy`, shared with the standard About panel.
+    /// Fine print: 11pt `.secondary`, one step under the card caption, so the
+    /// notices never outweigh the card's title.
     private var footer: some View {
         VStack(alignment: .leading, spacing: DSSpace.s1h) {
             Text(AboutCopy.independenceNotice)
@@ -227,8 +239,8 @@ struct AboutSettingsView: View {
 
             Text(AboutCopy.copyrightLine)
         }
-        .font(.system(size: DSFont.Size.body))
-        .foregroundStyle(.primary)
+        .font(.system(size: DSFont.Size.sm))
+        .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -241,10 +253,9 @@ struct AboutSettingsView: View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
             VStack(alignment: .leading, spacing: DSSpace.s1) {
                 Text("Acknowledgements")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+                    .cardTitle()
                 Text("Third-party services and open-source software WolfWave depends on.")
-                    .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(.secondary)
+                    .cardCaption()
             }
 
             VStack(alignment: .leading, spacing: DSSpace.s4) {
@@ -296,11 +307,13 @@ struct AboutSettingsView: View {
 
     // MARK: - Actions
 
-    /// Copies the version payload and shows the checkmark, then reverts it
-    /// after 1.5 seconds.
+    /// Copies the version payload, announces "Copied" to VoiceOver, and shows
+    /// the checkmark, then reverts it after 1.5 seconds.
     private func copyVersion() {
         let payload = AboutCopy.versionClipboardPayload
         Pasteboard.copy(payload)
+        // The glyph swap is visual only, so say it for VoiceOver users too.
+        AccessibilityNotification.Announcement("Copied").post()
 
         withMotionSafeAnimation(.easeInOut(duration: DSMotion.Duration.fast), reduceMotion: reduceMotion) {
             versionCopied = true

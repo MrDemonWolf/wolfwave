@@ -21,7 +21,8 @@ extension AppDelegate {
     /// (now-playing request, queue count, actions) or folded into a
     /// "Song Requests (N)" submenu once
     /// `MenuStatusFormatter.shouldCollapseSongRequests` says the queue is busy.
-    /// Skip and Clear appear only when there is something to act on.
+    /// Skip appears only while a request is playing; Clear appears whenever
+    /// anything is playing, queued, or waiting for approval.
     func buildSongRequestSection(into menu: NSMenu) {
         guard FeatureFlags.songRequestEnabled,
               let srQueue = songRequestService?.queue else { return }
@@ -46,9 +47,7 @@ extension AppDelegate {
 
         let pendingCount = srQueue.pendingCount
         let queueWindowItem = NSMenuItem(
-            title: pendingCount > 0
-                ? "Show Request Queue (\(pendingCount) to approve)\u{2026}"
-                : "Show Request Queue\u{2026}",
+            title: MenuStatusFormatter.requestQueueTitle(pendingCount: pendingCount),
             action: #selector(openRequestQueue),
             keyEquivalent: ""
         )
@@ -100,8 +99,9 @@ extension AppDelegate {
                 queueLabel.isEnabled = false
                 menu.addItem(queueLabel)
             }
-            if hasNowPlaying || queueCount > 0 {
-                addSongRequestActions(into: menu)
+            // Pending-only: nothing to skip, but Clear still applies.
+            if hasNowPlaying || queueCount > 0 || pendingCount > 0 {
+                addSongRequestActions(into: menu, canSkip: hasNowPlaying)
             }
         }
 
@@ -116,7 +116,11 @@ extension AppDelegate {
     /// to ``maxApprovalMenuItems``), each with Approve and Decline, so the
     /// streamer can act without opening a window.
     private func buildApprovalMenuItem(pending: [SongRequestItem]) -> NSMenuItem {
-        let parent = NSMenuItem(title: "Needs Approval (\(pending.count))", action: nil, keyEquivalent: "")
+        let parent = NSMenuItem(
+            title: SongRequestStrings.needsApprovalTitle(count: pending.count),
+            action: nil,
+            keyEquivalent: ""
+        )
         parent.image = NSImage(systemSymbolName: "checkmark.circle", accessibilityDescription: "Needs approval")
         let submenu = NSMenu()
         for item in pending.prefix(Self.maxApprovalMenuItems) {
@@ -185,25 +189,33 @@ extension AppDelegate {
             submenu.addItem(queueLabel)
         }
         submenu.addItem(.separator())
-        addSongRequestActions(into: submenu)
+        addSongRequestActions(into: submenu, canSkip: nowPlaying != nil)
         return submenu
     }
 
-    /// Appends Skip Song Request and Clear Queue to `menu`, split by a separator.
-    private func addSongRequestActions(into menu: NSMenu) {
-        let skipItem = NSMenuItem(
-            title: "Skip Song Request",
-            action: #selector(skipSongRequest),
-            keyEquivalent: ""
-        )
-        skipItem.image = NSImage(
-            systemSymbolName: "forward.fill",
-            accessibilityDescription: "Skip"
-        )
-        menu.addItem(skipItem)
+    /// Appends Skip Song Request (only when `canSkip`) and Clear Queue to
+    /// `menu`, split by a separator.
+    ///
+    /// - Parameters:
+    ///   - menu: The menu or submenu to append to.
+    ///   - canSkip: `true` while a request is playing. Without one, Skip would
+    ///     do nothing, so it is left out rather than shown enabled.
+    private func addSongRequestActions(into menu: NSMenu, canSkip: Bool) {
+        if canSkip {
+            let skipItem = NSMenuItem(
+                title: "Skip Song Request",
+                action: #selector(skipSongRequest),
+                keyEquivalent: ""
+            )
+            skipItem.image = NSImage(
+                systemSymbolName: "forward.end.fill",
+                accessibilityDescription: "Skip"
+            )
+            menu.addItem(skipItem)
 
-        // Destructive: keep it apart from Skip so a slip doesn't wipe the queue.
-        menu.addItem(.separator())
+            // Destructive: keep it apart from Skip so a slip doesn't wipe the queue.
+            menu.addItem(.separator())
+        }
 
         let clearItem = NSMenuItem(
             title: "Clear Queue\u{2026}",
@@ -244,11 +256,19 @@ extension AppDelegate {
             }
             let twitchItem = makeStatusItem(
                 title: "Twitch",
-                status: connected && FeatureFlags.twitchBotMuted ? "Muted" : MenuStatusFormatter.twitchStatus(isConnected: connected, channelName: channel),
+                status: MenuStatusFormatter.twitchStatus(
+                    isConnected: connected,
+                    channelName: channel,
+                    isMuted: FeatureFlags.twitchBotMuted
+                ),
                 action: #selector(toggleTwitchConnection),
                 on: connected,
                 image: menuItemIcon(named: "TwitchLogo")
             )
+            // The click does different things by state; the tooltip says which.
+            twitchItem.toolTip = connected
+                ? "Leave the Twitch channel"
+                : "Open Twitch settings to connect"
             menu.addItem(twitchItem)
         }
 
@@ -270,13 +290,11 @@ extension AppDelegate {
         menu.addItem(discordItem)
 
         let widgetsEnabled = FeatureFlags.websocketEnabled
-        let widgetPort = Preferences.resolvedWidgetPort
         let clientCount = websocketServer?.connectedClientCount ?? 0
         let overlayItem = makeStatusItem(
             title: "OBS Overlay",
             status: MenuStatusFormatter.widgetsStatus(
                 enabled: widgetsEnabled,
-                widgetPort: widgetPort,
                 clientCount: clientCount
             ),
             action: #selector(toggleWebSocket),
@@ -309,10 +327,20 @@ extension AppDelegate {
         streamerModeItem.toolTip = "Hide channel name, overlay URL, and other sensitive details from the WolfWave UI while you're on stream."
         menu.addItem(streamerModeItem)
 
-        let muteItem = NSMenuItem(title: "Mute Bot", action: #selector(toggleTwitchBotMute), keyEquivalent: "")
-        muteItem.state = FeatureFlags.twitchBotMuted ? .on : .off
-        muteItem.image = NSImage(systemSymbolName: "speaker.slash", accessibilityDescription: "Mute Bot")
-        menu.addItem(muteItem)
+        // Muting only means something with a Twitch account to mute. The
+        // filled glyph plus the checkmark show it is on; the Twitch row above
+        // also reads "Muted".
+        if twitchMenuState.hasCredential {
+            let muted = FeatureFlags.twitchBotMuted
+            let muteItem = NSMenuItem(title: "Mute Bot", action: #selector(toggleTwitchBotMute), keyEquivalent: "")
+            muteItem.state = muted ? .on : .off
+            muteItem.image = NSImage(
+                systemSymbolName: muted ? "speaker.slash.fill" : "speaker.slash",
+                accessibilityDescription: "Mute Bot"
+            )
+            muteItem.toolTip = "Silence the bot in Twitch chat. WolfWave stays connected and paid requests still work."
+            menu.addItem(muteItem)
+        }
 
         let widgetsEnabled = FeatureFlags.websocketEnabled
         if widgetsEnabled {
@@ -476,8 +504,9 @@ extension AppDelegate {
             action: #selector(reconnectAllServices),
             keyEquivalent: ""
         )
+        // Not the Check for Updates glyph above: two actions, two symbols.
         reconnectItem.image = NSImage(
-            systemSymbolName: "arrow.triangle.2.circlepath",
+            systemSymbolName: "arrow.clockwise",
             accessibilityDescription: "Restart Integrations"
         )
         submenu.addItem(reconnectItem)

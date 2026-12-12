@@ -18,7 +18,7 @@ keywords:
 
 **TL;DR:** Save your WolfWave settings to a file and restore them on another Mac, or turn on iCloud sync so they follow you. This page is for streamers moving to a new Mac or reinstalling.
 
-Everything lives in **Settings → Advanced → Back Up Settings**.
+Everything lives in **Settings → Advanced → Back up settings**.
 
 ## What gets backed up
 
@@ -46,7 +46,7 @@ Your preferences, for example:
 ## Export your settings
 
 1. Open **Settings → Advanced**.
-2. Under **Back Up Settings**, click **Export Settings**.
+2. Under **Back up settings**, click **Export Settings**.
 3. Pick where to save. The file is named `wolfwave-settings-<date>.json`.
 
 ## Import your settings
@@ -83,14 +83,14 @@ What to expect:
 
 ## Sync with iCloud
 
-**Turn on Sync with iCloud and your settings follow you to every Mac that has it on.** Find it in **Settings → Advanced → Back Up Settings**, or on the **Mac settings** step of the setup wizard (**Sync settings with iCloud**).
+**Turn on Sync with iCloud and your settings follow you to every Mac that has it on.** Find it in **Settings → Advanced → Back up settings**, or on the **Mac settings** step of the setup wizard (**Sync settings with iCloud**).
 
 - **Same rules as Export.** The cloud copy is the same file Export writes. Sign-ins, tokens, and permissions never sync. Each Mac still signs in to Twitch once.
 - **Servers stay per Mac.** Sync never brings over diagnostics sharing, automatic update checks, the update channel, or the Stream Widget and Stream Deck server switches and ports. Turning on a server on one Mac never opens it on another.
 - **Streamer Mode syncs too.** Turn it on or off on one Mac and the others follow.
 - **Song Requests need setup on each Mac.** Sync never switches them on for a Mac that hasn't finished setup.
 - **Opt-in on each Mac.** The switch itself doesn't sync. A new Mac starts with it off. The first time this Mac receives cloud settings, WolfWave saves a local recovery copy before applying them. It's a plain JSON file in WolfWave's `Backups` data folder, and it stays there until you erase all data or delete it yourself. If it can’t save the recovery copy, it pauses uploads, including any already queued, and tries again the next time a setting changes or iCloud updates.
-- **Restore your previous settings.** Use **Restore Pre-Sync Backup** in **Settings → Advanced → Back Up Settings** to review the recovery copy. Turn off iCloud sync first if you want the restore to stay on this Mac.
+- **Restore your previous settings.** Use **Restore Pre-Sync Backup** in **Settings → Advanced → Back up settings** to review the recovery copy. Turn off iCloud sync first if you want the restore to stay on this Mac.
 - **Newest change wins.** If two Macs change settings at once, the later one replaces the earlier one as a whole. Good for a stream Mac plus a desk Mac. Not for two people.
 - **Stored in your iCloud, not ours.** It sits in iCloud Key-Value Storage under your Apple Account. Turning the switch off stops syncing but leaves that copy there.
 - **Timing depends on iCloud.** WolfWave sends a change a couple of seconds after you make it. iCloud decides when other Macs get it, usually within a minute or so.

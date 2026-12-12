@@ -45,7 +45,13 @@ struct CopyableURLRow<Trailing: View>: View {
     let url: String
 
     /// Optional helper line beneath the URL (e.g. "Use this for two-PC setups.").
+    /// Rendered as a ``HintRow`` (11pt `.secondary`, wraps).
     var subtitle: String?
+
+    /// SF Symbol leading the subtitle. `nil` uses ``HintRow``'s info circle;
+    /// pass `"exclamationmark.triangle.fill"` for a security caveat such as the
+    /// network rows' unencrypted-token note.
+    var subtitleSymbol: String?
 
     /// Whether Streamer Mode masking is active. Drives the mask, the badge, and
     /// the disabled state of the copy button + trailing accessory.
@@ -88,6 +94,7 @@ struct CopyableURLRow<Trailing: View>: View {
         label: String? = nil,
         url: String,
         subtitle: String? = nil,
+        subtitleSymbol: String? = nil,
         isStreamerMode: Bool,
         actionsDisabled: Bool = false,
         actionsDisabledReason: String? = nil,
@@ -101,6 +108,7 @@ struct CopyableURLRow<Trailing: View>: View {
         self.label = label
         self.url = url
         self.subtitle = subtitle
+        self.subtitleSymbol = subtitleSymbol
         self.isStreamerMode = isStreamerMode
         self.actionsDisabled = actionsDisabled
         self.actionsDisabledReason = actionsDisabledReason
@@ -142,13 +150,19 @@ struct CopyableURLRow<Trailing: View>: View {
             }
             .frame(minWidth: DSDimension.Settings.inlineActionsMinWidth)
 
+            // Stacked at narrow widths. Pinned to the leading edge so the URL
+            // and its buttons share the card's left edge rather than centring.
             VStack(alignment: .leading, spacing: DSSpace.s3) {
                 details
                 actions
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
+    /// Label + badge, the (masked) URL, and the optional subtitle hint. The
+    /// URL drops to `.secondary` while `actionsDisabled` is on, so an inactive
+    /// row reads as inactive without waiting for the tooltip.
     private var details: some View {
         VStack(alignment: .leading, spacing: DSSpace.s0) {
             if let label {
@@ -166,17 +180,19 @@ struct CopyableURLRow<Trailing: View>: View {
                 .font(.system(size: DSFont.Size.body, design: .monospaced))
                 .textSelection(.enabled)
                 .contentTransition(.opacity)
+                .foregroundStyle(actionsDisabled ? .secondary : .primary)
                 .lineLimit(urlLineLimit)
                 .fixedSize(horizontal: false, vertical: urlLineLimit != nil)
 
             if let subtitle {
-                Text(subtitle)
-                    .font(.system(size: DSFont.Size.xs))
-                    .foregroundStyle(.tertiary)
+                HintRow(subtitle, systemImage: subtitleSymbol ?? "info.circle.fill")
+                    .padding(.top, DSSpace.s1)
             }
         }
     }
 
+    /// The copy button plus the caller's trailing accessory, sharing one
+    /// disabled state and disabled-reason tooltip.
     private var actions: some View {
         HStack(spacing: DSSpace.s2) {
             CopyButton(
@@ -211,9 +227,21 @@ struct CopyableURLRow<Trailing: View>: View {
         CopyableURLRow(
             label: "Network Address",
             url: "ws://192.168.1.20:8765/?token=abcdef",
-            subtitle: "Use this for two-PC setups.",
+            subtitle: "Use this for two-PC setups. The token travels unencrypted on your network.",
+            subtitleSymbol: "exclamationmark.triangle.fill",
             isStreamerMode: false,
             copyAccessibilityLabel: "Copy network connection URL"
+        )
+
+        Divider()
+
+        CopyableURLRow(
+            label: "Local Address",
+            url: "ws://localhost:8765/?token=abcdef",
+            isStreamerMode: false,
+            actionsDisabled: true,
+            actionsDisabledReason: "Turn on the WebSocket server to copy.",
+            copyAccessibilityLabel: "Copy local connection URL"
         )
 
         Divider()

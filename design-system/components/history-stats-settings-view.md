@@ -15,12 +15,16 @@ HistoryStatsSettingsView(
     openTwitchSettings: () -> Void = {},
     reconnectTwitch: (@MainActor () -> Void)? = nil
 )
+
+// Retention footnote helpers
+var effectiveRetentionDays: Int
+nonisolated static func retentionFootnote(days: Int) -> String
 ```
 
 | Param | Type | Notes |
 |---|---|---|
-| `openTwitchSettings` | `() -> Void` | Opens Twitch settings when the `!stats` command is blocked by connection state (and by an expired sign-in when no `reconnectTwitch` is given). |
-| `reconnectTwitch` | `(@MainActor () -> Void)?` | Passed to the `!stats` card's `TwitchConnectionNotice` as `onReconnect`, so an expired sign-in shows a "Reconnect with Twitch" button. When set, the separate Open Twitch settings link hides in the expired state. |
+| `openTwitchSettings` | `() -> Void` | Passed to the `!stats` card's `TwitchConnectionNotice` as `onConnect`, so the never-connected hint offers "Open Twitch Settings" (identifier `statsOpenTwitchSettingsButton`). There is no separate link. |
+| `reconnectTwitch` | `(@MainActor () -> Void)?` | Passed to the same notice as `onReconnect`, so an expired sign-in shows a "Reconnect with Twitch" button. `nil` (previews) leaves the expired state as a plain note. |
 
 ## Tokens used
 
@@ -35,8 +39,9 @@ HistoryStatsSettingsView(
 flowchart TD
   Pane[HistoryStatsSettingsView] --> Intro[Private, on-device explanation; title in window toolbar]
   Pane --> Toggles[Listening History + Stats toggles]
+  Pane --> Explainer[First-run explainer: History off only]
   Pane --> Dashboard[Summary, top track, charts, leaderboards]
-  Pane --> Recent[Recent plays]
+  Pane --> Recent[Recent plays: History on only]
   Pane --> Command[!stats command settings]
   Pane --> Manage[Retention + Monthly Wrap]
   Pane --> Danger[Clear history]
@@ -50,6 +55,8 @@ flowchart TD
 - Destructive clearing requires a confirmation alert and exposes a dedicated confirm-button identifier.
 - Shortening retention confirms first with the service-computed `RetentionImpact`: the expired plays plus any All time and Top totals the new window deletes, so leaving Forever never drops them unasked.
 - The layout collapses through `ResponsiveRow`, preserving the same top-to-bottom reading order at narrow widths.
+- With History off the pane shows one call to action, the first-run explainer's **Turn On History** button. The Recently played card appears only once History is on, so the off state doesn't repeat "turn it on".
+- The retention footnote reads `effectiveRetentionDays`, the same snapped value the picker shows, through `retentionFootnote(days:)`: "Plays are kept until you clear them." at Forever, "Plays older than N days clear automatically." otherwise.
 
 ## Do / Don't
 

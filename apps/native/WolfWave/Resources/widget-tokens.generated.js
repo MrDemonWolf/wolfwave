@@ -70,6 +70,8 @@ window.WW_TOKENS = {
       "discordControl": "#4E5058",
       "appleMusicStart": "#FF5D8B",
       "appleMusicEnd": "#FA233B",
+      "appleMusicCtaStart": "#E0153A",
+      "appleMusicCtaEnd": "#C4102F",
       "appleMusicSurfaceStart": "#FA5C75",
       "appleMusicSurfaceEnd": "#FA243B",
       "appleMusicPulseStart": "#FC4773",

@@ -5,6 +5,11 @@
 ## Purpose
 A compact footnote hint: a small secondary SF Symbol followed by secondary text, with no background or tint. Use for an inline tip directly under a control (e.g. "Cooldowns don't apply to you or your mods."). For a note that needs a colored wash, use `CalloutBanner` instead.
 
+It is also the house treatment for two shared notes, so each reads the same everywhere:
+
+- `CopyableURLRow` draws its `subtitle` as a `HintRow` (an info circle by default, `exclamationmark.triangle.fill` for the network rows' security caveat).
+- `TwitchConnectionNotice` draws its never-connected prerequisite as a `HintRow` with `lock.fill`, so a lock note never stacks a second washed box under an error banner.
+
 ## API
 ```swift
 HintRow("Cooldowns don't apply to you or your mods.")
@@ -33,7 +38,8 @@ graph LR
 
 ## Do / Don't
 - ✅ Use for a one-line tip directly under the control it explains.
-- ✅ Keep it to a single short sentence.
+- ✅ Keep it short: one sentence, or two when the second is a caveat the reader needs (the network-address security note).
+- ✅ Use `lock.fill` for a prerequisite ("Connect with Twitch to…") and `exclamationmark.triangle.fill` for a caveat. Keep the text `.secondary` in both.
 - ❌ Don't add a background or tint. If it needs emphasis, it is a `CalloutBanner`.
 - ❌ Don't stack several HintRows. Fold the guidance into one card sub-section instead.
 

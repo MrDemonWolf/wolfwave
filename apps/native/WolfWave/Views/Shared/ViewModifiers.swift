@@ -135,7 +135,8 @@ extension View {
     ///
     /// Top of the ramp. One per sheet or window; not for a Settings pane, which
     /// the window toolbar already names. For section titles inside a pane use
-    /// `.sectionHeader()`; for in-card labels use `.sectionEyebrow()`.
+    /// `.sectionHeader()`; for a card's own title use `.cardTitle()`; for
+    /// in-card labels use `.sectionEyebrow()`.
     func paneTitle() -> some View {
         modifier(PaneTitleModifier())
     }
@@ -146,8 +147,9 @@ extension View {
 /// Section header styling: the title of a section inside a pane.
 ///
 /// H2 of the ramp (17pt semibold), one clear step below `.paneTitle()` (22pt)
-/// and well above `.sectionEyebrow()` (11pt). Tagged as an accessibility header
-/// so the VoiceOver heading rotor lands on every section.
+/// and above the card step, `.cardTitle()` (13pt). Tagged as an accessibility
+/// header so the VoiceOver heading rotor lands on every section. Not for a card
+/// inside a section: that is `.cardTitle()`.
 struct SectionHeaderModifier: ViewModifier {
     /// Scales the 17pt token relative to the `.title3` text style.
     @ScaledMetric(relativeTo: .title3) private var size = DSFont.Size.lg
@@ -163,6 +165,63 @@ extension View {
     /// Applies section header styling (17pt semibold, accessibility header).
     func sectionHeader() -> some View {
         modifier(SectionHeaderModifier())
+    }
+}
+
+// MARK: - Card Title / Card Caption (card-level heading)
+
+/// Card title styling: the heading that opens a settings card.
+///
+/// The card step of the ramp (13pt semibold), between `.sectionHeader()` (17pt)
+/// and the rows inside the card. A `ToggleSettingRow` title is 13pt *medium*, so
+/// the semibold weight plus the heading trait are what set the card title above
+/// its rows. Tagged as an accessibility header so the VoiceOver heading rotor
+/// lands on every card, not only every section.
+///
+/// Pair it with `.cardCaption()` for the one-line description under it.
+struct CardTitleModifier: ViewModifier {
+    /// Scales the 13pt token relative to the `.headline` text style.
+    @ScaledMetric(relativeTo: .headline) private var size = DSFont.Size.base
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: size, weight: .semibold))
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Card caption styling: the description stacked under a `.cardTitle()`.
+///
+/// 12pt `.secondary`, one step under the card title and one step over a row
+/// subtitle (11pt), so a card reads title → caption → rows. Wraps vertically
+/// instead of truncating, since captions are full sentences.
+struct CardCaptionModifier: ViewModifier {
+    /// Scales the 12pt token relative to the `.callout` text style.
+    @ScaledMetric(relativeTo: .callout) private var size = DSFont.Size.body
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: size))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension View {
+    /// Applies the card title style: 13pt semibold, tagged as an accessibility header.
+    ///
+    /// Use once per card, on the text that names it (`Text("Queue settings").cardTitle()`).
+    /// For the title of a whole section use `.sectionHeader()`; for a sub-label
+    /// inside a card use `.sectionEyebrow()`.
+    func cardTitle() -> some View {
+        modifier(CardTitleModifier())
+    }
+
+    /// Applies the card caption style: 12pt secondary, wrapping vertically.
+    ///
+    /// The one-line description stacked directly under a `.cardTitle()`.
+    func cardCaption() -> some View {
+        modifier(CardCaptionModifier())
     }
 }
 
@@ -255,8 +314,18 @@ extension View {
     ///
     /// Adapts automatically to localization, dynamic type, and new states;
     /// no magic `minWidth` values needed.
-    func stableWidth<Ghost: View>(@ViewBuilder ghosts: () -> Ghost) -> some View {
-        ZStack {
+    ///
+    /// - Parameters:
+    ///   - alignment: Where the content sits inside the reserved width. The
+    ///     default `.center` suits a button label. `StatusChip` passes
+    ///     `.leading` so a short state keeps its leading edge where a long one
+    ///     starts, instead of floating in the middle of the reserved space.
+    ///   - ghosts: Every variant the view can show; the widest sets the width.
+    func stableWidth<Ghost: View>(
+        alignment: Alignment = .center,
+        @ViewBuilder ghosts: () -> Ghost
+    ) -> some View {
+        ZStack(alignment: alignment) {
             ZStack { ghosts() }
                 .hidden()
                 .accessibilityHidden(true)
@@ -431,21 +500,28 @@ extension Color {
 
 #Preview("Modifier samples") {
     VStack(alignment: .leading, spacing: DSSpace.s5) {
-        // The type ramp, top to bottom: 22 → 17 → 11 headings + body + caption.
+        // The type ramp, top to bottom: 22 → 17 → 13 → 11 headings + body + caption.
         Text("Standalone Title (H1)")
             .paneTitle()
 
         Text("Section Header (H2)")
             .sectionHeader()
 
-        Text("In-card eyebrow (H3)")
+        VStack(alignment: .leading, spacing: DSSpace.s0) {
+            Text("Card title")
+                .cardTitle()
+            Text("Card caption: one sentence on what this card controls.")
+                .cardCaption()
+        }
+
+        Text("In-card eyebrow")
             .sectionEyebrow()
 
         VStack(alignment: .leading, spacing: DSSpace.s2) {
             Text("Card with .cardStyle()")
-                .sectionHeader()
+                .cardTitle()
             Text("Opaque surface, internal padding, rounded corners.")
-                .fieldSubtitle()
+                .cardCaption()
             Text("Caption / footnote level.")
                 .captionText()
         }

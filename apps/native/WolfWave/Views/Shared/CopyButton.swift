@@ -13,6 +13,11 @@ import SwiftUI
 ///
 /// Writes through `Pasteboard.copy(_:sensitive:)`, so sensitive values get the
 /// shared delayed-clear behavior.
+///
+/// The icon-only form shows a hover tooltip by default (`helpText`, falling
+/// back to `accessibilityLabel`) while it is live. The labelled form already
+/// shows its text, and a disabled button shows no tooltip of its own so the
+/// caller's disabled-reason `.help` (for example `CopyableURLRow`'s) reads.
 struct CopyButton: View {
 
     // MARK: - Properties
@@ -42,6 +47,9 @@ struct CopyButton: View {
     /// read by VoiceOver as the hint while `isDisabled` is on. Ignored while
     /// the button is live.
     var disabledHint: String?
+    /// Hover tooltip for the icon-only form. `nil` falls back to
+    /// `accessibilityLabel`. Ignored by the labelled form and while disabled.
+    var helpText: String?
     /// Optional side effect fired right after the text is copied (e.g. a parent
     /// status update). The pasteboard write + checkmark feedback are handled
     /// internally regardless.
@@ -90,11 +98,27 @@ struct CopyButton: View {
         }
         .modifier(CopyButtonStyleModifier(style: buttonStyle))
         .disabled(isDisabled)
+        .modifier(CopyButtonTooltipModifier(text: tooltip))
         .accessibilityLabel(accessibilityLabel)
         .accessibilityHint(isDisabled ? (disabledHint ?? Self.defaultHint) : Self.defaultHint)
         .accessibilityValue(copied ? "Copied" : "Not copied")
 
         button.accessibilityIdentifier(optional: accessibilityIdentifier)
+    }
+
+    // MARK: - Derived
+
+    /// True when the button renders its text label beside the icon.
+    private var showsTextLabel: Bool {
+        label != nil && copiedLabel != nil
+    }
+
+    /// The default hover tooltip, or `nil` when the button should not add one:
+    /// the labelled form already reads, and a disabled button defers to the
+    /// caller's disabled-reason `.help`.
+    private var tooltip: String? {
+        guard !isDisabled, !showsTextLabel else { return nil }
+        return helpText ?? accessibilityLabel
     }
 
     // MARK: - Style
@@ -122,6 +146,23 @@ private struct CopyButtonStyleModifier: ViewModifier {
             content
                 .buttonStyle(.borderless)
                 .pointerCursor()
+        }
+    }
+}
+
+// MARK: - Tooltip Modifier
+
+/// Adds `.help(text)` only when `text` is non-nil, so a button with no
+/// tooltip of its own leaves any enclosing `.help` in charge.
+private struct CopyButtonTooltipModifier: ViewModifier {
+    let text: String?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let text {
+            content.help(text)
+        } else {
+            content
         }
     }
 }

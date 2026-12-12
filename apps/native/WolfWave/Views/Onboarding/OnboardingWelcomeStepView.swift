@@ -29,9 +29,11 @@ struct OnboardingWelcomeStepView: View {
 
     // MARK: - Layout Constants
 
-    /// Hero mark render size. Lives here instead of inlined as a literal so
-    /// `bun run ds:lint` stays clean. Matches widget `tray` hero size.
-    private static let heroSize: CGFloat = DSDimension.Onboarding.brandTileSize + DSSpace.s10 + DSSpace.s2
+    /// Wolf hero mark size for both onboarding bookends: this screen and
+    /// `OnboardingCompletionView`, which reads it from here so the first and
+    /// last screens show the same wolf. Built from tokens so `bun run ds:lint`
+    /// stays clean. Matches widget `tray` hero size.
+    nonisolated static let heroSize: CGFloat = DSDimension.Onboarding.brandTileSize + DSSpace.s10 + DSSpace.s2
 
     // MARK: - Body
 
@@ -49,6 +51,9 @@ struct OnboardingWelcomeStepView: View {
             VStack(spacing: DSSpace.s2) {
                 Text("Welcome to WolfWave")
                     .font(.system(size: DSFont.Size.x3xl, weight: .bold))
+                    // The step's title, like each later step's scaffold title, so
+                    // VoiceOver heading navigation lands on step one too.
+                    .accessibilityAddTraits(.isHeader)
                     .opacity(titleVisible ? 1 : 0)
                     .offset(y: titleVisible ? 0 : Self.entranceRise)
 

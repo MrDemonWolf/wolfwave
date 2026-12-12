@@ -13,9 +13,12 @@ import SwiftUI
 /// at the wolf. That pointer used to be its own last step, which Skip setup
 /// jumped past; here nobody misses it.
 ///
-/// Dismisses itself after `autoDismissDelay` unless VoiceOver is running (a
-/// screen reader user needs time to hear it). The **Done** button, bound to
-/// Return, always closes it right away.
+/// Dismisses itself after `autoDismissDelay` (12 s) unless VoiceOver is running
+/// (a screen reader user needs time to hear it), the user clicks the window, or
+/// the pointer comes back into it after leaving, any of which cancels the
+/// timer. The pointer that just clicked Finish starts inside, so moving it there
+/// doesn't count. Only the **Done** button, bound to Return, closes it early; a
+/// click elsewhere does not.
 struct OnboardingCompletionView: View {
 
     // MARK: - Types
@@ -70,8 +73,18 @@ struct OnboardingCompletionView: View {
     /// Set after a short beat so the text lands once the mark has settled.
     @State private var showText = false
 
-    /// Guards `onDismiss` so the auto-timer and a manual tap can't both fire it.
+    /// Guards `onDismiss` so the auto-timer and Done can't both fire it.
     @State private var didDismiss = false
+
+    /// Set when the pointer comes back into the window or the user clicks it.
+    /// The auto-dismiss timer checks it and stands down for good, so a user
+    /// reading the menu bar pointer never has the screen vanish under them.
+    @State private var autoDismissCancelled = false
+
+    /// Set once the pointer has left the window. The click on Finish or Skip
+    /// setup leaves the pointer inside, so only an entry after a leave counts
+    /// as someone coming back to read.
+    @State private var pointerHasLeft = false
 
     /// When on, both flags flip at once with no animation, and the auto-dismiss
     /// wait is the delay alone.
@@ -79,12 +92,17 @@ struct OnboardingCompletionView: View {
 
     // MARK: - Layout Constants
 
-    /// Hero mark edge: the onboarding brand tile size plus `DSSpace.s6`.
-    private static let heroSize: CGFloat = DSDimension.Onboarding.brandTileSize + DSSpace.s6
+    /// Hero mark edge, shared with the Welcome step so the two bookends match.
+    private static let heroSize: CGFloat = OnboardingWelcomeStepView.heroSize
 
     /// How long the screen stays up on its own: long enough to read the
-    /// headline and find the wolf in the menu bar.
-    static let autoDismissDelay: Duration = .seconds(5)
+    /// headline, find the wolf in the menu bar, and read the pointer, even at a
+    /// slow pace. Coming back to the window or clicking it cancels the timer.
+    static let autoDismissDelay: Duration = .seconds(12)
+
+    /// The wait this instance uses. Production keeps `autoDismissDelay`; tests
+    /// pass a short one so the dismiss contract runs without a 12 s wait.
+    var dismissDelay: Duration = OnboardingCompletionView.autoDismissDelay
 
     // MARK: - Body
 
@@ -145,10 +163,17 @@ struct OnboardingCompletionView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
-        // Click anywhere to dismiss early instead of waiting out the timer.
-        // Pointer-only convenience: keyboard and VoiceOver users have Done.
+        // A click, or the pointer coming back after leaving, means someone is
+        // reading: stop the timer and let Done close the screen. A stray click
+        // no longer dismisses it.
         .contentShape(Rectangle())
-        .onTapGesture { dismissOnce() }
+        .onHover { hovering in
+            if Self.hoverCancelsAutoDismiss(hovering: hovering, pointerHasLeft: pointerHasLeft) {
+                autoDismissCancelled = true
+            }
+            if !hovering { pointerHasLeft = true }
+        }
+        .simultaneousGesture(TapGesture().onEnded { autoDismissCancelled = true })
         // Entrance sequence. The `.task` is cancelled if the view goes away,
         // and each sleep is followed by a cancellation check so a closed window
         // never fires `onDismiss` late.
@@ -165,8 +190,8 @@ struct OnboardingCompletionView: View {
                 showText = true
             }
             guard autoDismiss else { return }
-            try? await Task.sleep(for: Self.autoDismissDelay)
-            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: dismissDelay)
+            guard !Task.isCancelled, !autoDismissCancelled else { return }
             dismissOnce()
         }
     }
@@ -181,10 +206,24 @@ struct OnboardingCompletionView: View {
         !voiceOverEnabled
     }
 
+    /// Whether a hover event cancels the auto-dismiss timer.
+    ///
+    /// The screen appears right where the user clicked Finish or Skip setup,
+    /// so the pointer starts inside and its first nudge reports `hovering`.
+    /// Counting that would cancel the timer for almost every mouse user. Only
+    /// an entry after the pointer has left counts.
+    ///
+    /// - Parameters:
+    ///   - hovering: The pointer is inside the window.
+    ///   - pointerHasLeft: The pointer has left the window since it appeared.
+    static func hoverCancelsAutoDismiss(hovering: Bool, pointerHasLeft: Bool) -> Bool {
+        hovering && pointerHasLeft
+    }
+
     // MARK: - Dismiss
 
-    /// Fires `onDismiss` at most once, whether triggered by the auto-timer or a
-    /// manual tap.
+    /// Fires `onDismiss` at most once, whether triggered by the auto-timer or
+    /// the Done button.
     private func dismissOnce() {
         guard !didDismiss else { return }
         didDismiss = true

@@ -254,7 +254,7 @@ extension CommandSettingRow where Extra == EmptyView {
                     title: "!song Command",
                     triggers: "!song  ·  !currentsong  ·  !nowplaying",
                     isOn: $songOn,
-                    accessibilityLabel: "Enable song command",
+                    accessibilityLabel: "!song Command",
                     accessibilityIdentifier: "preview.song",
                     cooldown: .init(global: $songGlobal, user: $songUser),
                     aliases: $songAliases,
@@ -265,7 +265,7 @@ extension CommandSettingRow where Extra == EmptyView {
                     title: "!last Command",
                     triggers: "!last  ·  !lastsong  ·  !prevsong",
                     isOn: $lastOn,
-                    accessibilityLabel: "Enable last command",
+                    accessibilityLabel: "!last Command",
                     accessibilityIdentifier: "preview.last"
                 )
 
@@ -273,7 +273,7 @@ extension CommandSettingRow where Extra == EmptyView {
                     title: "!wolfwave Command",
                     triggers: "!wolfwave  ·  what WolfWave is + where to get it",
                     isOn: $infoOn,
-                    accessibilityLabel: "Enable wolfwave command",
+                    accessibilityLabel: "!wolfwave Command",
                     accessibilityIdentifier: "preview.wolfwave",
                     isLast: true
                 ) {

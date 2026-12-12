@@ -9,9 +9,9 @@
 import AppKit
 import SwiftUI
 
-/// Bot Commands card for the Twitch settings pane.
+/// Bot commands card for the Twitch settings pane.
 ///
-/// Hosts the `!song`, `!last`, "Include song.link", and `!wolfwave` controls
+/// Hosts the `!song`, `!last`, "Add a song.link", and `!wolfwave` controls
 /// plus their per-command cooldown sliders, custom-alias text fields, and the
 /// `!wolfwave` reply-style picker. Every control is disabled until Twitch is
 /// connected with a valid sign-in. Extracted from
@@ -118,7 +118,7 @@ struct TwitchCommandsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s6) {
             SectionHeaderWithStatus(
-                title: "Bot Commands",
+                title: "Bot commands",
                 subtitle: "Choose which commands people can use in chat.",
                 prominence: .section
             )
@@ -142,7 +142,7 @@ struct TwitchCommandsCard: View {
                     title: "!song Command",
                     triggers: "!song  ·  !currentsong  ·  !nowplaying",
                     isOn: $currentSongCommandEnabled,
-                    accessibilityLabel: "Enable Current Playing Song command",
+                    accessibilityLabel: "!song Command",
                     accessibilityIdentifier: "currentSongCommandToggle",
                     cooldown: .init(global: $songGlobalCooldown, user: $songUserCooldown),
                     aliases: $songCommandAliases,
@@ -156,7 +156,7 @@ struct TwitchCommandsCard: View {
                     title: "!last Command",
                     triggers: "!last  ·  !lastsong  ·  !prevsong",
                     isOn: $lastSongCommandEnabled,
-                    accessibilityLabel: "Enable Last Played Song command",
+                    accessibilityLabel: "!last Command",
                     accessibilityIdentifier: "lastSongCommandToggle",
                     cooldown: .init(global: $lastSongGlobalCooldown, user: $lastSongUserCooldown),
                     aliases: $lastSongCommandAliases,
@@ -167,21 +167,24 @@ struct TwitchCommandsCard: View {
                     }
                 )
 
+                // A reply option for the two commands above, not a fourth
+                // command: inset under !last so it reads as belonging to it.
                 if currentSongCommandEnabled || lastSongCommandEnabled {
                     CommandSettingRow(
-                        title: "Add a song.link",
+                        title: "Add a song.link to !song and !last",
                         triggers: "Replies get a link that opens in any music app",
                         isOn: $songCommandSongLinkEnabled,
-                        accessibilityLabel: "Include song.link URL in song command reply",
+                        accessibilityLabel: "Add a song.link to !song and !last",
                         accessibilityIdentifier: "songCommandSongLinkToggle"
                     )
+                    .padding(.leading, DSSpace.s6)
                 }
 
                 CommandSettingRow(
                     title: "!wolfwave Command",
                     triggers: "!wolfwave  ·  what WolfWave is + where to get it",
                     isOn: $wolfwaveCommandEnabled,
-                    accessibilityLabel: "Enable WolfWave info command",
+                    accessibilityLabel: "!wolfwave Command",
                     accessibilityIdentifier: "wolfwaveCommandToggle",
                     cooldown: .init(global: $wolfwaveGlobalCooldown, user: $wolfwaveUserCooldown),
                     aliases: $wolfwaveCommandAliases,

@@ -38,6 +38,11 @@ struct StreamDeckSettingsView: View {
     @AppStorage(AppConstants.UserDefaults.streamerModeEnabled)
     private var streamerMode = false
 
+    /// The shared server's stored port, edited in Stream Widgets. Read here so
+    /// the setup steps name the port the plugin has to use.
+    @AppStorage(AppConstants.UserDefaults.websocketServerPort)
+    private var storedWebSocketPort: Int = Int(AppConstants.WebSocketServer.defaultPort)
+
     /// The control credential (`wolfwave.control.<hex>`). Empty until the
     /// first `.task` loads or creates it off the main actor (Keychain I/O);
     /// the editor writes rotations back through this binding.
@@ -134,7 +139,6 @@ struct StreamDeckSettingsView: View {
                 title: "Allow Stream Deck commands",
                 subtitle: "Let a Stream Deck key skip songs, hold the queue, and toggle your overlay.",
                 isOn: $controlEnabled,
-                accessibilityLabel: "Toggle Stream Deck commands",
                 accessibilityIdentifier: "streamDeckControlEnabledToggle",
                 status: status,
                 statusLabels: StreamDeckPaneStatus.allLabels,
@@ -155,22 +159,25 @@ struct StreamDeckSettingsView: View {
                     style: .warning,
                     systemImage: "bolt.horizontal.circle"
                 ) {
+                    // Bordered like the error callout's button: the banner's
+                    // orange stays a state color, never a filled action.
                     Button("Open Stream Widgets", action: openStreamWidgets)
-                        .buttonStyle(.borderedProminent)
-                        .tint(CalloutBanner.Style.warning.tint)
+                        .buttonStyle(.bordered)
                         .pointerCursor()
                         .accessibilityIdentifier("streamDeckOpenStreamWidgetsButton")
                 }
             } else if serverState == .error {
                 // Switch on, server dead: a key would do nothing, so say why and
-                // where the fix lives (the port is set in Stream Widgets).
+                // where the fix lives. The button lands on the Port field in
+                // Build your own overlay, not the top of Stream Widgets.
                 CalloutBanner(
-                    "Port may be in use. Turn Stream Widgets off, pick another port, then turn it back on.",
+                    "Port may be in use. Open Stream Widgets, turn it off,"
+                        + " and change Port under Build your own overlay.",
                     title: "Couldn't start",
                     style: .error,
                     systemImage: "exclamationmark.octagon"
                 ) {
-                    Button("Open Stream Widgets", action: openStreamWidgets)
+                    Button("Open Stream Widgets", action: openCustomOverlayPort)
                         .buttonStyle(.bordered)
                         .pointerCursor()
                         .accessibilityIdentifier("streamDeckServerErrorOpenStreamWidgetsButton")
@@ -179,6 +186,13 @@ struct StreamDeckSettingsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardStyle()
+    }
+
+    /// Opens Stream Widgets scrolled to Build your own overlay, the card that
+    /// holds the shared server's Port field, through the same deep-link path
+    /// the menu bar and docs links use.
+    private func openCustomOverlayPort() {
+        SettingsNavigation.shared.pending = SettingsDeepLink(pane: .websocket, section: "custom-overlay")
     }
 
     // MARK: - Token Card
@@ -222,7 +236,7 @@ struct StreamDeckSettingsView: View {
             CardEyebrowHeader("Setting it up", systemImage: "list.number")
 
             VStack(alignment: .leading, spacing: DSSpace.s2) {
-                ForEach(Array(Self.setupSteps.enumerated()), id: \.offset) { index, step in
+                ForEach(Array(setupSteps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .firstTextBaseline, spacing: DSSpace.s2) {
                         Text(verbatim: "\(index + 1).")
                             .font(.system(size: DSFont.Size.sm, weight: .semibold))
@@ -257,17 +271,30 @@ struct StreamDeckSettingsView: View {
         .cardStyleUnpadded()
     }
 
-    /// Kept as plain data so the copy is reviewable in one place rather than
+    /// The port the shared server binds, resolved the same way the service
+    /// resolves it, so step 4 names the port the plugin must match.
+    private var resolvedWebSocketPort: UInt16 {
+        Preferences.resolvePort(storedWebSocketPort, default: AppConstants.WebSocketServer.defaultPort)
+    }
+
+    /// Kept together so the copy is reviewable in one place rather than
     /// scattered through the view builder.
     ///
     /// Step 1 says "build it" rather than naming the Elgato Marketplace: the
     /// plugin is not listed there yet, and this pane was the only place in the
     /// product claiming otherwise. Step 4 names the port alone because the
-    /// plugin pins the host to loopback and exposes no field for it.
-    private static let setupSteps = [
-        "Build the plugin from the repo and double-click it to install. The guide below has the commands.",
-        "Drag a WolfWave key onto a page in the Stream Deck app.",
-        "Open the key's settings and paste the control token above.",
-        "Leave the port alone unless you changed it in Stream Widgets."
-    ]
+    /// plugin pins the host to loopback and exposes no field for it, and it
+    /// shows the live port so a changed one is never a guess.
+    private var setupSteps: [String] {
+        let port = resolvedWebSocketPort
+        let portStep = port == AppConstants.WebSocketServer.defaultPort
+            ? "Leave the port at \(port), the default."
+            : "Set the port to \(port), the port Stream Widgets uses now."
+        return [
+            "Build the plugin from the repo and double-click it to install. The guide below has the commands.",
+            "Drag a WolfWave key onto a page in the Stream Deck app.",
+            "Open the key's settings and paste the control token above.",
+            portStep
+        ]
+    }
 }

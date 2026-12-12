@@ -90,8 +90,10 @@ extension AppDelegate {
             action: #selector(toggleSongRequestHold),
             keyEquivalent: ""
         ))
+        // Same title builder as the tray, so the Dock shows the approval count too.
+        let pendingCount = songRequestService?.queue.pendingCount ?? 0
         menu.addItem(NSMenuItem(
-            title: "Show Request Queue\u{2026}",
+            title: MenuStatusFormatter.requestQueueTitle(pendingCount: pendingCount),
             action: #selector(openRequestQueue),
             keyEquivalent: ""
         ))
@@ -102,6 +104,9 @@ extension AppDelegate {
     /// (only when a credential is stored; checked while actually connected),
     /// Discord, and the OBS overlay server. Discord and overlay checkmarks
     /// reflect the stored preference, not live connection state.
+    ///
+    /// While Twitch is disconnected its row reads "Connect Twitch…", because
+    /// the click opens Twitch settings rather than toggling anything.
     private func addDockServiceToggles(into menu: NSMenu) {
         let trackingOn = FeatureFlags.trackingEnabled
         let trackingItem = NSMenuItem(
@@ -116,7 +121,7 @@ extension AppDelegate {
         if twitchMenuState.hasCredential {
             let connected = twitchService?.currentlyConnected ?? false
             let twitchItem = NSMenuItem(
-                title: "Twitch",
+                title: connected ? "Twitch" : "Connect Twitch\u{2026}",
                 action: #selector(toggleTwitchConnection),
                 keyEquivalent: ""
             )

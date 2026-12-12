@@ -73,11 +73,13 @@ nonisolated enum StreamDeckPaneStatus {
             break
         }
 
+        // A deliberate off, not a pending or broken state: the off glyph in
+        // neutral, per the state tint vocabulary in `status-chip.md`.
         guard controlEnabled else {
             return Resolved(
                 text: "Commands off",
-                color: DSColor.warning,
-                symbol: StatusChip.StateGlyph.starting
+                color: DSColor.neutral,
+                symbol: StatusChip.StateGlyph.off
             )
         }
 

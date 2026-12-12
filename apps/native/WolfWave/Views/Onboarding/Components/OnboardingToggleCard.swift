@@ -38,6 +38,23 @@ struct OnboardingToggleCard: View {
     /// container (the Notifications step stacks three of these under one border).
     var showsCardBackground: Bool = true
 
+    /// `false` inside a `.disabled` container (the Notifications step before
+    /// the user allows alerts). Dims only the icon tile; the switch draws its
+    /// own disabled look, and extra opacity on top made it vanish in Dark.
+    @Environment(\.isEnabled) private var isEnabled
+
+    // MARK: - Layout Constants
+
+    /// Inner padding of every onboarding toggle card: this row and
+    /// `OnboardingTintedToggleShell` share it, so the Discord, Overlay,
+    /// Notifications, and Preferences cards line up the same way. Content that
+    /// sits under a shell (Discord's status line) aligns to it too.
+    nonisolated static let contentPadding: CGFloat = DSSpace.s5
+
+    /// Opacity of the icon tile while disabled. The title and subtitle are
+    /// never dimmed, so the row stays readable.
+    private static let disabledTileOpacity: Double = 0.5
+
     // MARK: - Body
 
     var body: some View {
@@ -65,6 +82,8 @@ struct OnboardingToggleCard: View {
                     .font(.system(size: DSFont.Size.base, weight: .semibold))
                     .foregroundStyle(iconColor)
             }
+            .opacity(isEnabled ? 1 : Self.disabledTileOpacity)
+            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: DSSpace.s0) {
                 Text(title)
@@ -85,7 +104,8 @@ struct OnboardingToggleCard: View {
                 .accessibilityLabel(accessibilityLabel)
                 .accessibilityIdentifier(accessibilityIdentifier)
         }
-        .padding(DSSpace.s4)
+        .padding(Self.contentPadding)
+        .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: isEnabled)
     }
 }
 
@@ -114,12 +134,13 @@ struct OnboardingTintedToggleShell: ViewModifier {
     /// Glow shadow vertical offset.
     let glowYOffset: CGFloat
 
-    /// Pads the content, then layers fill, hairline stroke, and glow. The on/off
+    /// Pads the content by `OnboardingToggleCard.contentPadding` (the same inset
+    /// as the plain toggle card), then layers fill, hairline stroke, and glow. The on/off
     /// change fades through `.motionSafe`, so it snaps under Reduce Motion.
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: DSRadius.lg2, style: .continuous)
         return content
-            .padding(DSSpace.s5)
+            .padding(OnboardingToggleCard.contentPadding)
             .background(
                 shape.fill(isOn
                     ? tint.opacity(fillOpacity)
@@ -144,7 +165,8 @@ struct OnboardingTintedToggleShell: ViewModifier {
 extension View {
     /// Wraps an onboarding smart-toggle row in the tinted card shell:
     /// neutral card when off, brand-tinted fill + 0.40 stroke + glow when on.
-    /// Includes the row's `DSSpace.s5` padding and the on/off animation.
+    /// Includes the row's `OnboardingToggleCard.contentPadding` and the on/off
+    /// animation.
     ///
     /// The tint numbers are per-brand on purpose, so each caller passes its own;
     /// see `OnboardingTintedToggleShell` for what each parameter controls.

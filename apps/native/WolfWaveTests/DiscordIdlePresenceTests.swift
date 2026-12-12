@@ -9,8 +9,9 @@
 import XCTest
 @testable import WolfWave
 
-/// Covers the opt-in idle activity payload and the preview card's mode helpers
-/// that gate what renders when nothing is playing.
+/// Covers the opt-in idle activity payload, the preview card's mode helpers
+/// that gate what renders when nothing is playing, and how the Discord
+/// connection maps to the preview mode and the status chip.
 @MainActor
 final class DiscordIdlePresenceTests: XCTestCase {
 
@@ -65,5 +66,106 @@ final class DiscordIdlePresenceTests: XCTestCase {
         XCTAssertFalse(DiscordPreviewCard.Mode.stopped.showsListeningHeader)
         XCTAssertFalse(DiscordPreviewCard.Mode.musicClosed.showsListeningHeader)
         XCTAssertFalse(DiscordPreviewCard.Mode.discordOffline.showsListeningHeader)
+    }
+
+    func test_discordUnavailable_sharesOfflineFlags() {
+        // Same empty layout as .discordOffline, so the card height never jumps
+        // between connecting, failed, and not running.
+        for failed in [false, true] {
+            let mode = DiscordPreviewCard.Mode.discordUnavailable(failed: failed)
+            XCTAssertEqual(mode.showsTrack, DiscordPreviewCard.Mode.discordOffline.showsTrack)
+            XCTAssertEqual(
+                mode.showsListeningHeader,
+                DiscordPreviewCard.Mode.discordOffline.showsListeningHeader
+            )
+        }
+    }
+
+    // MARK: - Connection to preview mode
+
+    /// Shorthand for the static mapping under test.
+    private func connectionMode(
+        enabled: Bool = true,
+        _ state: DiscordRPCService.ConnectionState,
+        _ failure: DiscordRPCService.ConnectionFailure = .none
+    ) -> DiscordPreviewCard.Mode? {
+        DiscordSettingsView.connectionPreviewMode(presenceEnabled: enabled, state: state, failure: failure)
+    }
+
+    func test_connectionMode_connectedDefersToPlayback() {
+        XCTAssertNil(connectionMode(.connected))
+    }
+
+    func test_connectionMode_presenceOffIsOffline() {
+        XCTAssertEqual(connectionMode(enabled: false, .connected), .discordOffline)
+        XCTAssertEqual(connectionMode(enabled: false, .disconnected), .discordOffline)
+    }
+
+    func test_connectionMode_onlyNotRunningSaysDiscordIsClosed() {
+        XCTAssertEqual(connectionMode(.disconnected, .notRunning), .discordOffline)
+    }
+
+    func test_connectionMode_noFailureYetIsConnecting() {
+        // Nothing has failed: the card must not claim Discord is closed.
+        XCTAssertEqual(connectionMode(.disconnected, .none), .discordUnavailable(failed: false))
+        XCTAssertEqual(connectionMode(.connecting), .discordUnavailable(failed: false))
+    }
+
+    func test_connectionMode_refusedBlockedNotConfiguredAreFailures() {
+        for failure: DiscordRPCService.ConnectionFailure in [.handshakeRejected, .socketUnavailable, .notConfigured] {
+            XCTAssertEqual(connectionMode(.disconnected, failure), .discordUnavailable(failed: true), "\(failure)")
+        }
+    }
+
+    // MARK: - Status chip
+
+    func test_statusChip_presenceOffReadsOff() {
+        let chip = DiscordSettingsView.connectionChip(presenceEnabled: false, state: .disconnected, failure: .none)
+        XCTAssertEqual(chip.text, "Off")
+        XCTAssertEqual(chip.symbol, StatusChip.StateGlyph.off)
+        XCTAssertEqual(chip.color, DSColor.neutral)
+    }
+
+    func test_statusChip_notRunningIsExpectedAbsence() {
+        let chip = DiscordSettingsView.connectionChip(presenceEnabled: true, state: .disconnected, failure: .notRunning)
+        XCTAssertEqual(chip.text, "Discord not running")
+        XCTAssertEqual(chip.symbol, StatusChip.StateGlyph.off)
+        XCTAssertEqual(chip.color, DSColor.neutral)
+    }
+
+    func test_statusChip_failuresUseErrorTint() {
+        for failure: DiscordRPCService.ConnectionFailure in [.handshakeRejected, .socketUnavailable] {
+            let chip = DiscordSettingsView.connectionChip(presenceEnabled: true, state: .disconnected, failure: failure)
+            XCTAssertEqual(chip.symbol, StatusChip.StateGlyph.error, "\(failure)")
+            XCTAssertEqual(chip.color, DSColor.error, "\(failure)")
+        }
+    }
+
+    /// A build without a Discord client ID is a setup problem, not a refusal:
+    /// error glyph, warning tint.
+    func test_statusChip_notConfiguredUsesWarningTint() {
+        let chip = DiscordSettingsView.connectionChip(
+            presenceEnabled: true, state: .disconnected, failure: .notConfigured
+        )
+        XCTAssertEqual(chip.text, "Not configured")
+        XCTAssertEqual(chip.symbol, StatusChip.StateGlyph.error)
+        XCTAssertEqual(chip.color, DSColor.warning)
+    }
+
+    func test_statusChip_everyLabelIsInSizingLabels() {
+        let states: [DiscordRPCService.ConnectionState] = [.disconnected, .connecting, .connected]
+        let failures: [DiscordRPCService.ConnectionFailure] = [
+            .none, .notRunning, .handshakeRejected, .socketUnavailable, .notConfigured
+        ]
+        for enabled in [false, true] {
+            for state in states {
+                for failure in failures {
+                    let chip = DiscordSettingsView.connectionChip(
+                        presenceEnabled: enabled, state: state, failure: failure
+                    )
+                    XCTAssertTrue(DiscordSettingsView.statusChipLabels.contains(chip.text), chip.text)
+                }
+            }
+        }
     }
 }

@@ -27,7 +27,7 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         SettingsPaneScroll {
-            Text("Manage music tracking, appearance, and notifications.")
+            Text("Music sync, integration status, and how WolfWave looks and launches.")
                 .fieldSubtitle()
 
             MusicMonitorSettingsView(configure: configure)

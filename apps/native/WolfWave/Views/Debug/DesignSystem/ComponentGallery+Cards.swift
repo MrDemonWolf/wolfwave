@@ -65,6 +65,16 @@ extension DebugComponentGalleryCard {
                     serverState: .error,
                     widgetURL: "http://localhost:8766"
                 )
+                // Sync Music off: Discord and Stream Widgets pause, Twitch stays.
+                IntegrationDashboardView(
+                    twitchConnected: true,
+                    twitchChannel: "nightowlstream",
+                    discordEnabled: true,
+                    discordState: .connected,
+                    serverState: .listening,
+                    widgetURL: "http://localhost:8766",
+                    trackingEnabled: false
+                )
                 IntegrationDashboardView(
                     twitchConnected: false,
                     discordEnabled: false,
@@ -73,6 +83,15 @@ extension DebugComponentGalleryCard {
                     widgetURL: "http://localhost:8766",
                     permissionPaused: true
                 )
+                // Below the inline-actions width: chip and Configure stack in the text column.
+                IntegrationDashboardView(
+                    twitchConnected: false,
+                    discordEnabled: true,
+                    discordState: .disconnected,
+                    serverState: .listening,
+                    widgetURL: "http://localhost:8766"
+                )
+                .frame(maxWidth: GalleryWidth.narrow)
             }
         }
 

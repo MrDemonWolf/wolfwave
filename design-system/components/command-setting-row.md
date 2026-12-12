@@ -11,7 +11,7 @@ CommandSettingRow(
     title: "!song Command",
     triggers: "!song  ·  !currentsong  ·  !nowplaying",
     isOn: $currentSongCommandEnabled,
-    accessibilityLabel: "Enable Current Playing Song command",
+    accessibilityLabel: "!song Command",
     accessibilityIdentifier: "currentSongCommandToggle",
     cooldown: .init(global: $songGlobalCooldown, user: $songUserCooldown),
     aliases: $songCommandAliases,
@@ -36,7 +36,7 @@ CommandCooldown(global: Binding<Double>, user: Binding<Double>,
 | `title` | `String` | Command name, e.g. `"!song Command"`. |
 | `triggers` | `String` | Subtitle line: the trigger list, or a one-line explanation for a non-command toggle. |
 | `isOn` | `Binding<Bool>` | Enable state; drives whether the details block shows. |
-| `accessibilityLabel` / `accessibilityIdentifier` | `String` | Required. For the toggle; cooldown sliders derive `"\(id).everyoneCooldown"` / `.perUserCooldown`. |
+| `accessibilityLabel` / `accessibilityIdentifier` | `String` | Required. For the toggle; pass the visible `title` (or a label that contains it) so Voice Control "click <title>" works (WCAG 2.5.3). Cooldown sliders derive `"\(id).everyoneCooldown"` / `.perUserCooldown`. |
 | `cooldown` | `CommandCooldown?` | `nil` → no sliders. Renders the Everyone / Per-person pair two-up via [`CooldownSliderPair`](cooldown-slider-pair.md). Its optional `note` draws a [`HintRow`](hint-row.md) directly under the sliders. |
 | `aliases` | `Binding<String>?` | `nil` → no alias field. Renders [`CommandAliasField`](command-alias-field.md). |
 | `aliasPlaceholder` / `aliasAccessibilityLabel` / `aliasAccessibilityIdentifier` | `String` / `String?` | Forwarded to `CommandAliasField`. |
@@ -82,7 +82,7 @@ VStack(spacing: 1) {
         title: "!sr Command",
         triggers: "!sr  ·  !request  ·  !songrequest",
         isOn: $srCommandEnabled,
-        accessibilityLabel: "Enable song request command",
+        accessibilityLabel: "!sr Command",
         accessibilityIdentifier: "srCommandToggle",
         cooldown: .init(
             global: $globalCooldown,
@@ -97,7 +97,7 @@ VStack(spacing: 1) {
         title: "!queue Command",
         triggers: "!queue  ·  !songlist  ·  !requests",
         isOn: $queueCommandEnabled,
-        accessibilityLabel: "Enable queue command",
+        accessibilityLabel: "!queue Command",
         accessibilityIdentifier: "queueCommandToggle",
         aliases: $queueAliases,
         aliasAccessibilityIdentifier: "queueCommandAliases",

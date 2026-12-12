@@ -160,15 +160,15 @@ Everything below is set up in WolfWave's **Settings** window. Commands only work
 
 | Command | Default | Where to turn it on |
 |---|---|---|
-| `!song`, `!last` | On for new installs, and the setup wizard lets you switch them off. If you were already set up when you updated, they stay as you had them. | **Settings → Twitch → Bot Commands** |
-| `!wolfwave` | Off | **Settings → Twitch → Bot Commands** |
+| `!song`, `!last` | On for new installs, and the setup wizard lets you switch them off. If you were already set up when you updated, they stay as you had them. | **Settings → Twitch → Bot commands** |
+| `!wolfwave` | Off | **Settings → Twitch → Bot commands** |
 | `!stats` | Off | **Settings → History & Stats → !stats command** (needs Listening History and **Show Stats & Charts** on) |
-| `!sr`, `!queue`, `!myqueue`, `!wrongsong`, `!skip`, `!removesong`, `!clearqueue` | On, but they stay quiet until Song Requests is on. | **Settings → Song Requests → Song Request Commands** |
-| `!playlist` | Off. The guided setup turns it on when you fetch your link. With no link set, it stays quiet. | **Settings → Song Requests → Song Request Commands → !playlist Command**. Use **Manage** next to **Song list link** to set the link. |
-| `!voteskip` | On, but it stays quiet until vote-skip is on | **Settings → Song Requests → Chat Vote-Skip** |
+| `!sr`, `!queue`, `!myqueue`, `!wrongsong`, `!skip`, `!removesong`, `!clearqueue` | On, but they stay quiet until Song Requests is on. | **Settings → Song Requests → Song request commands** |
+| `!playlist` | Off. The guided setup turns it on when you fetch your link. With no link set, it stays quiet. | **Settings → Song Requests → Song request commands → !playlist Command**. Use **Manage** next to **Song list link** to set the link. |
+| `!voteskip` | On, but it stays quiet until vote-skip is on | **Settings → Song Requests → Chat vote-skip** |
 | `!hold`, `!resume`, `!unhold` | On whenever Song Requests is on | No switch. Mods and you only. |
 
-Song requests have a master switch: **Enable Song Requests** in **Settings → Song Requests**. It's off until you turn it on. The first time, **Set up Song Requests** walks you through it. The **Song Request Commands** card shows up once Song Requests is set up and on. Details are in [Song requests](/docs/features#song-requests).
+Song requests have a master switch: **Enable Song Requests** in **Settings → Song Requests**. It's off until you turn it on. The first time, **Set up Song Requests** walks you through it. The **Song request commands** card shows up once Song Requests is set up and on. Details are in [Song requests](/docs/features#song-requests).
 
 **Only reply while live.** In **Settings → Twitch → Chat commands**, this one switch keeps every command quiet until your stream goes live. It's off by default, so commands reply anytime.
 
@@ -181,7 +181,7 @@ Song requests have a master switch: **Enable Song Requests** in **Settings → S
 
 ### Who can request
 
-Set this in **Settings → Song Requests → Who Can Request**. Pick a preset:
+Set this in **Settings → Song Requests → Who can request**. Pick a preset:
 
 | Preset | What it does |
 |---|---|
@@ -213,7 +213,7 @@ You need:
 
 ### Vote-skip settings
 
-**Settings → Song Requests → Chat Vote-Skip**. Turn on **Enable Vote-Skip** first.
+**Settings → Song Requests → Chat vote-skip**. Turn on **Enable Vote-Skip** first.
 
 | Setting | Default | Choices |
 |---|---|---|
@@ -238,7 +238,7 @@ In **Settings → History & Stats → !stats command**:
 
 ### `!wolfwave` reply styles
 
-Pick one in **Settings → Twitch → Bot Commands**. Each one credits MrDemonWolf and links the WolfWave site.
+Pick one in **Settings → Twitch → Bot commands**. Each one credits MrDemonWolf and links the WolfWave site.
 
 - **Credit + maker** (default)
 - **Viewer how-to.** Points viewers at `!song`, `!last`, and `!sr`.
@@ -275,7 +275,7 @@ Add extra words for a built-in command. Type them comma-separated, without `!`. 
 
 | Command | Where |
 |---|---|
-| `!song`, `!last`, `!wolfwave` | **Settings → Twitch → Bot Commands** |
+| `!song`, `!last`, `!wolfwave` | **Settings → Twitch → Bot commands** |
 | `!stats` | **Settings → History & Stats** |
 | `!sr`, `!queue`, `!myqueue`, `!wrongsong`, `!skip`, `!removesong`, `!clearqueue`, `!playlist`, `!voteskip` | **Settings → Song Requests** |
 
@@ -284,7 +284,7 @@ Add extra words for a built-in command. Type them comma-separated, without `!`. 
 
 ### Custom commands
 
-Make your own commands in **Settings → Twitch → Custom Commands**. Click **Add command**.
+Make your own commands in **Settings → Twitch → Custom commands**. Click **Add command**.
 
 Each command has:
 
@@ -325,7 +325,7 @@ Announcements need two things:
 1. The account WolfWave signed in with must be a mod in your channel. Type `/mod <account>` in chat if it's a separate bot account.
 2. The announcements permission on your Twitch sign-in. Older sign-ins don't have it. WolfWave asks you to reconnect once.
 
-If Twitch refuses an announcement, WolfWave sends a normal reply instead and the Custom Commands card says why.
+If Twitch refuses an announcement, WolfWave sends a normal reply instead and the Custom commands card says why.
 
 **Rules the editor checks:**
 

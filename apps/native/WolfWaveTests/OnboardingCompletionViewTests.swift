@@ -18,15 +18,17 @@ final class OnboardingCompletionViewTests: XCTestCase {
     // MARK: - Dismiss Contract
 
     /// The view auto-dismisses after the animation window: a 280ms hero beat
-    /// plus `autoDismissDelay` (the delay alone under Reduce Motion). Test the
-    /// contract with a generous timeout.
+    /// plus its `dismissDelay` (the delay alone under Reduce Motion). The real
+    /// 12 s `autoDismissDelay` is pinned separately below; this injects a short
+    /// one so the contract runs fast, and tests it with a generous timeout.
     func testOnDismissFiresAfterAnimationWindow() async {
         let expectation = expectation(description: "onDismiss invoked")
         expectation.assertForOverFulfill = false
 
-        let view = OnboardingCompletionView {
-            expectation.fulfill()
-        }
+        let view = OnboardingCompletionView(
+            onDismiss: { expectation.fulfill() },
+            dismissDelay: .milliseconds(200)
+        )
 
         // Render off-screen to trigger `.task`.
         let host = NSHostingView(rootView: view)
@@ -66,6 +68,28 @@ final class OnboardingCompletionViewTests: XCTestCase {
     /// Long enough to read the menu bar hint, short enough not to feel stuck.
     func testAutoDismissDelayLeavesTimeToRead() {
         XCTAssertGreaterThanOrEqual(OnboardingCompletionView.autoDismissDelay, .seconds(4))
+    }
+
+    /// The screen that teaches where the wolf lives stays up long enough for a
+    /// slow reader to find it (WCAG 2.2.1 timing), and still closes on its own.
+    func testAutoDismissDelayIsAboutTwelveSeconds() {
+        XCTAssertGreaterThanOrEqual(OnboardingCompletionView.autoDismissDelay, .seconds(10))
+        XCTAssertLessThanOrEqual(OnboardingCompletionView.autoDismissDelay, .seconds(15))
+    }
+
+    /// The pointer that clicked Finish starts inside the window, so its first
+    /// nudge must not cancel the timer; only a return after leaving does.
+    func testHoverCancelsAutoDismissOnlyAfterThePointerLeaves() {
+        XCTAssertFalse(OnboardingCompletionView.hoverCancelsAutoDismiss(hovering: true, pointerHasLeft: false))
+        XCTAssertFalse(OnboardingCompletionView.hoverCancelsAutoDismiss(hovering: false, pointerHasLeft: false))
+        XCTAssertFalse(OnboardingCompletionView.hoverCancelsAutoDismiss(hovering: false, pointerHasLeft: true))
+        XCTAssertTrue(OnboardingCompletionView.hoverCancelsAutoDismiss(hovering: true, pointerHasLeft: true))
+    }
+
+    /// A fresh view waits the full production delay unless a test overrides it.
+    func testDefaultDismissDelayIsTheProductionDelay() {
+        let view = OnboardingCompletionView(onDismiss: {})
+        XCTAssertEqual(view.dismissDelay, OnboardingCompletionView.autoDismissDelay)
     }
 
     func testCompletedAndSkippedCopyDiffer() {

@@ -63,7 +63,7 @@ coordinated change.
 | `progress` | `{ elapsed, duration, isPlaying }` | About once a second while playing (every 3 s in Low Power Mode or when the Mac runs hot) |
 | `playback_state` | `{ isPlaying, track?, artist?, album? }` | Playback stops or clears. Also on connect when nothing is loaded |
 | `overlay_visibility` | `{ visible }` | On connect, and on each Stream Deck visibility toggle |
-| `widget_config` | `{ theme, layout, textColor, backgroundColor, fontFamily, showUpNext }` | On connect, when you click **Apply** in Widget Appearance, and when you flip **Show Up Next on Overlay** |
+| `widget_config` | `{ theme, layout, textColor, backgroundColor, fontFamily, showUpNext }` | On connect, when you click **Apply** in Widget appearance, and when you flip **Show Up Next on Overlay** |
 | `queue_upcoming` | `{ items: [{ title, requesterUsername }] }` (max 3) | On connect, and on queue change |
 
 The browser widget never sends back. The native app pushes, the browser renders.
@@ -121,11 +121,11 @@ five selectable themes.
 
 **Swap themes without rebuilding.** Themes aren't compiled into utility
 variants. They arrive at runtime over the WebSocket as `widget_config` messages.
-Pick a theme or layout in **Settings → Stream Widgets → Widget Appearance**,
+Pick a theme or layout in **Settings → Stream Widgets → Widget appearance**,
 check the preview, then click **Apply** (or press Command-S). The overlay
 restyles live. No URL edit, no rebuild, no OBS refresh.
 
-**Preview before you commit.** The **Widget Appearance** card shows a live
+**Preview before you commit.** The **Widget appearance** card shows a live
 preview below the controls. Change a theme, layout, font, or color and the
 preview updates as you go, so you can dial in the look before it reaches OBS.
 The preview is a draft: nothing reaches OBS until you click **Apply**
@@ -144,14 +144,14 @@ Text and Background color pickers; the other themes ship fixed palettes.
 | `?preview` | Developer preview with no WebSocket. See below |
 
 Theme and layout aren't URL parameters. Set them in
-**Settings → Stream Widgets → Widget Appearance** and click **Apply**. The
+**Settings → Stream Widgets → Widget appearance** and click **Apply**. The
 overlay follows along live.
 
 **Preview mode.** With `?preview` (or `window.__WW_PREVIEW__ = true` set before
 the script runs), the widget opens no socket, runs no progress timer, draws a
 checkerboard behind the card, and installs `window.WWPreview`. It draws nothing
 until you call `WWPreview.track(...)`. `WWPreview.config(...)` restyles it. The
-macOS **Widget Appearance** preview drives the real renderer this way.
+macOS **Widget appearance** preview drives the real renderer this way.
 
 - `track` takes `track`, `artist`, `album`, `duration`, `elapsed`, `isPlaying`, and `artworkURL`. All are optional.
 - `config` takes `theme`, `layout`, `textColor`, `backgroundColor`, and `fontFamily`.

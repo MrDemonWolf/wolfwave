@@ -203,13 +203,20 @@ struct DiscordSettingsView: View {
 
     // MARK: - Preview State
 
-    /// The mode the preview card renders. A disconnected Discord client wins
-    /// over playback state. There's no profile to show music on. Otherwise the
-    /// live playback mode is mapped through the two behavior toggles: a paused
-    /// track can be hidden, and any "no track" state can fall back to the opt-in
-    /// idle activity instead of an empty card.
+    /// The mode the preview card renders. Anything short of a live Discord
+    /// connection wins over playback state, because there's no profile to show
+    /// music on (see `connectionPreviewMode`). Otherwise the live playback mode
+    /// is mapped through the two behavior toggles: a paused track can be
+    /// hidden, and any "no track" state can fall back to the opt-in idle
+    /// activity instead of an empty card.
     var previewMode: DiscordPreviewCard.Mode {
-        if connectionState == .disconnected { return .discordOffline }
+        if let connectionMode = Self.connectionPreviewMode(
+            presenceEnabled: presenceEnabled,
+            state: connectionState,
+            failure: connectionFailure
+        ) {
+            return connectionMode
+        }
         switch playbackMode {
         case .playing:
             return .playing
@@ -219,8 +226,43 @@ struct DiscordSettingsView: View {
             return clearedPreviewMode(whenMusicClosed: false)
         case .musicClosed:
             return clearedPreviewMode(whenMusicClosed: true)
-        case .discordOffline, .idleActivity:
+        case .discordOffline, .discordUnavailable, .idleActivity:
             return playbackMode
+        }
+    }
+
+    /// The preview mode the connection forces, or `nil` once Discord is
+    /// connected and playback decides. Static so tests can pin the mapping.
+    ///
+    /// Only a recorded `.notRunning` failure (or presence switched off) says
+    /// "Discord isn't running". Connecting, or a refused, blocked, or
+    /// unconfigured connection, means Discord may well be open, so the card
+    /// says it isn't connected instead of telling the user to open it.
+    ///
+    /// - Parameters:
+    ///   - presenceEnabled: The "Show on Discord" switch.
+    ///   - state: The last known IPC state.
+    ///   - failure: Why the last connect attempt failed, if it did.
+    /// - Returns: A connection empty state, or `nil` when connected.
+    static func connectionPreviewMode(
+        presenceEnabled: Bool,
+        state: DiscordRPCService.ConnectionState,
+        failure: DiscordRPCService.ConnectionFailure
+    ) -> DiscordPreviewCard.Mode? {
+        guard presenceEnabled else { return .discordOffline }
+        switch state {
+        case .connected:
+            return nil
+        case .connecting:
+            return .discordUnavailable(failed: false)
+        case .disconnected:
+            switch failure {
+            case .none:              return .discordUnavailable(failed: false)
+            case .notRunning:        return .discordOffline
+            case .handshakeRejected,
+                 .socketUnavailable,
+                 .notConfigured:     return .discordUnavailable(failed: true)
+            }
         }
     }
 
@@ -231,29 +273,23 @@ struct DiscordSettingsView: View {
         return whenMusicClosed ? .musicClosed : .stopped
     }
 
-    /// Preview header chip label for `previewMode`.
-    var previewStatusText: String {
+    /// Preview header chip for `previewMode`. While Discord isn't connected it
+    /// is the connection chip itself, so the pane gives one answer, not three.
+    var previewStatus: StatusChip.Descriptor {
         switch previewMode {
-        case .playing:        return "Live"
-        case .paused:         return "Paused"
-        case .stopped:        return "Idle"
-        case .musicClosed:    return "Idle"
-        case .idleActivity:   return "Idle"
-        case .discordOffline: return "Offline"
+        case .playing:
+            return .init(text: "Live", color: DSColor.success, symbol: StatusChip.StateGlyph.on)
+        case .paused:
+            return .init(text: "Paused", color: DSColor.warning, symbol: StatusChip.StateGlyph.paused)
+        case .stopped, .musicClosed, .idleActivity:
+            return .init(text: "Idle", color: DSColor.neutral, symbol: StatusChip.StateGlyph.off)
+        case .discordOffline, .discordUnavailable:
+            return statusChip
         }
     }
 
-    /// Preview header chip tint for `previewMode`.
-    var previewStatusColor: Color {
-        switch previewMode {
-        case .playing:        return DSColor.success
-        case .paused:         return DSColor.warning
-        case .stopped,
-             .musicClosed,
-             .idleActivity,
-             .discordOffline: return DSColor.neutral
-        }
-    }
+    /// Every label `previewStatus` can return, so its chip keeps one width.
+    static let previewStatusLabels = ["Live", "Paused", "Idle"] + statusChipLabels
 
     // MARK: - Playlist Preview Helpers
 
@@ -291,50 +327,78 @@ struct DiscordSettingsView: View {
 
     // MARK: - Helpers
 
-    /// Compact title used by the grouped control cards in the two-column layout,
-    /// where the single page header carries the one status chip.
+    /// The shared card heading: a 13pt semibold `.cardTitle()` (with the
+    /// header trait) over a 12pt `.cardCaption()`. Every peer card on the pane
+    /// uses it, Preview included, so none outranks the others.
     @ViewBuilder
-    func cardTitle(_ title: String, _ subtitle: String) -> some View {
+    func cardHeader(_ title: String, _ subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: DSSpace.s0) {
             Text(title)
-                .font(.system(size: DSFont.Size.base, weight: .semibold))
+                .cardTitle()
             Text(subtitle)
-                .font(.system(size: DSFont.Size.sm))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .cardCaption()
         }
     }
 
     /// Every label `statusChip` can return, so the chip keeps one width.
     static let statusChipLabels = [
-        "Connected", "Connecting", "Disconnected",
+        "Off", "Connected", "Connecting",
         "Discord not running", "Refused", "Blocked", "Not configured"
     ]
 
-    /// Connection status chip. While enabled but disconnected it names the
-    /// actual failure; with no failure recorded yet it reads "Connecting".
+    /// Connection status chip for the live view state.
     var statusChip: StatusChip.Descriptor {
-        switch connectionState {
+        Self.connectionChip(presenceEnabled: presenceEnabled, state: connectionState, failure: connectionFailure)
+    }
+
+    /// Connection status chip. "Off" when the switch is off, the same word
+    /// General uses. While enabled but disconnected it names the actual
+    /// failure; with no failure recorded yet it reads "Connecting". Static so
+    /// tests can pin the wording and the tint vocabulary, and `nonisolated` so
+    /// General's `IntegrationDashboardView.Status` reuses it: both panes show
+    /// the same word and tint for the same state.
+    ///
+    /// Tints follow `status-chip.md`: Discord simply not running is an
+    /// expected absence (`.off` + neutral); a refused or blocked connection is
+    /// a failure (`.error` + `DSColor.error`); a build with no Discord client
+    /// ID is a setup problem, not a refusal (`.error` + `DSColor.warning`).
+    ///
+    /// - Parameters:
+    ///   - presenceEnabled: The "Show on Discord" switch.
+    ///   - state: The last known IPC state.
+    ///   - failure: Why the last connect attempt failed, if it did.
+    /// - Returns: The chip text, tint, and glyph.
+    nonisolated static func connectionChip(
+        presenceEnabled: Bool,
+        state: DiscordRPCService.ConnectionState,
+        failure: DiscordRPCService.ConnectionFailure
+    ) -> StatusChip.Descriptor {
+        guard presenceEnabled else {
+            return .init(text: "Off", color: DSColor.neutral, symbol: StatusChip.StateGlyph.off)
+        }
+        let connecting = StatusChip.Descriptor(
+            text: "Connecting", color: DSColor.warning, symbol: StatusChip.StateGlyph.starting
+        )
+        switch state {
         case .connected:
             return .init(text: "Connected", color: DSColor.success, symbol: StatusChip.StateGlyph.on)
         case .connecting:
-            return .init(text: "Connecting", color: DSColor.warning, symbol: StatusChip.StateGlyph.starting)
+            return connecting
         case .disconnected:
-            guard presenceEnabled else {
-                return .init(text: "Disconnected", color: DSColor.neutral, symbol: StatusChip.StateGlyph.off)
-            }
             // "Discord not running" used to be asserted for every failure,
             // including a rejected handshake with Discord open on screen.
-            let failure: String
-            switch connectionFailure {
+            switch failure {
             case .none:
-                return .init(text: "Connecting", color: DSColor.warning, symbol: StatusChip.StateGlyph.starting)
-            case .notRunning:        failure = "Discord not running"
-            case .handshakeRejected: failure = "Refused"
-            case .socketUnavailable: failure = "Blocked"
-            case .notConfigured:     failure = "Not configured"
+                return connecting
+            case .notRunning:
+                return .init(text: "Discord not running", color: DSColor.neutral, symbol: StatusChip.StateGlyph.off)
+            case .handshakeRejected:
+                return .init(text: "Refused", color: DSColor.error, symbol: StatusChip.StateGlyph.error)
+            case .socketUnavailable:
+                return .init(text: "Blocked", color: DSColor.error, symbol: StatusChip.StateGlyph.error)
+            case .notConfigured:
+                return .init(text: "Not configured", color: DSColor.warning, symbol: StatusChip.StateGlyph.error)
             }
-            return .init(text: failure, color: DSColor.neutral, symbol: StatusChip.StateGlyph.error)
         }
     }
 
@@ -455,7 +519,9 @@ struct NowPlayingSnapshot {
 
 // MARK: - Preview
 
-#Preview("Disconnected") {
+// Shows whatever the stored switch says: "Off" with presence off, or
+// "Connecting" / the recorded failure with it on and no Discord connection.
+#Preview("Not connected") {
     DiscordSettingsView()
         .padding()
         .frame(width: 600)

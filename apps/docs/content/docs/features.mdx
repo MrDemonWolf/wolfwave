@@ -46,7 +46,7 @@ WolfWave lives in your menu bar. Click the wolf icon to open the menu. It rebuil
 
 **Clear Queue…** empties the queue and **WolfWave Requests** together after you confirm. If any requests are queued, waiting, or playing, it stops Music too. If there are none, Music keeps playing. The songs stay in your Apple Music library; the `!playlist` link shows an empty playlist until new requests arrive. If Music can't clear the playlist, an alert says **WolfWave Requests couldn't be cleared**. The queue is already clear by then.
 
-**Dock menu.** Right-click the WolfWave icon in the Dock for a shorter menu: the song playing, **Play** or **Pause**, **Next Track**, and **Previous Track** (only while Music is open), **Hold Song Requests** or **Resume Song Requests** and **Show Request Queue…** (only when requests are on), check-mark switches for Apple Music, Twitch (after you sign in), Discord, and OBS Overlay, and **Settings…**. It's there whenever **Display mode** shows the Dock (**Dock and Menu Bar** or **Dock Only**). Dock Only hides the menu bar icon, so this menu is your shortcut. Set Display mode in [Settings → General](/docs/settings#general).
+**Dock menu.** Right-click the WolfWave icon in the Dock for a shorter menu: the song playing, **Play** or **Pause**, **Next Track**, and **Previous Track** (only while Music is open), **Hold Song Requests** or **Resume Song Requests** and **Show Request Queue…** (only when requests are on), check-mark switches for Apple Music, Twitch (after you sign in; **Connect Twitch…** while it isn't connected), Discord, and OBS Overlay, and **Settings…**. It's there whenever **Display mode** shows the Dock (**Dock and Menu Bar** or **Dock Only**). Dock Only hides the menu bar icon, so this menu is your shortcut. Set Display mode in [Settings → General](/docs/settings#general).
 
 How it works:
 
@@ -64,13 +64,13 @@ Let chat ask what's playing.
 1. Open **Settings → Twitch** and click **Connect with Twitch**.
 2. Click **Open twitch.tv/activate**, enter the code, and approve. If the code expires, click **Get a new code**. You never type your password into WolfWave.
 3. Type your channel name and click **Join Channel**.
-4. Under **Bot Commands**, switch on the commands you want.
+4. Under **Bot commands**, switch on the commands you want.
 
 **What you get:**
 
-- **`!song`** posts the current song. **`!last`** posts the one before. Both are on for new installs, so they answer as soon as you join your channel. If you were already set up when you updated, they stay as you had them. Switch either off any time under **Bot Commands**.
+- **`!song`** posts the current song. **`!last`** posts the one before. Both are on for new installs, so they answer as soon as you join your channel. If you were already set up when you updated, they stay as you had them. Switch either off any time under **Bot commands**.
 - **`!wolfwave`** tells chat what WolfWave is. Off by default.
-- **Add a song.link** puts a link on `!song` and `!last` replies that opens the song on any music service. Off by default, because some chats delete messages with links. It shows up once `!song` or `!last` is on.
+- **Add a song.link to !song and !last** puts a link on `!song` and `!last` replies that opens the song on any music service. Off by default, because some chats delete messages with links. It shows up once `!song` or `!last` is on.
 - **Aliases.** Add your own extra names for a command.
 - **Cooldowns** stop spam. They don't apply to you or your mods.
 - **Only reply while live.** Turn this on and every command stays quiet until you go live. Off by default.
@@ -92,7 +92,7 @@ Requests can't turn on until setup is done. Nothing half-set-up goes live.
 - **`!sr <link>`** works with Apple Music, Spotify, and YouTube links. WolfWave finds the matching Apple Music song.
 - If a Spotify or YouTube link is unclear, WolfWave says no instead of guessing. Ask for the artist and title instead.
 
-**Who can request** (the **Who Can Request** card):
+**Who can request** (the **Who can request** card):
 
 | Preset | What it means |
 |---|---|
@@ -105,7 +105,7 @@ Mods and you can always request.
 
 **Require My Approval** (same card) holds every request until you approve or decline it in the queue. If the live queue is full, the request keeps its place in the approval list. Turning approval off only affects new requests. A viewer can't request the same song again while their first request awaits approval. Off by default.
 
-**Queue rules** (the **Queue Settings** card):
+**Queue rules** (the **Queue settings** card):
 
 - **Max queue size.** 10 songs by default.
 - **Per-user limits.** How many songs one viewer can have waiting. 2 by default. You can set a different limit per role.
@@ -123,14 +123,14 @@ Mods and you can always request.
 
 Manage requests mid-stream without opening Settings. Open it from **Show Request Queue…** in the menu bar or Dock menu, or the window button (next to **Clear Requests**) on the Settings queue.
 
-- **Sections.** **Playing Now**, **Needs Approval**, and **Up Next** with a rough total wait. Rows show the album art.
+- **Sections.** **Now Playing**, **Needs Approval**, and **Up Next** with a rough total wait. Rows show the album art.
 - **Right-click** a request for what applies: **Approve**, **Decline**, **Play Next**, **Remove**, **Skip**, **Open in Apple Music**, **Block Song**, or **Block** the requester. Select several to approve or remove them together.
 - **Drag** queued songs to reorder them. **Play Next** does the same without dragging.
 - **Keys.** **Delete** removes the selected requests (or declines waiting ones). Double-click approves a waiting request or plays a queued one next. **⌘→** skips.
 - **Toolbar.** **Skip**, **Hold** / **Resume**, **Keep on Top** (floats the window over your game or OBS), and **Clear Requests**.
 - Removing or declining a channel-point request refunds the points.
 
-**Content filters** (the **Content Filters** card):
+**Content filters** (the **Content filters** card):
 
 - **Block Explicit Songs** turns away songs Apple Music marks explicit and tells the viewer to try the clean version.
 - **Max song length** turns away longer songs and says how long the song is and what the max is.
@@ -166,7 +166,7 @@ These live in the **Channel Points & Bits** card. Enable the tools on Twitch, si
 - **Channel Point Requests.** WolfWave makes a "Request a Song" reward for you (500 points by default). Points are only spent when the song plays. If a request fails (not found, blocked, explicit, too long, queue full) or the song is removed before it plays (`!wrongsong`, declined, removed, queue cleared, can't play), the points go back automatically. **Repair Reward** checks the reward with Twitch and makes a fresh one if you deleted it.
 - **Bit Requests.** Viewers cheer with a song name to request it. Set the **Minimum bits** (100 by default).
 - **Boost With Bits.** A cheer moves the viewer's oldest queued song to the front instead of adding a new one.
-- **Mostly the same rules as `!sr`.** Points and Bits follow your blocklist, content filters, approval, and hold settings. **Who Can Request** applies to `!sr` only, and paid requests use the **Everyone** per-user limit.
+- **Mostly the same rules as `!sr`.** Points and Bits follow your blocklist, content filters, approval, and hold settings. **Who can request** applies to `!sr` only, and paid requests use the **Everyone** per-user limit.
 - **Safe across crashes.** WolfWave saves what it owes before it touches the queue. After a quit or outage it finishes the refund or the Bits action. The queue doesn't survive a quit, so channel-point songs that hadn't played yet are refunded on the next launch. If you sign out of Twitch in **Settings → Twitch** while channel-point songs are waiting, WolfWave removes them and refunds the points. Regular `!sr` requests stay in the queue, and points for songs that already played stay spent.
 
 ## Now-playing widget (OBS overlay) [#now-playing-widget]
@@ -201,7 +201,7 @@ No bot, no token, no server. Off by default.
 
 **Options:**
 
-- **Profile Buttons.** Up to two buttons under your song: an **Apple Music link** and an **Any-app link (song.link)**. On by default. **Show buttons** turns them all off at once.
+- **Profile buttons.** Up to two buttons under your song: an **Apple Music link** and an **Any-app link (song.link)**. On by default. **Show buttons** turns them all off at once.
 - **Show playlist.** Off by default. Shows the playlist you're playing from, either next to the artist or as a tooltip on the app icon (**Display style**). **Show playlist name** off keeps the name private.
 - **When you pause.** **Keep the song** (default) leaves it up with a pause badge. While it plays, the badge is a play icon. **Hide the song** shows your "When music stops" choice instead.
 - **When music stops.** **Listening to WolfWave** (default) shows that line with no song. **Nothing** clears your status.
