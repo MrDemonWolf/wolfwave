@@ -20,7 +20,9 @@ import SwiftUI
 ///
 /// The view holds no integration state. `MusicMonitorSettingsView` passes each
 /// service's live state in, `Status` turns it into chip + subtitle, and
-/// "Configure ›" routes back through `configure`.
+/// "Configure ›" routes back through `configure`. The one exception is the
+/// widget page's bind failure (`WebSocketServerService.widgetHTTPFailed`),
+/// which the view reads itself on each server-state notification.
 ///
 /// Rows pad by `AppConstants.SettingsUI.cardPadding`, like every other card
 /// row. At narrow widths a row stacks, and its chip and "Configure ›" move
@@ -33,6 +35,11 @@ struct IntegrationDashboardView: View {
 
     @AppStorage(AppConstants.UserDefaults.twitchBotMuted)
     private var twitchBotMuted = AppConstants.UserDefaults.Defaults.twitchBotMuted
+
+    /// Whether the widget page server gave up binding its port while the
+    /// WebSocket listener is fine. `ServerState` cannot carry this, so the
+    /// view re-reads the service's snapshot on every server-state notification.
+    @State private var widgetServerFailed = AppDelegate.shared?.websocketServer?.widgetHTTPFailed ?? false
 
     // MARK: - Inputs
 
@@ -109,6 +116,9 @@ struct IntegrationDashboardView: View {
                 )
             }
             .cardStyleUnpadded()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .websocketServerStateChanged)) { _ in
+            widgetServerFailed = AppDelegate.shared?.websocketServer?.widgetHTTPFailed ?? false
         }
     }
 
@@ -256,7 +266,8 @@ struct IntegrationDashboardView: View {
             serverState: serverState,
             link: link,
             permissionPaused: permissionPaused,
-            trackingEnabled: trackingEnabled
+            trackingEnabled: trackingEnabled,
+            widgetServerFailed: widgetServerFailed
         )
     }
 }
@@ -295,9 +306,12 @@ extension IntegrationDashboardView {
         ///   - connected: Whether the chat bot is connected.
         ///   - channel: Channel login, already masked for Streamer Mode.
         ///   - permissionPaused: Music Automation permission is denied.
+        ///   - muted: The bot's Mute switch. Ranks below missing Music
+        ///     permission, which stops paid playback too, so "paid requests
+        ///     still work" would be wrong then.
         static func twitch(connected: Bool, channel: String?, permissionPaused: Bool, muted: Bool = false) -> Status {
-            if connected && muted { return off("Muted", "Connected; paid requests still work.") }
             if permissionPaused { return paused("Will reply once Music permission is restored.") }
+            if connected && muted { return off("Muted", "Connected; paid requests still work.") }
             guard connected else {
                 // Not "sign in": a signed-in account can still be disconnected.
                 return off("Disconnected", "Open Twitch settings to connect.")
@@ -370,7 +384,8 @@ extension IntegrationDashboardView {
         /// A stopped server reads "Off" even while Sync Music is off, matching
         /// the Discord row: the integration being off outranks the pause. A
         /// server that couldn't start keeps its error, since turning Sync Music
-        /// back on would not fix it.
+        /// back on would not fix it. The same goes for a widget page that
+        /// couldn't bind its port while the WebSocket server runs.
         ///
         /// - Parameters:
         ///   - serverState: Lifecycle of the widget server.
@@ -378,21 +393,24 @@ extension IntegrationDashboardView {
         ///   - permissionPaused: Music Automation permission is denied.
         ///   - trackingEnabled: The "Sync Music" setting. Off clears the
         ///     widget, so a running or starting server reads as Paused.
+        ///   - widgetServerFailed: The widget page server gave up binding its
+        ///     port (`WebSocketServerService.widgetHTTPFailed`). Ignored while
+        ///     the WebSocket server is stopped or itself failed.
         static func widget(
             serverState: WebSocketServerService.ServerState,
             link: String,
             permissionPaused: Bool,
-            trackingEnabled: Bool = true
+            trackingEnabled: Bool = true,
+            widgetServerFailed: Bool = false
         ) -> Status {
             if permissionPaused { return paused("Track updates are paused until Music permission is restored.") }
             switch serverState {
             case .stopped:
                 return off("Off", "Turn on Stream Widgets to feed your overlay.")
             case .error:
-                return Status(
-                    chip: .init(text: "Couldn't start", color: DSColor.error, symbol: StatusChip.StateGlyph.error),
-                    subtitle: "The widget server couldn't start. Open Stream Widgets to see why."
-                )
+                return couldNotStart("The widget server couldn't start. Open Stream Widgets to see why.")
+            case _ where widgetServerFailed:
+                return couldNotStart("The widget page couldn't start. Its port may be in use. Open Stream Widgets.")
             case _ where !trackingEnabled:
                 return paused("Track updates are paused while Sync Music is off.")
             case .listening:
@@ -418,6 +436,14 @@ extension IntegrationDashboardView {
         private static func off(_ text: String, _ subtitle: String) -> Status {
             Status(
                 chip: .init(text: text, color: DSColor.neutral, symbol: StatusChip.StateGlyph.off),
+                subtitle: subtitle
+            )
+        }
+
+        /// The red "Couldn't start" chip for a server that failed to come up.
+        private static func couldNotStart(_ subtitle: String) -> Status {
+            Status(
+                chip: .init(text: "Couldn't start", color: DSColor.error, symbol: StatusChip.StateGlyph.error),
                 subtitle: subtitle
             )
         }

@@ -156,6 +156,7 @@ extension WebSocketServerService {
             widgetHTTP?.stop()
             widgetHTTP = nil
             widgetHTTPPort = nil
+            writeWidgetHTTPFailedSnapshot(false)
             stopProgressTimer()
             cancelOwnedConnections()
             transition(to: .error)
@@ -177,6 +178,8 @@ extension WebSocketServerService {
         widgetHTTP?.stop()
         widgetHTTP = nil
         widgetHTTPPort = nil
+        // `transition(to: .stopped)` below posts the cleared flag.
+        writeWidgetHTTPFailedSnapshot(false)
 
         stopProgressTimer()
 

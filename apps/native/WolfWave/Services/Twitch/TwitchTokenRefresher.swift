@@ -73,7 +73,7 @@ actor TwitchTokenRefresher {
     }
 
     /// See `PendingRotation`. Cleared on a successful commit, a supersede, or
-    /// `invalidate()`.
+    /// `invalidate()` (which first makes one compare-and-swap commit attempt).
     private var pendingRotation: PendingRotation?
 
     /// Bumped by `invalidate()` and when a different key replaces an in-flight
@@ -86,11 +86,24 @@ actor TwitchTokenRefresher {
     }
 
     /// Advances the generation, cancels any in-flight refresh, and drops a
-    /// held rotation so nothing from the old session can commit.
+    /// held rotation so no later refresh reuses it.
+    ///
+    /// Twitch already spent the source refresh token of a held rotation, so
+    /// before dropping it this makes one best-effort compare-and-swap commit.
+    /// The commit only lands while the same revision, access token, and source
+    /// refresh token are still stored, so it can never write over another
+    /// account or a cleared grant; it just keeps a grant the user still has
+    /// (for example after a refused sign-out) usable.
     private func invalidate() {
         refreshGeneration &+= 1
         inFlight?.task.cancel()
         inFlight = nil
+        if let held = pendingRotation {
+            let expected = TwitchCredentialStore.AccessExpectation(
+                revision: held.key.credentialRevision, accessToken: held.key.accessToken)
+            _ = try? TwitchCredentialStore.shared.commitRefreshGrant(
+                held.response, replacing: held.key.sourceRefreshToken, expected: expected)
+        }
         pendingRotation = nil
     }
 
@@ -413,6 +426,11 @@ actor TwitchTokenRefresher {
     /// rotation stays held and the result is `.temporarilyUnavailable`, so the
     /// next refresh for the same key re-commits it without spending another
     /// network exchange.
+    ///
+    /// When the generation moved on or the task was cancelled (sign-out,
+    /// account switch), the result is `.superseded`, but the pair Twitch
+    /// already issued still gets one compare-and-swap commit attempt (see
+    /// `salvageStaleRotation`) because the source refresh token is spent.
     private func persist(
         _ response: TwitchTokenResponse,
         replacing sourceRefreshToken: String,
@@ -421,34 +439,69 @@ actor TwitchTokenRefresher {
         clientID: String,
         sleep: @escaping @Sendable (Duration) async throws -> Void
     ) async throws -> RefreshResult {
-        guard generation == refreshGeneration else {
-            return .superseded
+        guard generation == refreshGeneration, !Task.isCancelled else {
+            return salvageStaleRotation(response, replacing: sourceRefreshToken, expected: expected)
         }
         let key = RefreshKey(
             clientID: clientID, credentialRevision: expected.revision,
             accessToken: expected.accessToken, sourceRefreshToken: sourceRefreshToken)
         pendingRotation = PendingRotation(key: key, response: response, generation: generation)
         for attempt in 1...3 {
-            try Task.checkCancellation()
-            guard generation == refreshGeneration, TwitchCredentialStore.shared.matches(expected) else {
-                if pendingRotation?.key == key, pendingRotation?.generation == generation {
-                    pendingRotation = nil
-                }
+            guard generation == refreshGeneration, !Task.isCancelled else {
+                clearPendingRotation(key: key, generation: generation)
+                return salvageStaleRotation(response, replacing: sourceRefreshToken, expected: expected)
+            }
+            guard TwitchCredentialStore.shared.matches(expected) else {
+                clearPendingRotation(key: key, generation: generation)
                 return .superseded
             }
             do {
                 let committed = try TwitchCredentialStore.shared.commitRefreshGrant(
                     response, replacing: sourceRefreshToken, expected: expected)
-                if pendingRotation?.key == key, pendingRotation?.generation == generation {
-                    pendingRotation = nil
-                }
+                clearPendingRotation(key: key, generation: generation)
                 return committed ? .refreshed(response.accessToken) : .superseded
             } catch {
                 Log.warn("TwitchTokenRefresher: Rotated grant commit failed; retaining for retry",
                          category: .twitchAuth)
-                if attempt < 3 { try await sleep(.milliseconds(250 * attempt)) }
+                if attempt < 3 {
+                    do {
+                        try await sleep(.milliseconds(250 * attempt))
+                    } catch {
+                        // Cancelled mid-backoff: keep the spent-token pair if we still can.
+                        clearPendingRotation(key: key, generation: generation)
+                        return salvageStaleRotation(
+                            response, replacing: sourceRefreshToken, expected: expected)
+                    }
+                }
             }
         }
         return .temporarilyUnavailable
+    }
+
+    /// Drops the held rotation only if it is still the one this `persist`
+    /// call installed, never one a later refresh replaced it with.
+    private func clearPendingRotation(key: RefreshKey, generation: UInt64) {
+        if pendingRotation?.key == key, pendingRotation?.generation == generation {
+            pendingRotation = nil
+        }
+    }
+
+    /// Makes one best-effort commit of a rotated pair whose refresh no longer
+    /// owns the session (stale generation or cancelled task), then reports
+    /// `.superseded` so no caller acts on it.
+    ///
+    /// Twitch already spent `sourceRefreshToken`, so dropping the pair would
+    /// strand a grant the user may still keep (a refused sign-out leaves the
+    /// old grant stored). `commitRefreshGrant` is a compare-and-swap on the
+    /// revision, access token, and source refresh token, so the write lands
+    /// only on that same unchanged grant, never on a cleared or replaced one.
+    private func salvageStaleRotation(
+        _ response: TwitchTokenResponse,
+        replacing sourceRefreshToken: String,
+        expected: TwitchCredentialStore.AccessExpectation
+    ) -> RefreshResult {
+        _ = try? TwitchCredentialStore.shared.commitRefreshGrant(
+            response, replacing: sourceRefreshToken, expected: expected)
+        return .superseded
     }
 }

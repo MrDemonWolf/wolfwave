@@ -256,6 +256,10 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
         let service = makeService(debounce: .seconds(60))
         defer { service.setEnabled(false) }
         service.setEnabled(true)
+        // Every start-up holds pushes until the first reconcile; a direct push
+        // ends that wait so the local change below can schedule one.
+        service.push(now: Date(timeIntervalSince1970: 200))
+        let baselineWrites = store.writes
         defaults.set(true, forKey: keys.discordPresenceEnabled)
         center.post(name: UserDefaults.didChangeNotification, object: defaults)
         let pending = try XCTUnwrap(service.pendingPush)
@@ -270,7 +274,7 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
         XCTAssertTrue(pending.isCancelled)
         XCTAssertNil(service.pendingPush)
         service.flush(now: Date(timeIntervalSince1970: 600))
-        XCTAssertEqual(store.writes, 0)
+        XCTAssertEqual(store.writes, baselineWrites)
         XCTAssertEqual(store.storage[SettingsSyncService.payloadKey], cloud)
     }
 
@@ -524,6 +528,100 @@ final class SettingsSyncServiceTests: WolfWaveTestCase {
     func testFlushWhenDisabledNeverWrites() {
         let service = makeService(debounce: .seconds(60))
         service.flush(now: Date(timeIntervalSince1970: 200))
+        XCTAssertEqual(store.writes, 0)
+    }
+}
+
+// MARK: - Relaunch after a previous sync
+
+/// A Mac that synced before relaunches with a non-zero watermark and a possibly
+/// stale key-value cache; these pin that it never pushes that copy back up.
+/// Kept in an extension so the class body stays under SwiftLint's length limit.
+extension SettingsSyncServiceTests {
+
+    /// A Mac that synced before still waits for iCloud's copy at launch: its
+    /// key-value cache can hold the old blob while a newer one is in flight.
+    func testRelaunchAfterSyncWaitsForCloudBeforePushing() async throws {
+        defaults.set(500.0, forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt)
+        store.storage[SettingsSyncService.payloadKey] = try cloudPayload(
+            exportedAt: Date(timeIntervalSince1970: 500), discordEnabled: false)
+        let service = makeService(initialSyncDelay: .seconds(60))
+        defer { service.setEnabled(false) }
+        service.setEnabled(true)
+        let firstPullRan = await waitUntil { store.reads > 0 }
+        XCTAssertTrue(firstPullRan, "the start-up pull never read the store")
+
+        // Launch always writes the crash flag, a runtime-only key.
+        defaults.set(false, forKey: AppConstants.UserDefaults.lastLaunchCrashed)
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+
+        XCTAssertNil(service.pendingPush, "a launch-time defaults write pushed before iCloud delivered")
+        XCTAssertEqual(store.writes, 0)
+    }
+
+    /// After the start-up re-check finds the cloud copy equal to local, later
+    /// runtime-only churn must not re-upload it with a fresh stamp.
+    func testUnchangedCloudAtStartupIsNotReuploadedOnLaterChurn() async throws {
+        defaults.set(500.0, forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt)
+        store.storage[SettingsSyncService.payloadKey] = try backup.makeBackupData(
+            exportedAt: Date(timeIntervalSince1970: 500))
+        let service = makeService(initialSyncDelay: .zero)
+        defer { service.setEnabled(false) }
+        service.setEnabled(true)
+        let startupPull = try XCTUnwrap(service.pullTask)
+        await startupPull.value
+
+        defaults.set(true, forKey: AppConstants.UserDefaults.lastLaunchCrashed)
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+        // The gate must be open by now, or this test proves nothing.
+        let push = try XCTUnwrap(service.pendingPush, "the start-up reconcile never ended the wait")
+        await push.value
+
+        XCTAssertEqual(store.writes, 0)
+    }
+
+    /// A synced setting changed while start-up still waits for iCloud schedules no push, so a
+    /// quit in that window must reconcile it on `flush()` instead of dropping the edit.
+    func testFlushDuringStartupWaitPushesHeldLocalChange() async throws {
+        defaults.set(500.0, forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt)
+        store.storage[SettingsSyncService.payloadKey] = try backup.makeBackupData(
+            exportedAt: Date(timeIntervalSince1970: 500))
+        let service = makeService(initialSyncDelay: .seconds(60))
+        defer { service.setEnabled(false) }
+        service.setEnabled(true)
+        let firstPullRan = await waitUntil { store.reads > 0 }
+        XCTAssertTrue(firstPullRan, "the start-up pull never read the store")
+
+        defaults.set(true, forKey: AppConstants.UserDefaults.discordPresenceEnabled)
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+        XCTAssertNil(service.pendingPush)
+
+        service.flush(now: Date(timeIntervalSince1970: 600))
+
+        XCTAssertEqual(store.writes, 1)
+        let data = try XCTUnwrap(store.storage[SettingsSyncService.payloadKey])
+        XCTAssertEqual(
+            try SettingsBackupCoder().decode(data)
+                .settings[AppConstants.UserDefaults.discordPresenceEnabled],
+            .bool(true))
+    }
+
+    /// The quit-time reconcile only uploads a real synced-setting change: the launch crash flag
+    /// alone, with the cached cloud copy equal to local, writes nothing.
+    func testFlushDuringStartupWaitIgnoresRuntimeOnlyChange() async throws {
+        defaults.set(500.0, forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt)
+        store.storage[SettingsSyncService.payloadKey] = try backup.makeBackupData(
+            exportedAt: Date(timeIntervalSince1970: 500))
+        let service = makeService(initialSyncDelay: .seconds(60))
+        defer { service.setEnabled(false) }
+        service.setEnabled(true)
+        let firstPullRan = await waitUntil { store.reads > 0 }
+        XCTAssertTrue(firstPullRan, "the start-up pull never read the store")
+
+        defaults.set(true, forKey: AppConstants.UserDefaults.lastLaunchCrashed)
+        center.post(name: UserDefaults.didChangeNotification, object: defaults)
+        service.flush(now: Date(timeIntervalSince1970: 600))
+
         XCTAssertEqual(store.writes, 0)
     }
 }

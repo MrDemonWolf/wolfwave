@@ -116,17 +116,18 @@ const hideAlbumArt = params.has("hideAlbumArt");
 const queueTickerFromURL = params.get("queueTicker") === "1";
 
 // Auth token. `WidgetHTTPService` substitutes the live token for the
-// `__WOLFWAVE_TOKEN__` sentinel when it serves this file over loopback. When
-// the page is opened directly (file://) we fall back to the `?token=` query.
+// `__WOLFWAVE_TOKEN__` sentinel when it serves this file over loopback, and that
+// injected token beats any `?token=`: it is always the current one, so a stale
+// query left on a localhost URL cannot pin the overlay to a regenerated token.
+// When nothing was injected (a LAN page, or file://) the `?token=` query is used.
 //
 // Why a subprotocol header instead of a query-param token?
 // The Swift WebSocket server (`WebSocketServerAuthTests`) enforces the token
 // via `Sec-WebSocket-Protocol: wolfwave.overlay.<hex>`. Query-param tokens are
 // fine for the HTTP page fetch but not for the WS upgrade itself.
 const injectedToken = "__WOLFWAVE_TOKEN__";
-const wsToken =
-  params.get("token") ||
-  (injectedToken.indexOf("__") === 0 ? "" : injectedToken);
+const wasInjected = injectedToken.indexOf("__") !== 0;
+const wsToken = wasInjected ? injectedToken : params.get("token") || "";
 
 const RECONNECT_BASE_MS = 1000;          // first reconnect at 1s
 const RECONNECT_MAX_MS = 10_000;         // ceiling so we don't back off forever

@@ -112,6 +112,38 @@ struct IntegrationDashboardViewTests {
         }
     }
 
+    @Test(
+        "Stream Widgets: a widget page that couldn't bind its port outranks a running server",
+        arguments: [WebSocketServerService.ServerState.listening, .starting]
+    )
+    func widgetPageFailureOutranksRunning(state: WebSocketServerService.ServerState) {
+        let link = "http://localhost:8766"
+        let failed = Status.widget(serverState: state, link: link, permissionPaused: false, widgetServerFailed: true)
+        #expect(failed.chip.text == "Couldn't start")
+        #expect(failed.chip.color == DSColor.error)
+        #expect(failed.chip.symbol == StatusChip.StateGlyph.error)
+        #expect(failed.subtitle.contains("widget page"))
+        // A page that isn't served must not invite adding the source.
+        #expect(!failed.subtitle.contains(link))
+        // Sync Music being off would not fix it, so the failure still shows.
+        let syncOff = Status.widget(
+            serverState: state, link: link, permissionPaused: false, trackingEnabled: false, widgetServerFailed: true)
+        #expect(syncOff.chip.text == "Couldn't start")
+    }
+
+    @Test("Stream Widgets: the widget page flag changes nothing unless it is set, or the server is off or failed")
+    func widgetPageFailureFlagIsScoped() {
+        let link = "http://localhost:8766"
+        #expect(Status.widget(serverState: .listening, link: link, permissionPaused: false, widgetServerFailed: false)
+            .chip.text == "Running")
+        #expect(Status.widget(serverState: .stopped, link: link, permissionPaused: false, widgetServerFailed: true)
+            .chip.text == "Off")
+        let wsError = Status.widget(serverState: .error, link: link, permissionPaused: false, widgetServerFailed: true)
+        #expect(wsError == Status.widget(serverState: .error, link: link, permissionPaused: false))
+        #expect(Status.widget(serverState: .listening, link: link, permissionPaused: true, widgetServerFailed: true)
+            .chip.text == "Paused")
+    }
+
     @Test("A listening server never claims OBS loaded the widget")
     func widgetDoesNotClaimOBS() {
         let status = Status.widget(serverState: .listening, link: "http://localhost:8766", permissionPaused: false)
@@ -142,6 +174,7 @@ struct IntegrationDashboardViewTests {
         for state in [WebSocketServerService.ServerState.listening, .starting, .error, .stopped] {
             rows.append(Status.widget(serverState: state, link: "", permissionPaused: false))
             rows.append(Status.widget(serverState: state, link: "", permissionPaused: false, trackingEnabled: false))
+            rows.append(Status.widget(serverState: state, link: "", permissionPaused: false, widgetServerFailed: true))
         }
         for state in [DiscordRPCService.ConnectionState.connected, .connecting, .disconnected] {
             rows.append(Status.discord(enabled: true, state: state, permissionPaused: false, trackingEnabled: false))
@@ -157,6 +190,7 @@ struct IntegrationDashboardViewTests {
     func permissionPausesEverything() {
         let rows = [
             Status.twitch(connected: true, channel: "nightowlstream", permissionPaused: true),
+            Status.twitch(connected: true, channel: "nightowlstream", permissionPaused: true, muted: true),
             Status.discord(enabled: true, state: .connected, permissionPaused: true),
             Status.discord(enabled: false, state: .disconnected, permissionPaused: true),
             Status.widget(serverState: .error, link: "http://localhost:8766", permissionPaused: true)
@@ -165,6 +199,15 @@ struct IntegrationDashboardViewTests {
             #expect(row.chip.text == "Paused")
             #expect(row.chip.symbol == StatusChip.StateGlyph.paused)
         }
+    }
+
+    @Test("Missing Music permission outranks the Mute switch")
+    func permissionOutranksMuted() {
+        let row = Status.twitch(connected: true, channel: "nightowlstream", permissionPaused: true, muted: true)
+        #expect(row.chip.text == "Paused")
+        #expect(row.chip.symbol == StatusChip.StateGlyph.paused)
+        // Paid playback needs the same permission, so the Muted copy would be wrong.
+        #expect(!row.subtitle.contains("paid requests still work"))
     }
 
     // MARK: - Sync Music off

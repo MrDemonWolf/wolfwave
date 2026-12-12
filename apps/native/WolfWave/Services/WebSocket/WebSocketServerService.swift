@@ -93,6 +93,9 @@ actor WebSocketServerService {
     nonisolated(unsafe) private var _connectionCountSnapshot: Int = 0
     /// Mirror of `isOverlayVisible`; guarded by `snapshotLock`.
     nonisolated(unsafe) private var _overlayVisibleSnapshot = true
+    /// Whether the widget HTTP server gave up binding its port; guarded by
+    /// `snapshotLock`. See ``widgetHTTPFailed``.
+    nonisolated(unsafe) private var _widgetHTTPFailedSnapshot = false
 
     /// Latest server state, safe to read synchronously from any thread.
     nonisolated var state: ServerState {
@@ -110,6 +113,17 @@ actor WebSocketServerService {
         snapshotLock.withLock { _overlayVisibleSnapshot }
     }
 
+    /// Whether the widget page server (`widget.html` over HTTP) failed to bind
+    /// its port and stopped retrying, usually because another app (or the
+    /// WebSocket listener itself) holds it. `ServerState` describes only the
+    /// WebSocket listener, so without this the UI reports "Running" while OBS
+    /// gets no page. Cleared when the widget server is stopped or restarted.
+    /// Safe to read synchronously from any thread; a change posts the usual
+    /// server-state notification.
+    nonisolated var widgetHTTPFailed: Bool {
+        snapshotLock.withLock { _widgetHTTPFailedSnapshot }
+    }
+
     /// Publishes `newState` to the snapshot. Prefer `transition(to:)`, which
     /// also notifies observers.
     private func writeStateSnapshot(_ newState: ServerState) {
@@ -124,6 +138,19 @@ actor WebSocketServerService {
     /// Publishes overlay-card visibility to the snapshot.
     private func writeOverlayVisibleSnapshot(_ visible: Bool) {
         snapshotLock.withLock { _overlayVisibleSnapshot = visible }
+    }
+
+    /// Publishes the widget server's bind failure to the snapshot. Does not
+    /// notify; callers that are not about to `transition(to:)` post the change
+    /// themselves when this returns `true`.
+    ///
+    /// - Returns: `true` when the stored value changed.
+    @discardableResult
+    func writeWidgetHTTPFailedSnapshot(_ failed: Bool) -> Bool {
+        snapshotLock.withLock {
+            defer { _widgetHTTPFailedSnapshot = failed }
+            return _widgetHTTPFailedSnapshot != failed
+        }
     }
 
     // MARK: - State Change Stream
@@ -197,6 +224,12 @@ actor WebSocketServerService {
     var widgetHTTP: WidgetHTTPService?
     /// Port `widgetHTTP` was started on, or `nil` when it is not running.
     var widgetHTTPPort: UInt16?
+    /// Builds the widget HTTP server for a port and overlay token. A test seam:
+    /// tests swap it (``setWidgetHTTPFactory(_:)``) to force a bind failure
+    /// and shorten the retry backoff without holding a real port.
+    var makeWidgetHTTP: @Sendable (UInt16, String?) -> WidgetHTTPService = { port, token in
+        WidgetHTTPService(port: port, overlayToken: token)
+    }
     /// Pending listener restart after a failure; cancelled by `stopServer()`.
     var retryTask: Task<Void, Never>?
 
@@ -314,22 +347,77 @@ actor WebSocketServerService {
         onCommand = handler
     }
 
+    /// Replaces the widget HTTP server factory. Test-only; see ``makeWidgetHTTP``.
+    func setWidgetHTTPFactory(_ factory: @escaping @Sendable (UInt16, String?) -> WidgetHTTPService) {
+        makeWidgetHTTP = factory
+    }
+
     /// Starts or stops the widget HTTP server alongside the WebSocket listener.
     /// If the listener is down, its next start reads the stored preference.
     func setWidgetHTTPEnabled(_ enabled: Bool) {
         if enabled {
             guard listener != nil, widgetHTTP == nil else { return }
-            let resolvedPort = Preferences.resolvedWidgetPort
-            widgetHTTPPort = resolvedPort
-            widgetHTTP = WidgetHTTPService(port: resolvedPort, overlayToken: overlayToken)
-            widgetHTTP?.start()
-            Log.info("WebSocketServerService: Widget HTTP server started", category: .websocket)
+            startWidgetHTTP(port: Preferences.resolvedWidgetPort)
         } else {
             widgetHTTP?.stop()
             widgetHTTP = nil
             widgetHTTPPort = nil
+            clearWidgetHTTPFailure()
             Log.info("WebSocketServerService: Widget HTTP server stopped", category: .websocket)
         }
+    }
+
+    /// Builds and starts the widget HTTP server on `port`, then watches its
+    /// bind in the background.
+    ///
+    /// `WidgetHTTPService.start()` returns before the port is bound and retries
+    /// a failed bind with backoff (about 31 s in all). Only `ready()` reports
+    /// the outcome, so this awaits it and reports a final failure through
+    /// ``widgetHTTPFailed`` and a state notification. Results for a server that
+    /// has since been replaced or stopped are ignored.
+    private func startWidgetHTTP(port: UInt16) {
+        let service = makeWidgetHTTP(port, overlayToken)
+        widgetHTTPPort = port
+        widgetHTTP = service
+        clearWidgetHTTPFailure()
+        service.start()
+        Task { [weak self] in
+            do {
+                try await service.ready()
+                await self?.widgetHTTPDidBind(service, port: port)
+            } catch WidgetHTTPService.ReadyError.listenerFailed {
+                await self?.widgetHTTPDidFail(service, port: port)
+            } catch {
+                // `.stopped`: torn down on purpose, nothing to report.
+            }
+        }
+    }
+
+    /// Records a successful widget bind, if `service` is still the current server.
+    private func widgetHTTPDidBind(_ service: WidgetHTTPService, port: UInt16) {
+        guard widgetHTTP === service else { return }
+        clearWidgetHTTPFailure()
+        Log.info(
+            "WebSocketServerService: Widget HTTP server listening on \(service.boundPort ?? port)",
+            category: .websocket
+        )
+    }
+
+    /// Records a widget bind that failed with no retry left, if `service` is
+    /// still the current server, and notifies observers so the UI stops
+    /// reporting the widget page as running.
+    private func widgetHTTPDidFail(_ service: WidgetHTTPService, port: UInt16) {
+        guard widgetHTTP === service else { return }
+        Log.error(
+            "WebSocketServerService: Widget HTTP server could not bind port \(port); the widget page is down",
+            category: .websocket
+        )
+        if writeWidgetHTTPFailedSnapshot(true) { notifyStateChange() }
+    }
+
+    /// Clears the widget bind failure and notifies observers if it was set.
+    private func clearWidgetHTTPFailure() {
+        if writeWidgetHTTPFailedSnapshot(false) { notifyStateChange() }
     }
 
     /// Restarts only the widget HTTP listener when its configured port changes.
@@ -345,11 +433,10 @@ actor WebSocketServerService {
         widgetHTTP?.stop()
         widgetHTTP = nil
         widgetHTTPPort = nil
+        clearWidgetHTTPFailure()
 
         guard wasRunning else { return }
-        widgetHTTPPort = newPort
-        widgetHTTP = WidgetHTTPService(port: newPort, overlayToken: overlayToken)
-        widgetHTTP?.start()
+        startWidgetHTTP(port: newPort)
         Log.info(
             "WebSocketServerService: Widget HTTP port changed to \(newPort), listener restarted",
             category: .websocket

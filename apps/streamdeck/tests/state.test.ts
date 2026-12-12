@@ -218,3 +218,36 @@ describe("withPhase", () => {
     });
   });
 });
+
+/** The outdated verdict is about the app version, so it outlives one socket. */
+describe("outdated across reconnects", () => {
+  const welcome = (version: string): InboundFrame => ({ kind: "welcome", server: "WolfWave", version });
+  const protocolAck: InboundFrame = { kind: "ack", action: "skip", ok: false, error: "protocol" };
+
+  test("survives a reconnect to the same WolfWave version", () => {
+    let s = reduce(initialState, welcome("2.1.0"));
+    s = reduce(s, protocolAck);
+    s = withPhase(s, "disconnected");
+    expect(s.phase).toBe("disconnected");
+    expect(s.track).toBe("");
+    s = reduce(s, welcome("2.1.0"));
+    expect(s.phase).toBe("outdated");
+  });
+
+  test("updating WolfWave clears it", () => {
+    let s = reduce(initialState, welcome("2.1.0"));
+    s = reduce(s, protocolAck);
+    s = withPhase(s, "disconnected");
+    s = reduce(s, welcome("2.2.0"));
+    expect(s.phase).toBe("connected");
+    expect(s.outdatedVersion).toBe("");
+  });
+
+  test("a protocol ack before any welcome is not sticky", () => {
+    let s = reduce(initialState, protocolAck);
+    expect(s.phase).toBe("outdated");
+    s = withPhase(s, "disconnected");
+    s = reduce(s, welcome("2.1.0"));
+    expect(s.phase).toBe("connected");
+  });
+});

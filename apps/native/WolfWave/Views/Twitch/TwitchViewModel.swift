@@ -598,7 +598,9 @@ final class TwitchViewModel {
                     return
                 }
                 guard !Task.isCancelled, self.oauthGeneration == generation else { return }
-                await TwitchTokenRefresher.invalidateSession()
+                // Also re-reads the grant a reauth commits against: invalidating can
+                // commit a held refresh rotation that swaps the stored access token.
+                let reauthTarget = await self.invalidateRefreshSession(reauthorizing: reauthorization)
                 guard !Task.isCancelled, self.oauthGeneration == generation else { return }
                 let credentialRevision = reauthorization?.revision
                     ?? TwitchCredentialStore.shared.supersede()
@@ -633,12 +635,12 @@ final class TwitchViewModel {
                 }
 
                 guard !Task.isCancelled, self.oauthGeneration == generation else { return }
-                if let reauthorization, let serviceToDisconnect {
+                if let reauthTarget, let serviceToDisconnect {
                     validationOwnershipHandled = try await self.finishReauthorization(
                         grant,
                         clientID: clientID,
                         generation: generation,
-                        expected: reauthorization,
+                        expected: reauthTarget,
                         service: serviceToDisconnect)
                     return
                 }
@@ -1338,18 +1340,22 @@ final class TwitchViewModel {
 
     /// Verifies the device grant before mutating the saved account. A different
     /// Twitch user cannot inherit outstanding paid requests or their reward.
+    ///
+    /// The commit expects the grant stored now (`expected.stored`); the
+    /// identity check and token adoption use the grant the live service still
+    /// holds (`expected.snapshot`). See `invalidateRefreshSession(reauthorizing:)`.
     private func finishReauthorization(
         _ grant: TwitchTokenResponse,
         clientID: String,
         generation: UInt64,
-        expected: TwitchCredentialStore.AccessSnapshot,
+        expected: ReauthorizationTarget,
         service: TwitchChatService
     ) async throws -> Bool {
         authState = .inProgress
         progressMessage = "Verifying your Twitch account…"
         let identity = try await service.fetchBotIdentity(token: grant.accessToken, clientID: clientID)
         guard !Task.isCancelled, oauthGeneration == generation else { return false }
-        guard identity.userID == expected.userID else {
+        guard identity.userID == expected.snapshot.userID else {
             connectionError = Failure.oauth("Authorize WolfWave with the Twitch account already signed in.")
             authState = .error("The Twitch account did not match.")
             return false
@@ -1358,7 +1364,7 @@ final class TwitchViewModel {
             guard try TwitchCredentialStore.shared.commitReauthorizedGrant(
                 grant,
                 verifiedUserID: identity.userID,
-                replacing: expected.accessExpectation
+                replacing: expected.stored
             ) else {
                 connectionError = Failure.oauth("Your saved credentials changed. Try signing in again.")
                 authState = .error("Couldn't update the saved Twitch sign-in.")
@@ -1381,8 +1387,8 @@ final class TwitchViewModel {
         progressMessage = ""
         authState = .idle
         let adopted = await service.adoptRefreshedAccessCredential(
-            expected.accessExpectation.replacingAccessToken(grant.accessToken),
-            replacing: expected.accessExpectation)
+            expected.snapshot.accessExpectation.replacingAccessToken(grant.accessToken),
+            replacing: expected.snapshot.accessExpectation)
         if !adopted {
             // The grant is saved, but the live service holds some other token.
             // The validation restart below re-reads the stored grant; log it

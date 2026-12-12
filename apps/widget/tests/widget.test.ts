@@ -9,13 +9,19 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 const TOKENS_JS = resolve(
   import.meta.dir,
   "../../native/WolfWave/Resources/widget-tokens.generated.js",
 );
+const WIDGET_SRC = resolve(import.meta.dir, "../src/widget.ts");
+const WIDGET_HTML = resolve(import.meta.dir, "../../native/WolfWave/Resources/widget.html");
+const TOKEN_SENTINEL = "__WOLFWAVE_TOKEN__";
+/** Copies of `widget.ts` with the sentinel replaced, removed after each test. */
+let injectedCopies: string[] = [];
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = [];
@@ -45,8 +51,12 @@ interface Timer {
 let timers: Timer[] = [];
 let loadCount = 0;
 
-/** Boot a fresh widget page. `search` is the query string, e.g. "?port=9000". */
-async function boot(search = ""): Promise<void> {
+/**
+ * Boot a fresh widget page. `search` is the query string, e.g. "?port=9000".
+ * `injected` stands in for the token `WidgetHTTPService` writes over the
+ * sentinel on a loopback request; omit it for a page served with no injection.
+ */
+async function boot(search = "", injected?: string): Promise<void> {
   GlobalRegistrator.register({ url: "http://localhost/" + search });
   document.body.innerHTML =
     '<div id="root"><div id="widget" class="placeholder">Waiting for music&hellip;</div></div>' +
@@ -65,7 +75,17 @@ async function boot(search = ""): Promise<void> {
   };
 
   (0, eval)(readFileSync(TOKENS_JS, "utf8"));
-  await import(`../src/widget.ts?case=${++loadCount}`);
+  if (injected === undefined) {
+    await import(`../src/widget.ts?case=${++loadCount}`);
+    return;
+  }
+  // widget.ts has no imports, so a copy with the sentinel swapped runs anywhere.
+  const copy = join(tmpdir(), `wolfwave-widget-injected-${process.pid}-${++loadCount}.ts`);
+  // Quoted, so the sentinel named in the source comment is left alone.
+  const source = readFileSync(WIDGET_SRC, "utf8").replace(`"${TOKEN_SENTINEL}"`, JSON.stringify(injected));
+  writeFileSync(copy, source);
+  injectedCopies.push(copy);
+  await import(copy);
 }
 
 function socket(): FakeWebSocket {
@@ -106,7 +126,9 @@ beforeEach(() => {
 
 afterEach(async () => {
   // Stop the widget's own timers (progress loop etc.) with the window.
-  await GlobalRegistrator.unregister();
+  if (GlobalRegistrator.isRegistered) await GlobalRegistrator.unregister();
+  for (const copy of injectedCopies) rmSync(copy, { force: true });
+  injectedCopies = [];
 });
 
 describe("rendering", () => {
@@ -329,6 +351,30 @@ describe("websocket", () => {
       expect(socket().url).toBe("ws://localhost:8765");
     },
   );
+
+  test("an injected token beats a stale ?token= query", async () => {
+    // A localhost URL that still carries the token from before a Regenerate
+    // must not pin the overlay to it: the injected token is the current one.
+    await boot("?token=" + "a".repeat(64), "b".repeat(64));
+    expect(socket().protocols).toEqual(["wolfwave.overlay." + "b".repeat(64)]);
+  });
+
+  test("?token= is used when nothing was injected", async () => {
+    // A LAN page gets no injection, so its query token is the only credential.
+    await boot("?token=" + "a".repeat(64));
+    expect(socket().protocols).toEqual(["wolfwave.overlay." + "a".repeat(64)]);
+  });
+
+  test("no token at all opens with no subprotocol", async () => {
+    await boot();
+    expect(socket().protocols).toEqual([]);
+  });
+
+  test("the built widget keeps one unfolded token sentinel", () => {
+    // WidgetHTTPService swaps exactly this string; a minifier that folded the
+    // injection check or duplicated the literal would break substitution.
+    expect(readFileSync(WIDGET_HTML, "utf8").split(TOKEN_SENTINEL)).toHaveLength(2);
+  });
 
   test("reconnects after close with a bounded, jittered delay", async () => {
     await boot();

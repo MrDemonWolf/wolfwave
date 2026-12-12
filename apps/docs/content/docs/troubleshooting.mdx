@@ -353,7 +353,7 @@ Making a new token breaks every address that used the old one. That's on purpose
 
 An invalid port isn't saved. The field says "Not saved" and keeps your old port.
 
-**Widget page won't load?** It has its own port, and a busy one shows no banner. In **Widget setup**, turn **Enable Widget Webpage** off, change **Widget Port (Advanced)**, turn it back on, then copy the link again. WolfWave tries a few times when that port is busy, then stops until you turn the switch off and on.
+**Widget page won't load?** It has its own port. WolfWave tries a few times when that port is busy, then stops: **Widget setup** shows **Couldn't start** under **Enable Widget Webpage**, and the Stream Widgets row on General says **Couldn't start**. Turn **Enable Widget Webpage** off, change **Widget Port (Advanced)**, turn it back on, then copy the link again.
 
 ### That token won't save [#widget-token]
 
@@ -390,7 +390,7 @@ The panel says **Token format is valid** when the shape is right, and **Connecte
 
 ### Every key says Update [#streamdeck-update]
 
-**Why:** WolfWave and the plugin speak different protocol versions. Keys look normal until you press one, then every key switches to **Update**. The panel says "Update the plugin."
+**Why:** WolfWave and the plugin speak different protocol versions. Keys look normal until you press one, then every key switches to **Update**. The panel says "Update the plugin." Keys stay on **Update** when the plugin reconnects to the same WolfWave version, and clear once WolfWave is updated or the plugin is reloaded.
 
 **Fix:** Update WolfWave, install the current plugin, then reload it in the Stream Deck app. Setup steps: [Stream Deck](/docs/streamdeck).
 

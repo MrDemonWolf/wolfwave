@@ -26,8 +26,9 @@ import os
 /// `Host` header is a literal local address** (see `shouldInjectToken`) so a LAN
 /// fetch, or a DNS-rebound origin, cannot lift the WebSocket credential out of
 /// the served HTML. Other requests receive the raw template; the JS then uses
-/// the `?token=` URL query string for the WebSocket handshake (a `?token=`
-/// query also takes precedence over an injected token). Only the read-only
+/// the `?token=` URL query string for the WebSocket handshake. An injected
+/// token wins over a `?token=` query, so a stale query on a localhost URL
+/// cannot pin the overlay to a regenerated token. Only the read-only
 /// overlay token is ever injected, never the control token.
 ///
 /// - `GET /` or `GET /?...` → `200 OK` with `widget.html` body

@@ -218,6 +218,14 @@ All notable changes to this project will be documented in this file.
 - **`!sr` help mentions Apple Music links.** The usage reply now lists Apple Music, Spotify, and YouTube links.
 - **History retention says what it does.** At Forever, the note under Keep for now says plays are kept until you clear them, instead of claiming old plays clear automatically.
 - **About describes listening history correctly.** It no longer says no listening history is collected. It says history is off by default, and if you turn it on, it stays on this Mac and is never uploaded.
+- **Custom command replies can't run chat commands.** A reply that starts with a space or a new line and then a viewer's text or a song title (like `!clearqueue`) no longer posts a working command.
+- **iCloud sync waits for iCloud at launch.** A Mac that synced before no longer re-uploads its older settings right after it starts, over newer ones from your other Mac.
+- **Same-Mac overlays reconnect after a new overlay token.** A localhost overlay link that still carries an old `?token=` now uses the current token, so it reconnects after you regenerate it.
+- **Stream Deck keys stay on Update.** After the plugin reconnects to the same WolfWave version that needs a newer plugin, keys keep showing **Update** instead of looking normal. Updating WolfWave clears it.
+- **Stream Widgets says when the widget page can't start.** If the Widget Port is taken, General shows Couldn't start instead of Running, and Widget setup tells you to change Widget Port.
+- **Twitch shows Paused, not Muted, without Apple Music access.** The General pane's Twitch row now says Paused while Apple Music permission is missing, even when the bot is muted.
+- **Twitch stays signed in after an interrupted token refresh.** If you sign out or switch accounts while WolfWave is renewing your Twitch sign-in, and the sign-out doesn't go through, the renewed sign-in is kept instead of a used-up one, so you aren't asked to sign in again.
+- **Plays saved at quit survive an interrupted history clear.** If a Clear History was cut short and you quit right after the next launch, the plays from that session are no longer deleted.
 
 ### Developer
 

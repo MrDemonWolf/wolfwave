@@ -318,6 +318,90 @@ final class TwitchTokenRefreshTests: WolfWaveTestCase {
         XCTAssertEqual(KeychainService.loadTwitchCredentialGrant().refreshToken, "new-refresh")
     }
 
+    /// Sign-out (`invalidateSession`) while a rotated pair is held for a commit retry must not
+    /// drop it: Twitch already spent the old refresh token, and a refused sign-out keeps the
+    /// grant. The interrupted refresh reports `.superseded` so no caller acts on it. Both
+    /// `invalidate()` and the interrupted `persist` try the commit here; the next test isolates
+    /// `invalidate()` alone.
+    func testInvalidateDuringHeldRotationKeepsRotatedGrant() async throws {
+        await TwitchTokenRefresher.invalidateSession()
+        let backend = InspectableKeychainBackend()
+        KeychainService.backend = backend
+        try KeychainService.saveTwitchCredentialGrant(
+            .init(accessToken: "old-access", refreshToken: "old-refresh"))
+        backend.failNextSave(for: KeychainService.twitchCredentialGrantAccount)
+        let calls = ThreadSafeBox(0)
+        handlerStore.handler = { request in
+            calls.mutate { $0 += 1 }
+            return (MockURLProtocol.httpResponse(for: request, status: 200),
+                    Data(#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8))
+        }
+        let result = try await TwitchTokenRefresher.attemptReactiveRefresh(
+            clientID: "test-client", session: MockURLProtocol.makeSession(handlerStore: handlerStore),
+            sleep: { _ in await TwitchTokenRefresher.invalidateSession() })
+        XCTAssertEqual(result, .superseded)
+        XCTAssertEqual(calls.value, 1)
+        let stored = KeychainService.loadTwitchCredentialGrant()
+        XCTAssertEqual(stored.accessToken, "new-access")
+        XCTAssertEqual(stored.refreshToken, "new-refresh")
+    }
+
+    /// A rotation held after every commit attempt failed (`.temporarilyUnavailable`) has no
+    /// `persist` call left to salvage it. Sign-out with nothing in flight must still commit it
+    /// (compare-and-swap) inside `invalidate()` before dropping it, or the spent refresh token
+    /// stays stored and the next refresh is rejected.
+    func testInvalidateCommitsRotationHeldAfterFailedCommits() async throws {
+        await TwitchTokenRefresher.invalidateSession()
+        let backend = InspectableKeychainBackend()
+        KeychainService.backend = backend
+        try KeychainService.saveTwitchCredentialGrant(
+            .init(accessToken: "old-access", refreshToken: "old-refresh"))
+        backend.failNextSave(for: KeychainService.twitchCredentialGrantAccount)
+        let calls = ThreadSafeBox(0)
+        handlerStore.handler = { request in
+            calls.mutate { $0 += 1 }
+            return (MockURLProtocol.httpResponse(for: request, status: 200),
+                    Data(#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8))
+        }
+        let result = try await TwitchTokenRefresher.attemptReactiveRefresh(
+            clientID: "test-client", session: MockURLProtocol.makeSession(handlerStore: handlerStore),
+            sleep: { _ in backend.failNextSave(for: KeychainService.twitchCredentialGrantAccount) })
+        XCTAssertEqual(result, .temporarilyUnavailable)
+        XCTAssertEqual(calls.value, 1)
+        XCTAssertEqual(KeychainService.loadTwitchCredentialGrant().refreshToken, "old-refresh")
+
+        await TwitchTokenRefresher.invalidateSession()
+
+        let stored = KeychainService.loadTwitchCredentialGrant()
+        XCTAssertEqual(stored.accessToken, "new-access")
+        XCTAssertEqual(stored.refreshToken, "new-refresh")
+        XCTAssertEqual(calls.value, 1)
+    }
+
+    /// Same race, but the commit `invalidate()` attempts fails too. The interrupted `persist`
+    /// still makes one compare-and-swap commit of the spent-token pair on its way out instead of
+    /// throwing it away on cancellation.
+    func testCancelledCommitRetrySalvagesRotatedGrant() async throws {
+        await TwitchTokenRefresher.invalidateSession()
+        let backend = InspectableKeychainBackend()
+        KeychainService.backend = backend
+        try KeychainService.saveTwitchCredentialGrant(
+            .init(accessToken: "old-access", refreshToken: "old-refresh"))
+        backend.failNextSave(for: KeychainService.twitchCredentialGrantAccount)
+        handlerStore.handler = { request in
+            (MockURLProtocol.httpResponse(for: request, status: 200),
+             Data(#"{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}"#.utf8))
+        }
+        let result = try await TwitchTokenRefresher.attemptReactiveRefresh(
+            clientID: "test-client", session: MockURLProtocol.makeSession(handlerStore: handlerStore),
+            sleep: { _ in
+                backend.failNextSave(for: KeychainService.twitchCredentialGrantAccount)
+                await TwitchTokenRefresher.invalidateSession()
+            })
+        XCTAssertEqual(result, .superseded)
+        XCTAssertEqual(KeychainService.loadTwitchCredentialGrant().refreshToken, "new-refresh")
+    }
+
     func testRefreshTokenKeychainRoundTrip() throws {
         XCTAssertNil(KeychainService.loadTwitchCredentialGrant().refreshToken)
         try KeychainService.saveTwitchCredentialGrant(
