@@ -11,11 +11,11 @@ which is the authoritative contract for everything in `src/wolfwave/`.
 |---|---|
 | `src/wolfwave/protocol.ts` | Pure wire layer: action tokens, command envelope, inbound frame decode, token subprotocol. TypeScript mirror of `StreamDeckCommand.swift`. |
 | `src/wolfwave/state.ts` | Pure reducer folding inbound frames into the state keys render from. |
-| `src/wolfwave/client.ts` | The single shared WebSocket: reconnect backoff, ack correlation (late acks from timed-out presses are swallowed, not handed to the next press), handshake-rejection detection. |
+| `src/wolfwave/client.ts` | The single shared WebSocket: reconnect backoff, ack correlation (an ack timeout retires the socket and reconnects, so a late ack can't reach the next press; the command is never resent), handshake and `welcome` timeouts, and why an attempt failed (`rejected` for HTTP 400, `unexpected` for anything else that answers). |
 | `src/actions/base.ts` | Shared key behaviour — subscribe on appear, send on press, paint connection states. |
 | `src/actions/index.ts` | One class per manifest action. |
 | `src/marquee.ts` | Scrolls a title that doesn't fit the Now Playing key, one shared timer per key. |
-| `src/connection-status.ts` | Pure mapping from client state to the message relayed to the Property Inspector (`connected` / `rejected` / `outdated` ...). |
+| `src/connection-status.ts` | Pure mapping from client state to the message relayed to the Property Inspector (`connected` / `rejected` / `unexpected` / `outdated` ...). |
 | `src/plugin.ts` | Entry point: registers actions, applies global settings. |
 | `com.mrdemonwolf.wolfwave.sdPlugin/` | The plugin bundle Stream Deck loads (manifest, Property Inspector, built output). |
 

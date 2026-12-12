@@ -61,8 +61,8 @@ nonisolated enum DiscordPlaylistStyle: String, CaseIterable, Sendable {
 ///   so consumers can iterate without an extra actor hop.
 ///
 /// Reconnection:
-/// - Automatically reconnects with exponential backoff when Discord restarts.
-/// - Polls for Discord availability when not connected.
+/// - Observes Discord launches and quits. Retries a missing or lost socket
+///   with exponential backoff only while a desktop client is running.
 actor DiscordRPCService {
 
     // MARK: - Types
@@ -153,7 +153,7 @@ actor DiscordRPCService {
     enum ConnectionFailure: String, Sendable {
         /// No attempt has failed, or a later attempt succeeded.
         case none
-        /// No IPC socket exists in any candidate directory. Discord is closed.
+        /// No supported Discord desktop application is running.
         case notRunning
         /// A socket was found but Discord refused the handshake.
         case handshakeRejected
@@ -288,8 +288,9 @@ actor DiscordRPCService {
     /// Widened from `private` for `DiscordRPCService+IPC.swift`.
     var reconnectDelay: TimeInterval = AppConstants.Discord.reconnectBaseDelay
 
-    /// Active polling task (availability checks while disconnected).
-    private var pollTask: Task<Void, Never>?
+    /// Sample the current process list on enable, notifications, and retries.
+    let discordProcesses: @Sendable () -> [pid_t]
+    private var workspaceObservation: WorkspaceObservation?
 
     /// Active reconnect task (scheduled after a connection loss).
     /// Widened from `private` for `DiscordRPCService+IPC.swift`.
@@ -309,8 +310,8 @@ actor DiscordRPCService {
     /// every new connection.
     var ipcReadBuffer = IPCReadBuffer()
 
-    /// Current availability poll interval (may be widened in reduced-power mode).
-    private var currentPollInterval: TimeInterval = AppConstants.Discord.availabilityPollInterval
+    /// Low-power mode spaces out repeated failures while the app is open.
+    private(set) var reducedPower = false
 
     /// Whether the service is enabled by the user.
     /// Widened from `private` for `DiscordRPCService+IPC.swift`.
@@ -364,13 +365,6 @@ actor DiscordRPCService {
     /// Observer token for `discordPresenceSettingsChanged`.
     private nonisolated(unsafe) var settingsObserver: NSObjectProtocol?
 
-    /// Cached result of `readDiscordTmpDir()` to avoid sysctl on every connect.
-    var cachedDiscordTmpDir: String?
-    /// When `cachedDiscordTmpDir` was last populated.
-    var cachedDiscordTmpDirAt: Date = .distantPast
-    /// How long the TMPDIR cache is valid (Discord's TMPDIR doesn't change mid-session).
-    let discordTmpDirTTL: TimeInterval = 30
-
     // MARK: - Init
 
     /// Creates the service. Does not connect until `setEnabled(true)` is called.
@@ -382,6 +376,7 @@ actor DiscordRPCService {
     ///   - clientID: Discord Application ID. If nil, attempts to resolve
     ///     from Info.plist (`DISCORD_CLIENT_ID`) or environment. An empty result
     ///     leaves the service unable to connect (``ConnectionFailure/notConfigured``).
+    ///   - discordProcesses: Running desktop clients. Tests supply synthetic process IDs.
     ///   - ipcSocketOpener: Opens and connects a socket for `(path, slot)`,
     ///     returning the fd or -1. Runs on ``ipcQueue``. Tests inject fakes.
     ///   - ipcSocketCloser: Closes a descriptor. Runs on ``ipcQueue``; tests use
@@ -390,6 +385,7 @@ actor DiscordRPCService {
     ///     transaction, in nanoseconds.
     init(
         clientID: String? = nil,
+        discordProcesses: @escaping @Sendable () -> [pid_t] = DiscordRPCService.runningDiscordProcesses,
         ipcSocketOpener: @escaping @Sendable (String, Int) -> Int32 = {
             DiscordRPCService.openIPCSocket(at: $0, slot: $1)
         },
@@ -402,6 +398,7 @@ actor DiscordRPCService {
         ) * 1_000_000_000
     ) {
         self.clientID = clientID ?? Self.resolveClientID() ?? ""
+        self.discordProcesses = discordProcesses
         self.ipcSocketOpener = ipcSocketOpener
         self.ipcSocketCloser = ipcSocketCloser
         self.ipcTransactionTimeoutNanoseconds = ipcTransactionTimeoutNanoseconds
@@ -434,7 +431,6 @@ actor DiscordRPCService {
         if let settingsObserver {
             NotificationCenter.default.removeObserver(settingsObserver)
         }
-        pollTask?.cancel()
         reconnectTask?.cancel()
         presenceSendTask?.cancel()
         if let ipcReadSource {
@@ -459,7 +455,7 @@ actor DiscordRPCService {
     /// Enables or disables the service.
     ///
     /// When enabled, immediately attempts to connect to Discord.
-    /// When disabled, clears the activity, disconnects, and stops polling.
+    /// When disabled, stops observing launches, clears the activity, and disconnects.
     ///
     /// Each call bumps ``enableIntentGeneration``. After every await the call
     /// checks it still owns the newest intent; if a later call won, it hands
@@ -471,14 +467,16 @@ actor DiscordRPCService {
         isEnabled = enabled
 
         if enabled {
+            // Subscribe before the initial snapshot so a concurrent launch cannot be missed.
+            if workspaceObservation == nil, !clientID.isEmpty {
+                workspaceObservation = WorkspaceObservation { [weak self] in
+                    Task { await self?.discordApplicationsChanged() }
+                }
+            }
             await connectIfNeeded()
-            guard enableIntentGeneration == intentGeneration, isEnabled else { return }
-            updateAvailabilityPolling()
         } else {
-            stopPolling()
-            reconnectTask?.cancel()
-            reconnectTask = nil
-            reconnectDelay = AppConstants.Discord.reconnectBaseDelay
+            workspaceObservation = nil
+            cancelReconnect()
             // Keep the latest snapshot until this disable still owns the intent.
             // A concurrent re-enable can then restore the activity after this
             // in-flight clear finishes instead of leaving Discord blank.
@@ -502,10 +500,7 @@ actor DiscordRPCService {
     private func reconcileLatestEnableIntent() async {
         if isEnabled {
             await connectIfNeeded()
-            updateAvailabilityPolling()
             await refreshPresenceFromSettings()
-        } else {
-            stopPolling()
         }
     }
 
@@ -608,15 +603,10 @@ actor DiscordRPCService {
         }
     }
 
-    /// Updates the availability poll interval and restarts the timer if currently polling.
-    ///
-    /// - Parameter interval: New poll interval in seconds.
+    /// AppDelegate still sends its normal or reduced-power interval. Only
+    /// repeated failed socket attempts use this hint. Launches are immediate.
     func updatePollInterval(_ interval: TimeInterval) {
-        currentPollInterval = interval
-        if pollTask != nil {
-            stopPolling()
-            startPolling()
-        }
+        reducedPower = interval >= AppConstants.PowerManagement.reducedDiscordPollInterval
     }
 
     /// Clears the Rich Presence (e.g., when playback stops).
@@ -698,68 +688,54 @@ actor DiscordRPCService {
     // decodeFramePayload, nextBackoff, handleConnectionLost, attemptReconnect)
     // live in DiscordRPCService+IPC.swift.
 
-    // MARK: - Polling
+    // MARK: - Discord app lifecycle
 
-    /// Pure lifecycle policy shared by connection transitions and tests.
-    ///
-    /// Poll only while enabled, configured with a client ID, and fully
-    /// disconnected (never while a connect is in flight).
-    nonisolated static func shouldPollAvailability(
-        isEnabled: Bool,
-        clientID: String,
-        state: ConnectionState
-    ) -> Bool {
-        isEnabled
-            && !clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && state == .disconnected
-    }
+    /// Own the two observer tokens together so disable and deinit both remove them.
+    private nonisolated final class WorkspaceObservation {
+        private let center = NSWorkspace.shared.notificationCenter
+        private var observers: [NSObjectProtocol] = []
 
-    /// Whether the coarse availability timer currently exists.
-    ///
-    /// Test seam: state probe read only by `DiscordRPCServiceTests`.
-    var isAvailabilityPolling: Bool { pollTask != nil }
-
-    /// Synchronizes the timer with the current enabled/connection state.
-    func updateAvailabilityPolling() {
-        if Self.shouldPollAvailability(
-            isEnabled: isEnabled,
-            clientID: clientID,
-            state: state
-        ) {
-            startPolling()
-        } else {
-            stopPolling()
-        }
-    }
-
-    /// Starts polling for Discord availability when not connected.
-    ///
-    /// No-op if a poll task already exists. The interval is captured at start,
-    /// so ``updatePollInterval(_:)`` restarts the task to apply a new one.
-    func startPolling() {
-        guard pollTask == nil else { return }
-
-        let interval = currentPollInterval
-        pollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                // Availability polling tolerates coarse timing, allow 10%
-                // tolerance so the wakeup coalesces with other timers.
-                try? await Task.sleep(for: .seconds(interval), tolerance: .seconds(interval * 0.1))
-                guard !Task.isCancelled, let self else { return }
-                await self.pollTick()
+        init(onChange: @escaping @Sendable () -> Void) {
+            let events = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification]
+            for name in events {
+                observers.append(center.addObserver(forName: name, object: nil, queue: .main) { note in
+                    guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                          let bundleID = app.bundleIdentifier,
+                          DiscordRPCService.discordBundleIDs.contains(bundleID) else { return }
+                    onChange()
+                })
             }
         }
+
+        deinit {
+            for observer in observers { center.removeObserver(observer) }
+        }
     }
 
-    /// One poll iteration: tries to connect if still enabled and disconnected.
-    private func pollTick() async {
-        guard isEnabled, state == .disconnected else { return }
-        await connectIfNeeded()
+    /// Re-sample instead of trusting notification ordering. The launcher can
+    /// exit after Phoenix starts, and quitting PTB must not disconnect Stable.
+    func discordApplicationsChanged() async {
+        guard isEnabled, !clientID.isEmpty else { return }
+        if discordProcesses().isEmpty {
+            markDiscordStopped()
+            await disconnect()
+        } else if state == .disconnected {
+            cancelReconnect()
+            await connectIfNeeded()
+        }
     }
 
-    /// Stops the availability poll timer.
-    func stopPolling() {
-        pollTask?.cancel()
-        pollTask = nil
+    func markDiscordStopped() {
+        cancelReconnect()
+        let changed = lastFailure != .notRunning
+        lastFailure = .notRunning
+        // A quit during backoff changes the reason without changing the state.
+        if changed, state == .disconnected { stateContinuation.yield(state) }
+    }
+
+    func cancelReconnect() {
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        reconnectDelay = AppConstants.Discord.reconnectBaseDelay
     }
 }

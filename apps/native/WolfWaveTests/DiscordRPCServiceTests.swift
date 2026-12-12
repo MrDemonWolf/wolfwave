@@ -12,10 +12,10 @@ import XCTest
 
 /// `DiscordRPCService` over real `socketpair(2)` descriptors with the test acting as Discord:
 /// presence coalescing, ping echo, handshake and command-reply matching, transaction deadlines,
-/// backoff, availability polling, connection-ownership guards across descriptor reuse, and
+/// backoff, Discord app lifecycle, connection-ownership guards across descriptor reuse, and
 /// enable/disable. Never opens a real `discord-ipc-N` socket.
 @MainActor
-final class DiscordRPCServiceTests: XCTestCase {
+final class DiscordRPCServiceTests: WolfWaveTestCase {
 
     func testRollingLimitKeepsLatestTrackAndCountsClears() async throws {
         var sockets: [Int32] = [-1, -1]
@@ -240,6 +240,7 @@ final class DiscordRPCServiceTests: XCTestCase {
         let releaseOpener = DispatchSemaphore(value: 0)
         let service = DiscordRPCService(
             clientID: "test",
+            discordProcesses: { [-1] },
             ipcSocketOpener: { _, _ in
                 openerEntered.signal()
                 _ = releaseOpener.wait(timeout: .now() + 2)
@@ -271,6 +272,7 @@ final class DiscordRPCServiceTests: XCTestCase {
         let openerCalled = ThreadSafeBox(false)
         let service = DiscordRPCService(
             clientID: "test",
+            discordProcesses: { [-1] },
             ipcSocketOpener: { _, _ in
                 openerCalled.set(true)
                 return -1
@@ -296,6 +298,7 @@ final class DiscordRPCServiceTests: XCTestCase {
         let releaseOpener = DispatchSemaphore(value: 0)
         let service = DiscordRPCService(
             clientID: "test",
+            discordProcesses: { [-1] },
             ipcSocketOpener: { _, _ in
                 openerEntered.signal()
                 _ = releaseOpener.wait(timeout: .now() + 2)
@@ -477,53 +480,93 @@ final class DiscordRPCServiceTests: XCTestCase {
         XCTAssertEqual(base, AppConstants.Discord.reconnectBaseDelay, accuracy: 0.0001)
     }
 
-    // MARK: - Availability Poll Lifecycle
+    // MARK: - Discord app lifecycle
 
-    /// The availability poll runs only while enabled, disconnected, and with a non-blank client id.
-    func testAvailabilityPollPolicyRunsOnlyWhileEnabledAndDisconnected() {
-        XCTAssertTrue(
-            DiscordRPCService.shouldPollAvailability(
-                isEnabled: true,
-                clientID: "client",
-                state: .disconnected))
-        XCTAssertFalse(
-            DiscordRPCService.shouldPollAvailability(
-                isEnabled: false,
-                clientID: "client",
-                state: .disconnected))
-        XCTAssertFalse(
-            DiscordRPCService.shouldPollAvailability(
-                isEnabled: true,
-                clientID: "client",
-                state: .connecting))
-        XCTAssertFalse(
-            DiscordRPCService.shouldPollAvailability(
-                isEnabled: true,
-                clientID: "client",
-                state: .connected))
-        XCTAssertFalse(
-            DiscordRPCService.shouldPollAvailability(
-                isEnabled: true,
-                clientID: "   ",
-                state: .disconnected))
-    }
-
-    func testEnabledDisconnectedServiceOwnsPollUntilDisabled() async {
+    func testNoSocketAttemptsUntilLaunchAndNoRetriesAfterLastQuit() async {
+        let processes = ThreadSafeBox<[pid_t]>([])
+        let paths = ThreadSafeBox<[String]>([])
         let service = DiscordRPCService(
-            clientID: "missing-client-for-poll-test",
-            ipcSocketOpener: { _, _ in -1 }
-        )
+            clientID: "test",
+            discordProcesses: { processes.value },
+            ipcSocketOpener: { path, _ in
+                paths.mutate { $0.append(path) }
+                return -1
+            })
+
         await service.setEnabled(true)
-        let pollingWhileEnabled = await service.isAvailabilityPolling
-        XCTAssertTrue(
-            pollingWhileEnabled,
-            "A disconnected enabled service needs the coarse Discord-availability fallback")
+        XCTAssertTrue(paths.value.isEmpty)
+        XCTAssertEqual(service.failureSnapshot, .notRunning)
+        let waiting = await service.reconnectTask
+        XCTAssertNil(waiting)
+
+        // A launch notification can precede creation of the socket.
+        processes.set([-1])
+        await service.discordApplicationsChanged()
+        XCTAssertTrue(paths.value.contains { $0.hasSuffix("/discord-ipc-9") })
+        XCTAssertEqual(service.failureSnapshot, .socketUnavailable)
+        let retry = await service.reconnectTask
+        XCTAssertNotNil(retry)
+
+        processes.set([])
+        await service.discordApplicationsChanged()
+        XCTAssertEqual(service.failureSnapshot, .notRunning)
+        XCTAssertTrue(retry?.isCancelled == true)
+        let afterQuit = await service.reconnectTask
+        XCTAssertNil(afterQuit)
 
         await service.setEnabled(false)
-        let pollingWhileDisabled = await service.isAvailabilityPolling
-        XCTAssertFalse(
-            pollingWhileDisabled,
-            "Disabling Discord must cancel the availability timer")
+        let previous = paths.value
+        processes.set([-1])
+        await service.discordApplicationsChanged()
+        XCTAssertEqual(paths.value, previous, "A queued launch must not override disable")
+    }
+
+    func testAlreadyRunningDiscordConnectsAndOnlyLastQuitDisconnects() async throws {
+        var sockets = [Int32](repeating: -1, count: 2)
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let local = sockets[0]
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let processes = ThreadSafeBox<[pid_t]>([-1, -2])
+        let service = DiscordRPCService(
+            clientID: "test",
+            discordProcesses: { processes.value },
+            ipcSocketOpener: { _, slot in slot == 1 ? local : -1 })
+        let peer = Task.detached {
+            _ = try readRPCFrame(from: peerFD)
+            try writeRPCPayload(["cmd": "DISPATCH", "evt": "READY"], to: peerFD)
+            _ = try readAndAcknowledgeCommand(from: peerFD)
+        }
+
+        await service.setEnabled(true)
+        try await peer.value
+        XCTAssertEqual(service.stateSnapshot, .connected)
+        processes.set([-1])
+        await service.discordApplicationsChanged()
+        XCTAssertEqual(service.stateSnapshot, .connected)
+        processes.set([])
+        await service.discordApplicationsChanged()
+        XCTAssertEqual(service.stateSnapshot, .disconnected)
+        XCTAssertEqual(service.failureSnapshot, .notRunning)
+        let retry = await service.reconnectTask
+        XCTAssertNil(retry)
+        await service.setEnabled(false)
+    }
+
+    func testSocketLossAfterQuitDoesNotStartReconnectBeforeNotification() async {
+        var sockets = [Int32](repeating: -1, count: 2)
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        defer { Darwin.close(sockets[1]) }
+        let service = DiscordRPCService(clientID: "test", discordProcesses: { [] })
+        await service.installTestSocket(sockets[0])
+        let generation = await service.connectionGeneration
+        await service.handleConnectionLost(fd: sockets[0], generation: generation)
+        XCTAssertEqual(service.failureSnapshot, .notRunning)
+        let retry = await service.reconnectTask
+        XCTAssertNil(retry)
     }
 }
 

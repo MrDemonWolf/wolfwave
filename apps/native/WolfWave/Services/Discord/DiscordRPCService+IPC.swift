@@ -44,23 +44,22 @@ extension DiscordRPCService {
         // new `.connecting` state after the final user intent is already off.
         guard isEnabled else { return }
         guard state == .disconnected else { return }
-        lastFailure = .none
-        guard !clientID.isEmpty else {
+        guard !clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             Log.warn("DiscordRPCService: No client ID configured: skipping connection", category: .discord)
             lastFailure = .notConfigured
             return
         }
 
-        state = .connecting
-        let attemptGeneration = connectionGeneration
-
-        let candidates = tempDirectoryCandidates()
-        guard !candidates.isEmpty else {
-            Log.error("DiscordRPCService: Cannot determine any temp directory", category: .discord)
-            lastFailure = .socketUnavailable
-            state = .disconnected
+        let processes = discordProcesses()
+        guard !processes.isEmpty else {
+            markDiscordStopped()
             return
         }
+        lastFailure = .none
+        state = .connecting
+        let attemptGeneration = connectionGeneration
+        let candidates = await runOnIPCQueue { Self.tempDirectoryCandidates(for: processes) }
+        guard connectionGeneration == attemptGeneration, state == .connecting, isEnabled else { return }
 
         for basePath in candidates {
             Log.debug("DiscordRPCService: Searching for IPC socket in \(basePath)", category: .discord)
@@ -110,7 +109,7 @@ extension DiscordRPCService {
                     // runs on ipcQueue. A setEnabled(false) interleave during that
                     // await bumps the generation and sets socketFD = -1. Committing
                     // .connected here would wedge the service on a dead fd because
-                    // connectIfNeeded and pollTick both require .disconnected.
+                    // connectIfNeeded requires .disconnected.
                     // Re-validate before publishing the successful connection.
                     guard ownsConnection(fd: fd, generation: attemptGeneration), isEnabled else {
                         if ownsConnection(fd: fd, generation: attemptGeneration) {
@@ -124,8 +123,7 @@ extension DiscordRPCService {
                     Log.info("DiscordRPCService: Connected to Discord on slot \(slot)", category: .discord)
                     state = .connected
                     lastFailure = .none
-                    reconnectDelay = AppConstants.Discord.reconnectBaseDelay
-                    updateAvailabilityPolling()
+                    cancelReconnect()
                     await refreshPresenceFromSettings()
                     startIPCReadPump()
                     return
@@ -153,12 +151,10 @@ extension DiscordRPCService {
         guard isEnabled,
               connectionGeneration == attemptGeneration,
               state == .connecting else { return }
-        // Only claim Discord is closed when no slot rejected us. A handshake
-        // rejection recorded above outranks this.
-        if lastFailure != .handshakeRejected {
-            lastFailure = .notRunning
-        }
+        // The desktop client may still be starting its IPC server.
+        if lastFailure != .handshakeRejected { lastFailure = .socketUnavailable }
         state = .disconnected
+        scheduleReconnectIfNeeded()
     }
 
     /// Result of one injected `poll` call used by the nonblocking-connect seam.
@@ -245,11 +241,19 @@ extension DiscordRPCService {
             return -1
         }
 
-        guard setSocketTimeouts(fd) else {
+        guard peerMatchesUser(fd, uid: geteuid()), setSocketTimeouts(fd) else {
             Darwin.close(fd)
             return -1
         }
         return fd
+    }
+
+    /// Discord supports a shared /tmp fallback. Never send the handshake or
+    /// listening activity to a different local user, even if they own slot 0.
+    nonisolated static func peerMatchesUser(_ fd: Int32, uid: uid_t) -> Bool {
+        var owner: uid_t = 0
+        var group: gid_t = 0
+        return getpeereid(fd, &owner, &group) == 0 && owner == uid
     }
 
     /// Waits for a nonblocking connect to finish within an absolute monotonic
@@ -365,7 +369,9 @@ extension DiscordRPCService {
         }
 
         guard result.response != nil else {
-            if result.readErrno != 0 {
+            if let rejection = result.rejection {
+                recordIPCRejection(rejection)
+            } else if result.readErrno != 0 {
                 let err = result.readErrno
                 let reason = "\(err) (\(String(cString: strerror(err))))"
                 Log.error(
@@ -479,6 +485,7 @@ extension DiscordRPCService {
         /// Peer closed, sent CLOSE, sent a malformed frame, or I/O failed.
         /// `errno` is 0 for a clean close.
         case connectionLost(errno: Int32)
+        case closed(code: Int?)
     }
 
     /// Starts the sole unsolicited-frame reader for the current connection.
@@ -509,7 +516,7 @@ extension DiscordRPCService {
             switch result {
             case .handled:
                 break
-            case .needsDrain, .connectionLost:
+            case .needsDrain, .connectionLost, .closed:
                 Task {
                     await self?.handleIdleReadResult(
                         result,
@@ -542,6 +549,10 @@ extension DiscordRPCService {
         while ownsConnection(fd: fd, generation: generation), state == .connected {
             switch result {
             case .handled:
+                return
+            case .closed(let code):
+                recordIPCRejection(.closed(code))
+                await handleConnectionLost(fd: fd, generation: generation)
                 return
             case .connectionLost(let err):
                 if err != 0 {
@@ -590,7 +601,7 @@ extension DiscordRPCService {
                 return .connectionLost(errno: readResult.errno)
             }
             if frame.opcode == Opcode.close.rawValue {
-                return .connectionLost(errno: 0)
+                return .closed(code: frame.closeCode)
             }
             guard frame.opcode == Opcode.ping.rawValue else { continue }
             guard let pong = encodeRawFrame(
@@ -655,38 +666,36 @@ extension DiscordRPCService {
         Swift.min(current * 2, max)
     }
 
-    /// Handles a lost connection by disconnecting and scheduling reconnect.
-    ///
-    /// Ignored for a stale `(fd, generation)`. The reconnect fires after the
-    /// current ``reconnectDelay``, which then doubles up to `reconnectMaxDelay`;
-    /// a successful connect resets it. The availability poll also runs while
-    /// disconnected, so whichever fires first reconnects.
+    /// Discord can close the socket before macOS announces the quit.
     func handleConnectionLost(fd: Int32, generation: UInt64) async {
         guard ownsConnection(fd: fd, generation: generation) else { return }
         await disconnect()
-        // The coarse availability fallback is useful only while disconnected;
-        // successful connect paths stop it again immediately.
-        updateAvailabilityPolling()
-
-        guard isEnabled else { return }
-
-        let delay = reconnectDelay
-        Log.info("DiscordRPCService: Scheduling reconnect in \(delay)s", category: .discord)
-        reconnectTask?.cancel()
-        reconnectTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled, let self else { return }
-            await self.attemptReconnect()
-        }
-
-        reconnectDelay = Self.nextBackoff(
-            reconnectDelay,
-            max: AppConstants.Discord.reconnectMaxDelay)
+        guard connectionGeneration == generation &+ 1 else { return }
+        scheduleReconnectIfNeeded()
     }
 
-    /// Reconnect timer body: connects if the service is still enabled.
+    /// A launch often precedes the first listener. Keep backing off until a
+    /// socket is ready, but never wake periodically while Discord is closed.
+    private func scheduleReconnectIfNeeded() {
+        guard isEnabled, state == .disconnected, reconnectTask == nil else { return }
+        guard !discordProcesses().isEmpty else {
+            markDiscordStopped()
+            return
+        }
+
+        let delay = reducedPower && reconnectDelay > AppConstants.Discord.reconnectBaseDelay
+            ? AppConstants.Discord.reconnectMaxDelay : reconnectDelay
+        Log.info("DiscordRPCService: Scheduling reconnect in \(delay)s", category: .discord)
+        reconnectDelay = Self.nextBackoff(delay, max: AppConstants.Discord.reconnectMaxDelay)
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            await self?.attemptReconnect()
+        }
+    }
+
     private func attemptReconnect() async {
-        guard isEnabled else { return }
+        guard !Task.isCancelled else { return }
+        reconnectTask = nil
         await connectIfNeeded()
     }
 }

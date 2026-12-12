@@ -49,7 +49,7 @@ struct DiscordIPCFramingTests {
         #expect(handshake.declaredLength == UInt32(handshake.payload.count))
         let body = try #require(DiscordRPCService.decodeFramePayload(handshake.payload))
         #expect(body["client_id"] as? String == "framing-client")
-        #expect(body["v"] != nil)
+        #expect(body["v"] as? Int == 1)
     }
 
     @Test("Two frames in one write are both consumed in order")
@@ -168,6 +168,38 @@ struct DiscordIPCFramingTests {
         #expect(!succeeded)
         #expect(elapsed < .seconds(2), "Rejection must not wait out the 5 s deadline")
         #expect(leftover == 0, "A rejected header must not stay buffered")
+    }
+
+    @Test("A handshake ERROR is final even if Discord leaves the socket open")
+    func handshakeErrorEndsTransaction() async throws {
+        let pair = try FramingSocketPair()
+        defer { pair.closePeer() }
+        let service = DiscordRPCService(clientID: "test", ipcTransactionTimeoutNanoseconds: 5_000_000_000)
+        await service.installFramingTestSocket(pair.serviceFD)
+        let error = try framingFrame(
+            opcode: .frame, json: ["cmd": "DISPATCH", "evt": "ERROR", "data": ["code": 4007]])
+        let ready = try framingFrame(opcode: .frame, json: ["cmd": "DISPATCH", "evt": "READY"])
+        try framingWrite(error + ready, to: pair.peerFD)
+        let succeeded = await service.performHandshake()
+        await service.releaseFramingTestSocket()
+        #expect(!succeeded, "A later READY cannot override an explicit rejection")
+    }
+
+    @Test("A rate-limit CLOSE uses maximum backoff, unlike an invalid-client CLOSE")
+    func rateLimitedHandshake() async throws {
+        for code in [4000, 4002] {
+            let pair = try FramingSocketPair()
+            defer { pair.closePeer() }
+            let service = DiscordRPCService(clientID: "test")
+            await service.installFramingTestSocket(pair.serviceFD)
+            try framingWrite(framingFrame(opcode: .close, json: ["code": code]), to: pair.peerFD)
+            let succeeded = await service.performHandshake()
+            let delay = await service.reconnectDelay
+            await service.releaseFramingTestSocket()
+            #expect(!succeeded)
+            #expect(delay == (code == 4002
+                ? AppConstants.Discord.reconnectMaxDelay : AppConstants.Discord.reconnectBaseDelay))
+        }
     }
 
     @Test("A non-READY reply followed by CLOSE fails the handshake")

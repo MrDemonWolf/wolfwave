@@ -222,6 +222,52 @@ extension DiscordRPCServiceTests {
         }
     }
 
+    /// RPC error 4000 rejects the payload, not the connection. Retrying an
+    /// identical payload only consumes another presence update.
+    func testInvalidPayloadDoesNotRetryOrDropSocket() async throws {
+        var sockets = [Int32](repeating: -1, count: 2)
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let service = DiscordRPCService(clientID: "test")
+        await service.updatePresence(track: "Rejected", artist: "Artist", album: "", playlist: "")
+        await service.installTestSocket(sockets[0], presenceInterval: 30)
+        let peer = Task.detached {
+            let command = try readRPCPayload(from: peerFD)
+            guard let nonce = command["nonce"] as? String else { throw DiscordTestSocketError.invalidPayload }
+            try writeRPCPayload([
+                "cmd": "SET_ACTIVITY", "nonce": nonce, "evt": "ERROR",
+                "data": ["code": 4000, "message": "Invalid payload"]
+            ], to: peerFD)
+        }
+        await service.sendActivityFrame(["details": "Rejected"])
+        try await peer.value
+        let retried = await service.presenceRetryUsed
+        XCTAssertFalse(retried)
+        XCTAssertEqual(service.stateSnapshot, .connected)
+        await service.releaseTestSocket()
+    }
+
+    func testIdleRateLimitCloseBacksOffWhileClientStillRuns() async throws {
+        var sockets = [Int32](repeating: -1, count: 2)
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        defer { Darwin.close(sockets[1]) }
+        let service = DiscordRPCService(
+            clientID: "test", discordProcesses: { [-1] }, ipcSocketOpener: { _, _ in -1 })
+        await service.installTestSocket(sockets[0])
+        await service.startIPCReadPump()
+        try writeRPCFrame(opcode: .close, payload: Data(#"{"code":4002}"#.utf8), to: sockets[1])
+        let scheduled = await waitUntil { await service.reconnectTask != nil }
+        XCTAssertTrue(scheduled)
+        let delay = await service.reconnectDelay
+        XCTAssertEqual(delay, AppConstants.Discord.reconnectMaxDelay)
+        XCTAssertEqual(service.stateSnapshot, .disconnected)
+        await service.setEnabled(false)
+    }
+
     // MARK: - Frame payload decode (pure, no live socket)
     //
     // `decodeFramePayload` is the seam behind `readIPCFrame`. A hostile or garbled

@@ -10,7 +10,7 @@ import Foundation
 import Testing
 @testable import WolfWave
 
-/// `DiscordRPCService.tmpDir(fromProcArgs2:)` against crafted `KERN_PROCARGS2` buffers:
+/// `DiscordRPCService.ipcDirectories(fromProcArgs2:)` against crafted `KERN_PROCARGS2` buffers:
 /// the environment starts after exactly `argc` argv strings, even when one is empty or
 /// not valid UTF-8.
 @Suite("Discord KERN_PROCARGS2 parsing")
@@ -31,13 +31,59 @@ struct DiscordProcArgsParsingTests {
 
     // MARK: - Tests
 
+    @Test("All three macOS channels use the actual bundle IDs, excluding helpers")
+    func desktopChannels() {
+        #expect(Set(DiscordRPCService.discordBundleIDs) == [
+            "com.hnc.Discord", "com.hnc.DiscordPTB", "com.hnc.DiscordCanary"
+        ])
+    }
+
+    @Test("IPC directories follow Discord priority regardless of environment ordering")
+    func directoryPriority() {
+        let bytes = buffer(execPath: "/Discord", argv: [Array("Discord".utf8)], env: [
+            "TEMP=/fourth", "TMP=/third", "TMPDIR=/second", "XDG_RUNTIME_DIR=/first"
+        ])
+        #expect(DiscordRPCService.ipcDirectories(fromProcArgs2: bytes) ==
+            ["/first", "/second", "/third", "/fourth"])
+    }
+
+    @Test("Empty and relative overrides cannot mask an absolute directory")
+    func invalidOverrides() {
+        let bytes = buffer(execPath: "/Discord", argv: [Array("Discord".utf8)], env: [
+            "XDG_RUNTIME_DIR=", "TMPDIR=relative", "TMP=/safe"
+        ])
+        #expect(DiscordRPCService.ipcDirectories(fromProcArgs2: bytes) == ["/safe"])
+    }
+
+    @Test("The canonical socket path keeps the /private prefix required by the sandbox")
+    func canonicalHostDirectory() {
+        let paths = DiscordRPCService.directoryCandidates(
+            overrides: ["/var/folders/ab/xyz/T/"], userDirectory: nil,
+            tempDirectory: "/private/var/folders/ab/xyz/T"
+        )
+        #expect(paths == ["/private/var/folders/ab/xyz/T", "/private/tmp"])
+    }
+
+    @Test("The sandbox can use the host temp directory even if process arguments are unavailable")
+    func hostDirectoryFallback() {
+        let paths = DiscordRPCService.directoryCandidates(
+            overrides: ["/tmp/", "/private/tmp"],
+            userDirectory: "/private/var/folders/ab/xyz/0/",
+            tempDirectory: "/Users/wolf/Library/Containers/app/Data/tmp/"
+        )
+        #expect(paths.first == "/private/tmp")
+        #expect(paths.filter { $0 == "/private/tmp" }.count == 1)
+        #expect(paths.contains("/private/var/folders/ab/xyz/T"))
+        #expect(!paths.contains("/Users/wolf/Library/Containers/app/Data/tmp"))
+    }
+
     @Test("Reads TMPDIR when it is the first environment entry")
     func readsFirstEnvironmentEntry() {
         let bytes = buffer(
             execPath: "/Applications/Discord.app/Contents/MacOS/Discord",
             argv: [Array("Discord".utf8)],
             env: ["TMPDIR=/var/folders/ab/xyz/T/", "HOME=/Users/wolf"])
-        #expect(DiscordRPCService.tmpDir(fromProcArgs2: bytes) == "/var/folders/ab/xyz/T/")
+        #expect(DiscordRPCService.ipcDirectories(fromProcArgs2: bytes).first == "/var/folders/ab/xyz/T/")
     }
 
     @Test("An empty argv entry does not shift where the environment starts")
@@ -46,7 +92,7 @@ struct DiscordProcArgsParsingTests {
             execPath: "/Applications/Discord.app/Contents/MacOS/Discord",
             argv: [Array("Discord".utf8), [], Array("--flag".utf8)],
             env: ["TMPDIR=/var/folders/cd/abc/T/", "PATH=/usr/bin"])
-        #expect(DiscordRPCService.tmpDir(fromProcArgs2: bytes) == "/var/folders/cd/abc/T/")
+        #expect(DiscordRPCService.ipcDirectories(fromProcArgs2: bytes).first == "/var/folders/cd/abc/T/")
     }
 
     @Test("A non-UTF-8 argv entry does not shift where the environment starts")
@@ -55,7 +101,7 @@ struct DiscordProcArgsParsingTests {
             execPath: "/Applications/Discord.app/Contents/MacOS/Discord",
             argv: [Array("Discord".utf8), [0xFF, 0xFE]],
             env: ["TMPDIR=/var/folders/ef/def/T/"])
-        #expect(DiscordRPCService.tmpDir(fromProcArgs2: bytes) == "/var/folders/ef/def/T/")
+        #expect(DiscordRPCService.ipcDirectories(fromProcArgs2: bytes).first == "/var/folders/ef/def/T/")
     }
 
     @Test("An argv string that looks like TMPDIR is not read as the environment")
@@ -64,14 +110,14 @@ struct DiscordProcArgsParsingTests {
             execPath: "/Discord",
             argv: [Array("Discord".utf8), Array("TMPDIR=/wrong".utf8)],
             env: ["TMPDIR=/right"])
-        #expect(DiscordRPCService.tmpDir(fromProcArgs2: bytes) == "/right")
+        #expect(DiscordRPCService.ipcDirectories(fromProcArgs2: bytes).first == "/right")
     }
 
     @Test("Strings after the environment terminator are not read")
     func stopsAtEnvironmentTerminator() {
         var bytes = buffer(execPath: "/Discord", argv: [Array("Discord".utf8)], env: ["HOME=/Users/wolf"])
         bytes += Array("TMPDIR=/apple-string".utf8) + [0]
-        #expect(DiscordRPCService.tmpDir(fromProcArgs2: bytes) == nil)
+        #expect(DiscordRPCService.ipcDirectories(fromProcArgs2: bytes).isEmpty)
     }
 
     /// Little-endian `argc` header followed by `rest`.
@@ -89,6 +135,6 @@ struct DiscordProcArgsParsingTests {
 
     @Test("Malformed buffers return nil", arguments: malformedBuffers)
     func malformed(bytes: [UInt8]) {
-        #expect(DiscordRPCService.tmpDir(fromProcArgs2: bytes) == nil)
+        #expect(DiscordRPCService.ipcDirectories(fromProcArgs2: bytes).isEmpty)
     }
 }

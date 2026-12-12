@@ -313,9 +313,9 @@ WolfWave tells you which of three problems it is:
 |---|---|---|
 | "Discord isn't running" | No Discord app found | Open Discord. WolfWave connects on its own. |
 | "Discord refused the connection" | Discord is running but said no | Restart Discord |
-| "WolfWave can't reach Discord" | macOS blocked the connection | Restart WolfWave. If it keeps happening, send a bug report. |
+| "WolfWave can't reach Discord" | Discord is open but its local connection is still starting or macOS blocked it | Wait for Discord to finish starting. WolfWave retries automatically. If the message persists, restart Discord and send a bug report. |
 
-You need the Discord **desktop app**. Discord in a web browser can't show WolfWave's status.
+Use Discord **Stable**, **PTB**, or **Canary** on the same Mac. If you have several open, quit all but the one where you want the song to appear. WolfWave connects to the first available Discord session. A browser tab can't provide the local connection.
 
 ### Not configured [#discord-client-id]
 
@@ -373,12 +373,14 @@ The plugin shows what's wrong right on the keys.
 - The Stream Widgets server is off or couldn't start. The Stream Deck pane says **Server off**, **Server error**, or **Starting**.
 - No control token is pasted into the plugin yet.
 - WolfWave rejected the token.
+- The plugin's port is wrong, so it reached a different app.
 
 **Fix:**
 
 1. Open WolfWave.
 2. Turn on the server in **Settings → Stream Widgets**. Stream Deck uses the same server, even if you don't use the overlay.
 3. If the plugin's panel says "WolfWave rejected this token", copy **Stream Deck Control Token** again from **Settings → Stream Deck** and paste it into the plugin. The token changes when you make a new one, and the overlay token won't work here.
+4. If the panel says "Something other than WolfWave answered on port…", set the plugin's **Port** to the port shown in **Settings → Stream Deck**.
 
 ### Every key says Token? [#streamdeck-token]
 
