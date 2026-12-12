@@ -5,7 +5,7 @@
 ## Purpose
 Inline gate notice shown when a pane's feature depends on a live Twitch connection. It maps the two Twitch auth flags `(isConnected, reauthNeeded)` to one of three outcomes: an **expired** sign-in renders an orange `.warning` banner, a never-**disconnected** state renders a quiet [`HintRow`](hint-row.md) with a lock glyph, and a connected-and-valid state renders nothing. Centralizes the style/icon/copy split that the Twitch pane's Bot Commands card and the Song Requests pane each hand-rolled (and that had drifted: Song Requests showed the calm "connect" info note even when the sign-in had actually expired).
 
-An expired sign-in is an error the user can fix, so when the caller passes `onReconnect` it renders as an [`ErrorCallout`](error-callout.md) (`twitch.signInExpired`, title "Twitch sign-in expired", one "Reconnect with Twitch" button). Without a handler there is nothing to press, so it stays a plain [`CalloutBanner`](callout-banner.md) note. Every shipping call site (Twitch Bot Commands, Custom Commands, Song Requests, and the History & Stats `!stats` card) passes `SettingsView.reconnectTwitch`, which jumps to the Twitch pane's account card (where the device code renders) and starts the sign-in. The disconnected state is a prerequisite, not an error, so it is a `.secondary` lock `HintRow` with no wash: it never stacks a second washed box under a pane's error banners, and every lock or prerequisite note in Settings reads the same. When the caller passes `onConnect` (a pane outside Twitch), a small borderless **Open Twitch Settings** button sits under the hint so the note is never a dead end. Inside the Twitch pane, leave `onConnect` nil: the sign-in button is already on screen.
+An expired sign-in is an error the user can fix, so when the caller passes `onReconnect` it renders as an [`ErrorCallout`](error-callout.md) (`twitch.signInExpired`, title "Twitch sign-in expired", one "Reconnect with Twitch" button). Without a handler there is nothing to press, so it stays a plain [`CalloutBanner`](callout-banner.md) note. Every shipping call site (Twitch Bot Commands, Custom Commands, Song Requests, and the History & Stats `!stats` card) passes `SettingsView.reconnectTwitch`, which jumps to the Twitch pane's account card (where the device code renders) and starts the sign-in. The disconnected state is a prerequisite, not an error, so it is a `.secondary` lock `HintRow` with no wash: it never stacks a second washed box under a pane's error banners, and every lock or prerequisite note in Settings reads the same. When the caller passes `onConnect` (a pane outside Twitch), a small bordered **Open Twitch Settings** button sits under the hint so the note is never a dead end. Inside the Twitch pane, leave `onConnect` nil: the sign-in button is already on screen.
 
 ## API
 ```swift
@@ -27,7 +27,7 @@ TwitchConnectionNotice(
 | `expiredMessage` | `String` | (required) | Copy for the orange warning. Keep it feature-specific ("…song requests" vs "…chat commands"). |
 | `disconnectedMessage` | `String` | (required) | Copy for the lock `HintRow` (11pt `.secondary`). |
 | `onReconnect` | `(@MainActor () -> Void)?` | `nil` | Starts the Twitch reconnect. When set, the expired state becomes an `ErrorCallout` with a "Reconnect with Twitch" button. The title already says the sign-in expired, so word `expiredMessage` as what stopped working. |
-| `onConnect` | `(@MainActor () -> Void)?` | `nil` | Opens the Twitch settings pane. When set, the disconnected state adds a borderless small "Open Twitch Settings" button under the hint. Leave `nil` inside the Twitch pane. |
+| `onConnect` | `(@MainActor () -> Void)?` | `nil` | Opens the Twitch settings pane. When set, the disconnected state adds a bordered small "Open Twitch Settings" button under the hint. Leave `nil` inside the Twitch pane. |
 | `connectAccessibilityIdentifier` | `String` | `"twitchNoticeOpenSettingsButton"` (`defaultConnectIdentifier`) | UI-test identifier for that button. Pass your own when a pane shows more than one notice. |
 
 ### State resolution
@@ -35,7 +35,7 @@ TwitchConnectionNotice(
 | `reauthNeeded` | `isConnected` | `State` | Rendered |
 |---|---|---|---|
 | `true` | any | `.expired` | `onReconnect` set: `ErrorCallout(error: expiredError(message: expiredMessage))`. Otherwise `CalloutBanner(expiredMessage, style: .warning)` |
-| `false` | `false` | `.disconnected` | `HintRow(disconnectedMessage, systemImage: "lock.fill")`, plus a borderless small "Open Twitch Settings" button when `onConnect` is set |
+| `false` | `false` | `.disconnected` | `HintRow(disconnectedMessage, systemImage: "lock.fill")`, plus a bordered small "Open Twitch Settings" button when `onConnect` is set |
 | `false` | `true` | `.ready` | `EmptyView` |
 
 `State.resolve(isConnected:reauthNeeded:)` and `expiredError(message:)` are pure, `nonisolated` static functions, unit-tested by `TwitchConnectionNoticeTests` (which also checks that a reconnect handler adds the action row, that `onConnect` adds the button row to the disconnected state and leaves the expired state alone, and the button's default identifier and title).
@@ -54,7 +54,7 @@ graph LR
   Expired -->|no handler| Note["CalloutBanner .warning"]
   Resolve --> Disconnected[".disconnected"]
   Disconnected --> Hint["HintRow lock.fill"]
-  Disconnected -->|onConnect set| Open["Button Open Twitch Settings (borderless, small)"]
+  Disconnected -->|onConnect set| Open["Button Open Twitch Settings (bordered, small)"]
   Resolve --> Ready[".ready → EmptyView"]
 ```
 
