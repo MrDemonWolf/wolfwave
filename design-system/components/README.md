@@ -78,6 +78,10 @@ blocks declare; the Tokens section next to it renders every token family. When y
 | OnboardingStepScaffold | [onboarding-step-scaffold.md](onboarding-step-scaffold.md) |
 | OnboardingToggleCard | [onboarding-toggle-card.md](onboarding-toggle-card.md) |
 | MenuBarPointer | [menu-bar-pointer.md](menu-bar-pointer.md) |
+| OnboardingPreviewFrame | [onboarding-preview-frame.md](onboarding-preview-frame.md) |
+| OnboardingFlowDiagram | [onboarding-flow-diagram.md](onboarding-flow-diagram.md) |
+| OnboardingChatPreview | [onboarding-chat-preview.md](onboarding-chat-preview.md) |
+| OnboardingAlertPreview | [onboarding-alert-preview.md](onboarding-alert-preview.md) |
 
 ## Catalog entry template
 

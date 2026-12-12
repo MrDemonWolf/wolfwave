@@ -13,8 +13,10 @@ import SwiftUI
 /// Second step, right after Welcome: everything else builds on this grant.
 ///
 /// This step only handles the Apple Events (Automation) grant for Music.app.
-/// The state shows one of three layouts: a grant button (`.unknown`), a
-/// confirmation (`.granted`), or fix-it steps with Check again (`.denied`).
+/// An example now-playing card shows what WolfWave reads, then the state
+/// shows one of three layouts: a grant button (`.unknown`), a confirmation
+/// (`.granted`), or fix-it steps with Check again (`.denied`, which hides the
+/// example so the fix gets the room).
 struct OnboardingPermissionsStepView: View {
 
     // MARK: - Properties
@@ -45,7 +47,7 @@ struct OnboardingPermissionsStepView: View {
     var body: some View {
         OnboardingStepScaffold(
             title: "Let WolfWave see your music",
-            description: "WolfWave needs to see what's playing in Apple Music. Everything else builds on this.",
+            description: "WolfWave reads the song playing in Apple Music.",
             icon: {
                 BrandTile(
                     background: AnyShapeStyle(
@@ -65,8 +67,16 @@ struct OnboardingPermissionsStepView: View {
                 )
             },
             extras: {
-                appleMusicSection
-                    .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: permissionState)
+                VStack(spacing: DSSpace.s5) {
+                    // The fix-it callout needs the room, so the example steps
+                    // aside while access is blocked.
+                    if permissionState != .denied {
+                        example
+                            .transition(.opacity)
+                    }
+                    appleMusicSection
+                }
+                .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: permissionState)
             }
         )
         // The Apple Events probe can take tens of milliseconds, so it runs
@@ -86,6 +96,25 @@ struct OnboardingPermissionsStepView: View {
         // switches back to WolfWave instead of making them press Recheck.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             recheckTapped()
+        }
+    }
+
+    // MARK: - Example
+
+    /// What WolfWave reads from Apple Music: the Settings now-playing card,
+    /// filled with the made-up sample song (never the user's real track).
+    private var example: some View {
+        OnboardingPreviewFrame(
+            accessibilityLabel: OnboardingSample.Label.appleMusic,
+            accessibilityIdentifier: "onboarding.preview.appleMusic"
+        ) {
+            NowPlayingHeroCard(
+                track: OnboardingSample.title,
+                artist: OnboardingSample.artist,
+                album: OnboardingSample.album,
+                elapsed: OnboardingSample.elapsed,
+                duration: OnboardingSample.duration
+            )
         }
     }
 
@@ -228,7 +257,14 @@ struct OnboardingPermissionsStepView: View {
 
 // MARK: - Preview
 
-#Preview {
+#Preview("Light") {
     OnboardingPermissionsStepView()
-        .frame(width: 600, height: 520)
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    OnboardingPermissionsStepView()
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.dark)
 }

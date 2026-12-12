@@ -530,6 +530,15 @@ nonisolated enum AppConstants {
         /// Height of the onboarding window
         static let windowHeight: CGFloat = DSDimension.Onboarding.windowHeight
 
+        /// Fixed wizard chrome above and below the step area: the progress
+        /// header (60pt), its divider (1pt), and the footer (56pt).
+        static let chromeHeight: CGFloat = 117
+
+        /// Height left for a step: 443pt in the 560pt window. Every step's
+        /// first-visit layout, example preview included, fits it without
+        /// scrolling. The step previews render at this height to check that.
+        static let stepAreaHeight: CGFloat = windowHeight - chromeHeight
+
         /// Side length of the brand tile used as the visual anchor for each integration step.
         static let brandTileSize: CGFloat = DSDimension.Onboarding.brandTileSize
 

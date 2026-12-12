@@ -76,7 +76,7 @@ Subclasses of `WolfWaveUITestCase` declare what they want through
 
 - **Onboarding**: the window opens on a true first launch; walking Next through
   every step reaches Finish and closes the wizard; Back (and Escape) returns a step; the progress header names the step; Skip setup
-  dismisses it.
+  dismisses it; steps 1-6 each show an example labelled "Example:" (`onboarding.preview.<step>`).
 - **Settings**: the native App menu opens the window, and every sidebar pane renders. That
   second one exists because of a real shipped bug: a persisted value outside a
   picker's tag set trapped inside SwiftUI's layout and took the whole settings

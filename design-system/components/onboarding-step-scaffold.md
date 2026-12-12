@@ -40,24 +40,30 @@ Generic over `Icon: View` and `Extras: View`, so there is no `AnyView` erasure.
 
 ## Tokens used
 
-- `DSSpace.s6` (16) top padding
+- `DSSpace.s6` (16) top and bottom padding
 - `DSSpace.s5` (14) icon-to-title gap
 - `DSSpace.s1h` (6) title-to-description gap
-- `DSSpace.s7` (20) description-to-controls gap
-- `DSSpace.s8` (24) horizontal and bottom padding
+- `DSSpace.s6` (16) description-to-controls gap
+- `DSSpace.s8` (24) horizontal padding
 - `DSFont.Size.x2xl` (22) `.bold` title
 - `DSFont.Size.base` (13) description, `.secondary`
 - `DSDimension.Onboarding.contentMaxWidth` (440) line-length cap for description and controls
+
+The scaffold costs 167pt per step (16 top + 56 icon + 14 + 27 title + 6 + 16 one-line
+description + 16 gap + 16 bottom). In the 560pt window the step area is 443pt, which leaves
+276pt for `extras`: an example preview plus the step's controls. The description-to-controls
+gap and the bottom padding were 20 and 24 before the example previews; each step got 12pt
+back so the previews fit without raising the window.
 
 ## Anatomy
 
 ```mermaid
 graph TD
-  R["VStack spacing 0 · padding top s6 / sides s8 / bottom s8 · alignment top"]
+  R["VStack spacing 0 · padding top s6 / sides s8 / bottom s6 · alignment top"]
   R --> I["icon() · padding.bottom s5"]
   R --> T["Text(title) · 22 bold · centered · isHeader"]
   R --> D["Text(description) · 13 secondary · maxWidth contentMaxWidth · padding.top s1h"]
-  R --> E["extras() · maxWidth contentMaxWidth · padding.top s7"]
+  R --> E["extras() · maxWidth contentMaxWidth · padding.top s6"]
 ```
 
 ## Accessibility
@@ -74,6 +80,7 @@ graph TD
 - ✅ Use it for every interior onboarding step, so the header never moves between screens. The Song Requests guided setup (`SongRequestSetupView+Steps.swift`) uses it too.
 - ✅ Keep the description to one short sentence. The controls explain the rest.
 - ✅ Let tall controls run down the window; the container scrolls.
+- ✅ Put a step's example first in `extras`, wrapped in [`OnboardingPreviewFrame`](onboarding-preview-frame.md), then the real controls.
 - ❌ Don't center it vertically again. That's what floated the controls away from the copy.
 - ❌ Don't add a second title or eyebrow above the title. The progress header names the step.
 - ❌ Don't restyle the title at the call site. Welcome and Completion are the 26pt bookends.

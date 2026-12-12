@@ -9,8 +9,12 @@
 import AppKit
 import SwiftUI
 
-/// Discord Rich Presence step: one switch, whether Discord is open right now,
-/// and (once on) what friends will see, with the buttons one tap away.
+/// Discord Rich Presence step: an example of what friends see, one switch,
+/// whether Discord is open right now, and (once on) the profile buttons one
+/// tap away.
+///
+/// The example stays up while the switch is off: it shows the result, not a
+/// connection, and its Example badge keeps it from reading as live.
 struct OnboardingDiscordStepView: View {
 
     // MARK: - Properties
@@ -42,6 +46,8 @@ struct OnboardingDiscordStepView: View {
             },
             extras: {
                 VStack(spacing: DSSpace.s4) {
+                    example
+
                     ToggleSettingRow(
                         title: "Show on Discord",
                         subtitle: presenceEnabled ? "On. Updates when the song changes." : "Off. Turn it on any time.",
@@ -80,6 +86,28 @@ struct OnboardingDiscordStepView: View {
     }
 
     // MARK: - Subviews
+
+    /// What friends see under the user's name, filled with the made-up sample
+    /// song. Compact, and without the Listen buttons, so the step fits with
+    /// the switch on; the Listen buttons row below explains them. No artwork
+    /// URL, so it falls back to the Apple Music tile like the real presence.
+    private var example: some View {
+        OnboardingPreviewFrame(
+            accessibilityLabel: OnboardingSample.Label.discord,
+            accessibilityIdentifier: "onboarding.preview.discord"
+        ) {
+            DiscordPreviewCard(
+                mode: .playing,
+                density: .compact,
+                trackTitle: OnboardingSample.title,
+                artist: OnboardingSample.artist,
+                album: OnboardingSample.album,
+                artworkURL: nil,
+                button1: nil,
+                button2: nil
+            )
+        }
+    }
 
     /// The profile buttons, on by default, with a one-tap switch.
     private var buttonsRow: some View {
@@ -136,7 +164,14 @@ struct OnboardingDiscordStepView: View {
 
 // MARK: - Preview
 
-#Preview {
+#Preview("Off, light") {
+    OnboardingDiscordStepView(presenceEnabled: .constant(false))
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.light)
+}
+
+#Preview("On, dark") {
     OnboardingDiscordStepView(presenceEnabled: .constant(true))
-        .frame(width: 600, height: 420)
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.dark)
 }

@@ -11,6 +11,9 @@ import SwiftUI
 /// OBS overlay step. One toggle drives both the WebSocket feed and the widget
 /// HTTP server so streamers see a single, useful Browser Source URL instead of
 /// chaining two switches. Advanced users can split them later in Settings.
+///
+/// It opens with an example of the overlay: the real `widget.html` renderer
+/// (Default theme, Horizontal layout) playing the made-up sample song.
 struct OnboardingOBSWidgetStepView: View {
 
     // MARK: - Properties
@@ -84,12 +87,38 @@ struct OnboardingOBSWidgetStepView: View {
             },
             extras: {
                 VStack(spacing: DSSpace.s4) {
-                    overlayToggleCard
-                    urlReveal
+                    example
+                    VStack(spacing: DSSpace.s3) {
+                        overlayToggleCard
+                        urlReveal
+                    }
                 }
                 .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: overlayEnabled)
             }
         )
+    }
+
+    // MARK: - Example
+
+    /// The overlay card as OBS shows it, with the default look and the sample
+    /// song. Settings-only header copy is off; the stage fits one Horizontal card.
+    /// The web view takes no mouse events, so the example cannot be scrolled,
+    /// selected, or reloaded.
+    private var example: some View {
+        OnboardingPreviewFrame(
+            accessibilityLabel: OnboardingSample.Label.overlay,
+            accessibilityIdentifier: "onboarding.preview.overlay"
+        ) {
+            WidgetAppearancePreview(
+                config: .defaults,
+                showsHeader: false,
+                demoTrack: OnboardingSample.widgetTrack,
+                stageHeightOverride: WidgetAppearancePreview.stageHeight(
+                    fitting: AppConstants.Widget.Defaults.layout
+                ),
+                isInteractive: false
+            )
+        }
     }
 
     // MARK: - Toggle Card
@@ -120,18 +149,15 @@ struct OnboardingOBSWidgetStepView: View {
     // MARK: - URL Reveal
 
     /// Browser Source URL with Copy, shown only while the overlay is on. Slides in
-    /// from the top when it appears.
+    /// from the top when it appears. No label or outer card: the switch's
+    /// subtitle ("On. Copy the link below.") already introduces it.
     @ViewBuilder
     private var urlReveal: some View {
         if overlayEnabled {
-            VStack(alignment: .leading, spacing: DSSpace.s3) {
+            VStack(alignment: .leading, spacing: DSSpace.s2) {
                 HStack(spacing: DSSpace.s2) {
-                    Text("Overlay link")
-                        .sectionEyebrow()
                     if streamerMode { StreamerModeBadge() }
-                }
 
-                HStack(spacing: DSSpace.s2) {
                     Text(verbatim: StreamerMode.mask(overlayURL, style: .url, isOn: streamerMode))
                         .font(.system(size: DSFont.Size.md, weight: .medium, design: .monospaced))
                         .foregroundStyle(.primary)
@@ -145,7 +171,9 @@ struct OnboardingOBSWidgetStepView: View {
                     )
                 }
                 .padding(.horizontal, DSSpace.s4)
-                .padding(.vertical, DSSpace.s3)
+                // s2, not s3: with the switch on, this step is the tallest
+                // state and must fit the 443pt step area without scrolling.
+                .padding(.vertical, DSSpace.s2)
                 .background(
                     RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
                         .fill(Color(nsColor: .textBackgroundColor))
@@ -155,20 +183,12 @@ struct OnboardingOBSWidgetStepView: View {
                         .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
                 )
 
-                Text("In OBS: Sources → + → Browser, then paste this link. Styles: Settings → Stream Widgets.")
+                Text("In OBS: Sources → + → Browser, then paste this link.")
                     .font(.system(size: DSFont.Size.sm))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DSSpace.s4)
             }
-            .padding(DSSpace.s4)
-            .background(
-                RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
-                    .fill(.regularMaterial)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
-                    .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
-            )
             .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
@@ -191,7 +211,17 @@ struct OnboardingOBSWidgetStepView: View {
 
 // MARK: - Preview
 
-#Preview {
+#Preview("Off, light") {
+    OnboardingOBSWidgetStepView(websocketEnabled: .constant(false))
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.light)
+}
+
+/// The overlay switch reads on only when the widget server is on too, which
+/// this preview's `@AppStorage` may not be; turn it on in the canvas to check
+/// the tallest state (about 272pt of extras).
+#Preview("Dark") {
     OnboardingOBSWidgetStepView(websocketEnabled: .constant(true))
-        .frame(width: 600, height: 480)
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.dark)
 }

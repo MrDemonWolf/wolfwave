@@ -37,6 +37,17 @@ final class OnboardingViewModelTests: WolfWaveTestCase {
         XCTAssertEqual(OnboardingViewModel.OnboardingStep.allCases.count, 7)
     }
 
+    /// Welcome's "Next:" line lists every step after Welcome, in order.
+    func testSetupPathSummaryListsStepsAfterWelcome() {
+        let summary = OnboardingViewModel.OnboardingStep.setupPathSummary
+        XCTAssertEqual(summary, "Apple Music › Discord › Twitch › Stream overlay › Alerts › Mac settings")
+        XCTAssertFalse(summary.contains("Welcome"))
+        XCTAssertEqual(
+            summary.components(separatedBy: " › ").count,
+            OnboardingViewModel.OnboardingStep.allCases.count - 1
+        )
+    }
+
     /// Apple Music access is step two: everything else depends on it.
     func testAppleMusicComesStraightAfterWelcome() {
         XCTAssertEqual(OnboardingViewModel.OnboardingStep.allCases.first, .welcome)

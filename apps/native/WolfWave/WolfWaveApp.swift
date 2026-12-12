@@ -523,8 +523,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func getCurrentSongInfo() -> String {
         guard isMusicAppOpen() else { return "🐺 The streamer needs to open Apple Music" }
         guard let song = currentSong, let artist = currentArtist else { return "🐺 Nothing playing right now" }
-        let verb = currentIsPaused ? "⏸️ Paused" : "▶️ Playing"
-        return appendSongLink(to: "🐺 \(verb): \(song) by \(artist)", track: song, artist: artist)
+        let reply = StringFormatting.songReply(title: song, artist: artist, isPaused: currentIsPaused)
+        return appendSongLink(to: reply, track: song, artist: artist)
     }
 
     /// Returns a formatted string with the previously played track for Twitch bot commands.
@@ -533,7 +533,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let song = lastSong, let artist = lastArtist else {
             return "🐺 No previous tracks yet, keep the music flowing!"
         }
-        return appendSongLink(to: "🐺 Previous: \(song) by \(artist)", track: song, artist: artist)
+        return appendSongLink(
+            to: StringFormatting.lastSongReply(title: song, artist: artist),
+            track: song,
+            artist: artist
+        )
     }
 
     /// The bare track names custom commands substitute for `$song` and

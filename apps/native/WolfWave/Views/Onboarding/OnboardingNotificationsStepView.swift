@@ -10,9 +10,10 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
-/// Notifications step. Asks for notification authorization, then lets the user
-/// pick which alerts they want. The per-alert toggles (song change, skip-vote
-/// started, skip-vote passed) stay disabled until authorization is granted.
+/// Notifications step. Opens with an example song-change banner, asks for
+/// notification authorization, then lets the user pick which alerts they
+/// want. The per-alert toggles (song change, skip-vote started, skip-vote
+/// passed) stay disabled until authorization is granted.
 /// Split out from the Apple Music permission step so each screen has one job.
 ///
 /// This is the one place onboarding asks for notification permission, and only
@@ -62,8 +63,8 @@ struct OnboardingNotificationsStepView: View {
 
     // MARK: - Notifications Section
 
-    /// The permission row plus the alert group. The permission row is a
-    /// button or a status line, never a switch, because macOS owns the
+    /// The example banner, the permission row, and the alert group. The
+    /// permission row is a button or a status line, never a switch, because macOS owns the
     /// answer: a switch that can't be turned off (or that opens System
     /// Settings) only looks like it does what it says.
     ///   - notDetermined → **Allow notifications** asks macOS
@@ -74,6 +75,8 @@ struct OnboardingNotificationsStepView: View {
         let isAuthorized = notificationsStatus == .authorized || notificationsStatus == .provisional
 
         VStack(alignment: .leading, spacing: DSSpace.s4) {
+            example
+
             permissionRow(isAuthorized: isAuthorized)
 
             // Locked, not hidden, until allowed: a user who skips the
@@ -84,6 +87,21 @@ struct OnboardingNotificationsStepView: View {
                 .disabled(!isAuthorized)
         }
         .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: notificationsStatus)
+    }
+
+    /// The song-change banner macOS would show for the made-up sample song,
+    /// built from the same content `NotificationService` posts.
+    private var example: some View {
+        OnboardingPreviewFrame(
+            accessibilityLabel: OnboardingSample.Label.alerts,
+            accessibilityIdentifier: "onboarding.preview.alerts"
+        ) {
+            OnboardingAlertPreview(content: OnboardingSample.alertContent)
+        }
+        // The frame hugs the banner, so the Example badge sits on the
+        // banner's own edge instead of floating past its corner.
+        .frame(maxWidth: OnboardingAlertPreview.maxWidth)
+        .frame(maxWidth: .infinity)
     }
 
     /// The permission control for the current status.
@@ -112,31 +130,25 @@ struct OnboardingNotificationsStepView: View {
                     .accessibilityIdentifier("onboardingNotificationsOpenSettings")
             }
         } else {
-            // The same centered pill-plus-caption as the Apple Music grant: both
-            // are a one-time macOS prompt.
-            VStack(spacing: DSSpace.s3) {
-                PillButton(
-                    // WolfWave's own brand blue (white label 5.6:1): this grant is
-                    // for WolfWave itself, not a partner service.
-                    background: AnyShapeStyle(DSColor.brand600),
-                    action: requestNotificationAuthorization,
-                    label: { Text("Allow notifications") }
-                )
-                .accessibilityLabel("Allow notifications")
-                .accessibilityIdentifier("onboardingNotificationsToggle")
-
-                Text("macOS asks once. Nothing pings you until you turn an alert on.")
-                    .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            // A one-time macOS prompt, like the Apple Music grant. The caption
+            // moved into the hint so the example banner has the room; the step
+            // description already says every alert starts off.
+            PillButton(
+                // WolfWave's own brand blue (white label 5.6:1): this grant is
+                // for WolfWave itself, not a partner service.
+                background: AnyShapeStyle(DSColor.brand600),
+                action: requestNotificationAuthorization,
+                label: { Text("Allow notifications") }
+            )
+            .accessibilityLabel("Allow notifications")
+            .accessibilityHint("macOS asks once.")
+            .accessibilityIdentifier("onboardingNotificationsToggle")
             .frame(maxWidth: .infinity)
         }
     }
 
-    /// The per-alert toggles, rendered as chrome-free rows stacked inside one
-    /// bordered card with text-aligned dividers between them.
+    /// The per-alert toggles, rendered as compact chrome-free rows stacked
+    /// inside one bordered card with text-aligned dividers between them.
     ///
     /// Before notifications are allowed the rows are disabled but not dimmed as a
     /// whole: only each switch and icon tile fades, so the titles and subtitles
@@ -149,11 +161,12 @@ struct OnboardingNotificationsStepView: View {
                 icon: "music.note",
                 iconColor: .pink,
                 title: "Song changes",
-                subtitle: "A banner with album art each time the track changes.",
+                subtitle: "Each time the track changes.",
                 isOn: $songChangeNotificationsEnabled,
                 accessibilityLabel: "Song change notifications",
                 accessibilityIdentifier: "onboardingSongChangeNotificationsToggle",
-                showsCardBackground: false
+                showsCardBackground: false,
+                density: .compact
             )
 
             rowDivider
@@ -162,11 +175,12 @@ struct OnboardingNotificationsStepView: View {
                 icon: "hand.raised.fill",
                 iconColor: .orange,
                 title: "Skip vote started",
-                subtitle: "When chat opens a vote to skip the current song.",
+                subtitle: "When chat starts a vote to skip.",
                 isOn: $skipVoteStartedNotificationsEnabled,
                 accessibilityLabel: "Skip vote started notifications",
                 accessibilityIdentifier: "onboardingSkipVoteStartedNotificationsToggle",
-                showsCardBackground: false
+                showsCardBackground: false,
+                density: .compact
             )
 
             rowDivider
@@ -175,11 +189,12 @@ struct OnboardingNotificationsStepView: View {
                 icon: "checkmark.seal.fill",
                 iconColor: .green,
                 title: "Skip vote passed",
-                subtitle: "When a chat skip-vote wins and the song is skipped.",
+                subtitle: "When a skip vote wins.",
                 isOn: $skipVotePassedNotificationsEnabled,
                 accessibilityLabel: "Skip vote passed notifications",
                 accessibilityIdentifier: "onboardingSkipVotePassedNotificationsToggle",
-                showsCardBackground: false
+                showsCardBackground: false,
+                density: .compact
             )
         }
         .subtleCardShell(cornerRadius: DSRadius.lg2)
@@ -230,7 +245,14 @@ struct OnboardingNotificationsStepView: View {
 
 // MARK: - Preview
 
-#Preview {
+#Preview("Light") {
     OnboardingNotificationsStepView()
-        .frame(width: 600, height: 520)
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    OnboardingNotificationsStepView()
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.dark)
 }
