@@ -113,6 +113,34 @@ final class OnboardingUITests: WolfWaveUITestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: Self.timeout), .completed)
     }
 
+    /// Steps 1-6 each show an example of what they produce, labelled as an
+    /// example for VoiceOver. Step 7 (Mac settings) has none on purpose.
+    ///
+    /// Apple Music hides its example while macOS has blocked access (the
+    /// fix-it callout needs the room), so that one check is skipped when the
+    /// machine running the test has denied it.
+    func testEveryStepShowsALabeledExample() {
+        let previews = ["welcome", "appleMusic", "discord", "twitch", "overlay", "alerts"]
+        expect(app.buttons[ID.next], "the wizard's Next button")
+
+        for (index, name) in previews.enumerated() {
+            if index > 0 { app.buttons[ID.next].click() }
+
+            let blocked = app.buttons["onboardingAppleMusic.openSystemSettingsButton"]
+            if name == "appleMusic", blocked.waitForExistence(timeout: 1) { continue }
+
+            let preview = app.descendants(matching: .any)["onboarding.preview.\(name)"]
+            XCTAssertTrue(
+                preview.waitForExistence(timeout: Self.timeout),
+                "Step \(index + 1) shows no `onboarding.preview.\(name)` example"
+            )
+            XCTAssertTrue(
+                preview.label.hasPrefix("Example:"),
+                "The \(name) example's label does not start with \"Example:\": \(preview.label)"
+            )
+        }
+    }
+
     func testSkipAllClosesTheWizard() {
         let skipAll = app.buttons[ID.skipAll]
         expect(skipAll, "the wizard's Skip All button")

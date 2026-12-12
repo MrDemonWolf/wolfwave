@@ -11,6 +11,14 @@ import SwiftUI
 /// Twitch connection step with branded tile, pill CTA, and reused `DeviceCodeView`
 /// for the OAuth Device Code flow. Optional, can be skipped from the nav bar.
 ///
+/// While signed out it opens with an example chat exchange: a viewer types
+/// `!song` and the channel replies with the exact wording the app sends. The
+/// example steps aside once sign-in starts, an error shows, or the account
+/// card is up, so those states get the room. It stays up while a saved
+/// sign-in loads, so a first visit never shifts when that check finishes.
+/// With the `!song` switch off it dims and says so, since chat would get no
+/// reply.
+///
 /// All auth and join state lives in the shared `TwitchViewModel`; this view
 /// only picks a layout per `integrationState` and forwards button presses.
 /// Signing in is two steps: authorize the account, then join a channel.
@@ -44,14 +52,18 @@ struct OnboardingTwitchStepView: View {
             icon: {
                 BrandTile(
                     background: AnyShapeStyle(AppConstants.Brand.twitch),
-                    glowColor: AppConstants.Brand.twitch,
                     glyph: BrandTileGlyph.asset("TwitchLogo")
                 )
             },
             extras: {
-                VStack(spacing: DSSpace.s5) {
+                VStack(spacing: DSSpace.s4) {
+                    if showsExample {
+                        example
+                            .transition(.opacity)
+                    }
+
                     if twitchViewModel.isLoadingSavedCredentials {
-                        LoadingRow(text: "Loading Twitch account…")
+                        loadingContent
                     } else if isAuthorizing {
                         authorizingContent
                     } else {
@@ -70,10 +82,11 @@ struct OnboardingTwitchStepView: View {
                     // Hidden while the device code is up, so that screen has
                     // one job: finish signing in.
                     if !isAuthorizing {
-                        commandsCard
+                        commandsRow
                     }
                 }
                 .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: stateKey)
+                .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: showsExample)
             }
         )
         // Load any stored sign-in (so a returning user lands on Connected), and
@@ -93,7 +106,58 @@ struct OnboardingTwitchStepView: View {
         }
     }
 
+    // MARK: - Example
+
+    /// A viewer's `!song` and the threaded reply, from the made-up sample
+    /// song and the placeholder channel, never the user's real account.
+    ///
+    /// With `!song` off the exchange dims and a note says chat gets no reply,
+    /// so the example never shows a reply the app will not send. It keeps its
+    /// height either way, so flipping the switch never moves the switch.
+    private var example: some View {
+        OnboardingPreviewFrame(
+            accessibilityLabel: currentSongCommandEnabled
+                ? OnboardingSample.Label.twitch
+                : OnboardingSample.Label.twitchCommandOff,
+            accessibilityIdentifier: "onboarding.preview.twitch"
+        ) {
+            OnboardingChatPreview()
+                .opacity(currentSongCommandEnabled ? 1 : 0.35)
+                .overlay {
+                    if !currentSongCommandEnabled {
+                        commandOffNote
+                            .transition(.opacity)
+                    }
+                }
+                .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: currentSongCommandEnabled)
+        }
+    }
+
+    /// "Turn on !song below to reply", in a window-colored capsule so it
+    /// reads over the dimmed exchange in Light and Dark.
+    private var commandOffNote: some View {
+        Text("Turn on !song below to reply")
+            .font(.system(size: DSFont.Size.sm, weight: .semibold))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, DSSpace.s3)
+            .padding(.vertical, DSSpace.s1)
+            .background(Capsule().fill(Color(nsColor: .windowBackgroundColor)))
+            .overlay(Capsule().stroke(Color.primary.opacity(0.14), lineWidth: 1))
+    }
+
     // MARK: - States
+
+    /// A saved sign-in is loading: the loading row in the Connect pill's
+    /// place, holding the pill's height so nothing moves when the check ends
+    /// on a first visit.
+    private var loadingContent: some View {
+        notConnectedContent
+            .hidden()
+            .accessibilityHidden(true)
+            .overlay {
+                LoadingRow(text: "Loading Twitch account…")
+            }
+    }
 
     /// Signed out: the Connect pill that starts the device-code flow.
     private var notConnectedContent: some View {
@@ -175,7 +239,6 @@ struct OnboardingTwitchStepView: View {
                 Circle()
                     .fill(DSColor.success)
                     .frame(width: 36, height: 36)
-                    .shadow(color: DSColor.success.opacity(0.40), radius: 8, x: 0, y: 4)
 
                 Image(systemName: "checkmark")
                     .font(.system(size: DSFont.Size.lg, weight: .bold))
@@ -298,41 +361,74 @@ struct OnboardingTwitchStepView: View {
 
     // MARK: - Chat Commands
 
-    /// The two song commands, on for a fresh install (`FreshInstallDefaults`),
-    /// each one tap to turn off. Cooldowns and the rest live in Settings → Twitch.
-    private var commandsCard: some View {
-        VStack(alignment: .leading, spacing: AppConstants.SettingsUI.cardRowSpacing) {
-            Text("Chat commands")
-                .sectionEyebrow()
-
-            ToggleSettingRow(
-                title: "!song",
-                subtitle: "Replies with the song playing now.",
-                isOn: $currentSongCommandEnabled,
-                accessibilityLabel: "!song command",
-                accessibilityIdentifier: "onboardingSongCommandToggle"
-            )
-
-            Divider()
-
-            ToggleSettingRow(
-                title: "!last",
-                subtitle: "Replies with the song before it.",
-                isOn: $lastSongCommandEnabled,
-                accessibilityLabel: "!last command",
-                accessibilityIdentifier: "onboardingLastSongCommandToggle"
-            )
+    /// The two song commands side by side, on for a fresh install
+    /// (`FreshInstallDefaults`), each one tap to turn off. Cooldowns and the
+    /// rest live in Settings → Twitch.
+    private var commandsRow: some View {
+        VStack(alignment: .leading, spacing: DSSpace.s2) {
+            HStack(spacing: DSSpace.s3) {
+                commandCard(
+                    title: "!song",
+                    subtitle: "Current song",
+                    isOn: $currentSongCommandEnabled,
+                    accessibilityLabel: "!song command",
+                    accessibilityIdentifier: "onboardingSongCommandToggle"
+                )
+                commandCard(
+                    title: "!last",
+                    subtitle: "Previous song",
+                    isOn: $lastSongCommandEnabled,
+                    accessibilityLabel: "!last command",
+                    accessibilityIdentifier: "onboardingLastSongCommandToggle"
+                )
+            }
 
             HintRow("Each one runs at most once every \(Self.cooldownSeconds) seconds. More in Settings → Twitch.")
         }
-        .padding(DSSpace.s5)
-        .cardStyleUnpadded()
+    }
+
+    /// One command switch in its own small card, half the row wide.
+    ///
+    /// - Parameters:
+    ///   - title: The command, as viewers type it.
+    ///   - subtitle: What it replies with, in two words.
+    ///   - isOn: The command's enabled preference.
+    ///   - accessibilityLabel: What VoiceOver reads for the switch.
+    ///   - accessibilityIdentifier: UI-test handle for the switch.
+    private func commandCard(
+        title: String,
+        subtitle: String,
+        isOn: Binding<Bool>,
+        accessibilityLabel: String,
+        accessibilityIdentifier: String
+    ) -> some View {
+        ToggleSettingRow(
+            title: title,
+            subtitle: subtitle,
+            isOn: isOn,
+            controlSize: .small,
+            accessibilityLabel: accessibilityLabel,
+            accessibilityIdentifier: accessibilityIdentifier
+        )
+        .padding(.horizontal, DSSpace.s5)
+        .padding(.vertical, DSSpace.s4)
+        .frame(maxWidth: .infinity)
+        .subtleCardShell(cornerRadius: DSRadius.lg2)
     }
 
     // MARK: - Helpers
 
     /// The default command cooldown, in whole seconds, for the hint line.
     private static let cooldownSeconds = Int(AppConstants.UserDefaults.Defaults.commandCooldown)
+
+    /// Whether the example chat shows: while signed out or still loading a
+    /// saved sign-in (no device code, no error, no account card). Loading
+    /// counts so a first visit opens with the example already in place.
+    private var showsExample: Bool {
+        !isAuthorizing
+            && !twitchViewModel.showsSignedInCard
+            && twitchViewModel.connectionError == nil
+    }
 
     /// `true` while the device-code flow is on screen.
     private var isAuthorizing: Bool {
@@ -382,13 +478,20 @@ struct OnboardingTwitchStepView: View {
 
 // MARK: - Previews
 
-#Preview("Not connected") {
+#Preview("Not connected, light") {
     OnboardingTwitchStepView(
         twitchViewModel: TwitchViewModel(),
         oauthOwner: .onboarding(UUID())
     )
-        .frame(
-            width: AppConstants.OnboardingUI.windowWidth,
-            height: AppConstants.OnboardingUI.windowHeight
-        )
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Not connected, dark") {
+    OnboardingTwitchStepView(
+        twitchViewModel: TwitchViewModel(),
+        oauthOwner: .onboarding(UUID())
+    )
+        .frame(width: AppConstants.OnboardingUI.windowWidth, height: AppConstants.OnboardingUI.stepAreaHeight)
+        .preferredColorScheme(.dark)
 }

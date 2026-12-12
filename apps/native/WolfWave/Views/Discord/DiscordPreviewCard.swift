@@ -65,6 +65,39 @@ struct DiscordPreviewCard: View {
         }
     }
 
+    /// How much room the card takes. `.regular` is the Settings card;
+    /// `.compact` is the onboarding example (116pt instead of 150 with no buttons).
+    enum Density {
+        /// The Settings Discord pane's card.
+        case regular
+        /// Smaller art, padding, and gaps, for the onboarding example.
+        case compact
+
+        /// Edge of the large art tile.
+        var artworkSize: CGFloat {
+            switch self {
+            case .regular: 80
+            case .compact: 64
+            }
+        }
+
+        /// Inner padding of the card.
+        var padding: CGFloat {
+            switch self {
+            case .regular: DSSpace.s5
+            case .compact: DSSpace.s4
+            }
+        }
+
+        /// Gap between the header, the content, and the buttons.
+        var sectionSpacing: CGFloat {
+            switch self {
+            case .regular: DSSpace.s4
+            case .compact: DSSpace.s3
+            }
+        }
+    }
+
     /// A single button row in the mock card.
     struct PreviewButton: Equatable {
         /// Pill text, as the user typed it.
@@ -79,6 +112,8 @@ struct DiscordPreviewCard: View {
     /// Which state the card mirrors. Track fields are ignored unless
     /// `mode.showsTrack`.
     var mode: Mode = .playing
+    /// Size of the card. Defaults to the Settings look.
+    var density: Density = .regular
     /// The `details` line (song title).
     let trackTitle: String
     /// Artist line under the title.
@@ -108,7 +143,7 @@ struct DiscordPreviewCard: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DSSpace.s4) {
+        VStack(alignment: .leading, spacing: density.sectionSpacing) {
             header
             if mode.showsTrack {
                 trackContent
@@ -119,7 +154,7 @@ struct DiscordPreviewCard: View {
                 emptyContent
             }
         }
-        .padding(DSSpace.s5)
+        .padding(density.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg2, style: .continuous))
@@ -220,7 +255,7 @@ struct DiscordPreviewCard: View {
             .animation(reduceArtworkMotion ? nil : .easeInOut(duration: DSMotion.Duration.base), value: artworkLoader.revision)
             .transaction { if reduceArtworkMotion { $0.animation = nil } }
             .task(id: artworkURL) { await artworkLoader.load(artworkURL) }
-            .frame(width: 80, height: 80)
+            .frame(width: density.artworkSize, height: density.artworkSize)
             .saturation(mode == .paused ? 0.4 : 1)
             .clipShape(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
 
@@ -368,7 +403,7 @@ struct DiscordPreviewCard: View {
     private var emptyContent: some View {
         HStack(alignment: .center, spacing: DSSpace.s4) {
             artworkPlaceholder
-                .frame(width: 80, height: 80)
+                .frame(width: density.artworkSize, height: density.artworkSize)
                 .saturation(0.35)
                 .opacity(0.7)
                 .clipShape(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
@@ -426,7 +461,7 @@ struct DiscordPreviewCard: View {
         HStack(alignment: .center, spacing: DSSpace.s4) {
             ZStack(alignment: .bottomTrailing) {
                 wolfWaveArtTile
-                    .frame(width: 80, height: 80)
+                    .frame(width: density.artworkSize, height: density.artworkSize)
                     .clipShape(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
                 cornerBadge(.appleMusic, tooltip: "Apple Music")
             }
@@ -573,4 +608,36 @@ struct DiscordPreviewCard: View {
     .padding()
     .frame(width: 360)
     .background(Color.black)
+}
+
+#Preview("Compact, light") {
+    DiscordPreviewCard(
+        mode: .playing,
+        density: .compact,
+        trackTitle: OnboardingSample.title,
+        artist: OnboardingSample.artist,
+        album: OnboardingSample.album,
+        artworkURL: nil,
+        button1: nil,
+        button2: nil
+    )
+    .padding()
+    .frame(width: DSDimension.Onboarding.contentMaxWidth)
+    .preferredColorScheme(.light)
+}
+
+#Preview("Compact, dark") {
+    DiscordPreviewCard(
+        mode: .playing,
+        density: .compact,
+        trackTitle: OnboardingSample.title,
+        artist: OnboardingSample.artist,
+        album: OnboardingSample.album,
+        artworkURL: nil,
+        button1: nil,
+        button2: nil
+    )
+    .padding()
+    .frame(width: DSDimension.Onboarding.contentMaxWidth)
+    .preferredColorScheme(.dark)
 }

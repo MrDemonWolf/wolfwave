@@ -38,6 +38,19 @@ struct OnboardingToggleCard: View {
     /// container (the Notifications step stacks three of these under one border).
     var showsCardBackground: Bool = true
 
+    /// Row height. `.regular` (default) is the 60pt card; `.compact` trims the
+    /// vertical padding to `DSSpace.s1h` for 44pt rows, so the Notifications
+    /// step's three alerts fit under its banner example.
+    var density: Density = .regular
+
+    /// How tall the row is.
+    enum Density {
+        /// `contentPadding` on every side: 60pt rows.
+        case regular
+        /// `contentPadding` left and right, `DSSpace.s1h` top and bottom: 44pt rows.
+        case compact
+    }
+
     /// `false` inside a `.disabled` container (the Notifications step before
     /// the user allows alerts). Dims only the icon tile; the switch draws its
     /// own disabled look, and extra opacity on top made it vanish in Dark.
@@ -62,6 +75,14 @@ struct OnboardingToggleCard: View {
             row.subtleCardShell(cornerRadius: DSRadius.lg2)
         } else {
             row
+        }
+    }
+
+    /// Top and bottom padding for the current `density`.
+    private var verticalPadding: CGFloat {
+        switch density {
+        case .regular: Self.contentPadding
+        case .compact: DSSpace.s1h
         }
     }
 
@@ -104,7 +125,8 @@ struct OnboardingToggleCard: View {
                 .accessibilityLabel(accessibilityLabel)
                 .accessibilityIdentifier(accessibilityIdentifier)
         }
-        .padding(Self.contentPadding)
+        .padding(.horizontal, Self.contentPadding)
+        .padding(.vertical, verticalPadding)
         .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: isEnabled)
     }
 }
@@ -214,4 +236,35 @@ extension View {
     }
     .padding()
     .frame(width: 420)
+}
+
+#Preview("Compact, grouped") {
+    VStack(spacing: 0) {
+        OnboardingToggleCard(
+            icon: "bell.badge",
+            iconColor: .orange,
+            title: "Song change alerts",
+            subtitle: "Each time the track changes.",
+            isOn: .constant(true),
+            accessibilityLabel: "Song change alerts",
+            accessibilityIdentifier: "onboarding.toggle.songChange",
+            showsCardBackground: false,
+            density: .compact
+        )
+        Divider()
+        OnboardingToggleCard(
+            icon: "hand.raised",
+            iconColor: .purple,
+            title: "Skip vote started",
+            subtitle: "When chat starts a vote to skip.",
+            isOn: .constant(false),
+            accessibilityLabel: "Skip vote started",
+            accessibilityIdentifier: "onboarding.toggle.voteStarted",
+            showsCardBackground: false,
+            density: .compact
+        )
+    }
+    .subtleCardShell(cornerRadius: DSRadius.lg2)
+    .padding()
+    .frame(width: 440)
 }

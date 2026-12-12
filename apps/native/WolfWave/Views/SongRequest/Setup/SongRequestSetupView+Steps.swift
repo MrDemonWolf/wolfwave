@@ -49,7 +49,6 @@ extension SongRequestSetupView {
             icon: {
                 BrandTile(
                     background: AnyShapeStyle(AppConstants.Brand.twitch),
-                    glowColor: AppConstants.Brand.twitch,
                     glyph: Image(systemName: "music.note.list")
                         .font(BrandTileGlyph.font)
                         .foregroundStyle(.white)
@@ -215,7 +214,6 @@ extension SongRequestSetupView {
             icon: {
                 BrandTile(
                     background: AnyShapeStyle(AppConstants.Brand.twitch),
-                    glowColor: AppConstants.Brand.twitch,
                     glyph: Image(systemName: "square.and.arrow.up")
                         .font(BrandTileGlyph.font)
                         .foregroundStyle(.white)
@@ -287,7 +285,6 @@ extension SongRequestSetupView {
             icon: {
                 BrandTile(
                     background: AnyShapeStyle(DSColor.success),
-                    glowColor: DSColor.success,
                     glyph: Image(systemName: "checkmark")
                         .font(BrandTileGlyph.font)
                         .foregroundStyle(.white)

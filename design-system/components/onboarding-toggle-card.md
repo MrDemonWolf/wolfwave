@@ -28,6 +28,7 @@ OnboardingToggleCard(
 | `accessibilityLabel` | `String` | Spoken name for the switch. |
 | `accessibilityIdentifier` | `String` | UI-test handle for the switch. |
 | `showsCardBackground` | `Bool` (default `true`) | `true` draws the card's own `subtleCardShell`. Set `false` for chrome-free rows stacked inside one shared grouped container (the Notifications step's alert group). |
+| `density` | `OnboardingToggleCard.Density` (default `.regular`) | `.regular` pads `contentPadding` (14) on every side: 60pt rows. `.compact` keeps 14 left and right but pads `DSSpace.s1h` (6) top and bottom: 44pt rows, so the Notifications step's three alerts fit under its banner example. |
 
 | Static | Value | Notes |
 |---|---|---|
@@ -37,7 +38,8 @@ OnboardingToggleCard(
 Put the row inside a `.disabled(true)` container (the Notifications step does until the user allows alerts). The row reads `@Environment(\.isEnabled)` and dims only the icon tile (to 0.5); the switch draws the system disabled look. The title and subtitle are never dimmed, so a user who has not allowed notifications can still read what each alert does. Don't add an `.opacity` over the whole group: secondary text at 50% falls near 2:1 and the off switches vanish in Dark.
 
 ## Tokens used
-- `DSSpace.s5` (14): outer padding, via `OnboardingToggleCard.contentPadding` (shared with the tinted shell)
+- `DSSpace.s5` (14): outer padding, via `OnboardingToggleCard.contentPadding` (shared with the tinted shell); `.compact` keeps it left and right only
+- `DSSpace.s1h` (6): top and bottom padding in `.compact` density
 - `DSSpace.s4` (12): tile ↔ text ↔ switch spacing
 - `DSSpace.s0` (2): title ↔ subtitle gap
 - `DSFont.Size.base` (13): title; icon glyph
@@ -52,7 +54,7 @@ The card chrome comes from the shared `.subtleCardShell(cornerRadius: DSRadius.l
 ## Anatomy
 ```mermaid
 graph LR
-  Card[HStack spacing s4, padding contentPadding s5] --> Tile[ZStack iconTileSize, tinted tile iconTileRadius + glyph, 0.5 opacity when disabled]
+  Card[HStack spacing s4, padding contentPadding s5, or s5 by s1h when compact] --> Tile[ZStack iconTileSize, tinted tile iconTileRadius + glyph, 0.5 opacity when disabled]
   Card --> Text[VStack spacing s0, title base / subtitle sm secondary]
   Card --> Spacer
   Card --> Switch[Toggle .switch labelsHidden]
@@ -65,6 +67,7 @@ graph LR
 
 ## Do / Don't
 - ✅ Use for the boolean opt-ins on the Preferences and Notifications onboarding steps.
+- ✅ Use `.compact` only for rows grouped under one container below an example preview, where the step would otherwise not fit.
 - ❌ Don't use in settings panes; those use `ToggleSettingRow` (the settings-language equivalent).
 
 ## Example

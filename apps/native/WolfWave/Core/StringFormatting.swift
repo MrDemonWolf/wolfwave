@@ -13,7 +13,8 @@ import Foundation
 /// Centralizes the truncation idioms that were duplicated across the Twitch
 /// command replies (`!sr` not-found messages, bit-cheer fallbacks) so the
 /// length cap and ellipsis live in one place instead of repeated inline
-/// `count > 30 ? prefix(30) + "..."` expressions.
+/// `count > 30 ? prefix(30) + "..."` expressions. Also owns the `!song` and
+/// `!last` reply wording, which chat and the onboarding example both render.
 nonisolated enum StringFormatting {
 
     /// Truncates `text` to `maxLength` characters, appending an ellipsis when it
@@ -27,6 +28,35 @@ nonisolated enum StringFormatting {
     static func truncatedWithEllipsis(_ text: String, maxLength: Int = 30) -> String {
         guard text.count > maxLength else { return text }
         return String(text.prefix(maxLength)) + "..."
+    }
+
+    // MARK: - Song Command Replies
+
+    /// The `!song` reply body, before the optional song.link suffix:
+    /// `🐺 ▶️ Playing: <title> by <artist>`, or `⏸️ Paused` while paused.
+    ///
+    /// The one source of this wording: `getCurrentSongInfo()` sends it to chat
+    /// and the onboarding Twitch example renders it, so the two cannot drift.
+    ///
+    /// - Parameters:
+    ///   - title: Track title.
+    ///   - artist: Track artist.
+    ///   - isPaused: `true` when the track is loaded but paused.
+    /// - Returns: The reply text, without the song.link suffix.
+    static func songReply(title: String, artist: String, isPaused: Bool) -> String {
+        let verb = isPaused ? "⏸️ Paused" : "▶️ Playing"
+        return "🐺 \(verb): \(title) by \(artist)"
+    }
+
+    /// The `!last` reply body, before the optional song.link suffix:
+    /// `🐺 Previous: <title> by <artist>`.
+    ///
+    /// - Parameters:
+    ///   - title: Previous track title.
+    ///   - artist: Previous track artist.
+    /// - Returns: The reply text, without the song.link suffix.
+    static func lastSongReply(title: String, artist: String) -> String {
+        "🐺 Previous: \(title) by \(artist)"
     }
 }
 

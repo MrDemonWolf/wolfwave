@@ -30,7 +30,8 @@ struct OnboardingStepScaffold<Icon: View, Extras: View>: View {
 
     /// The step's hero, normally a `BrandTile`.
     @ViewBuilder var icon: () -> Icon
-    /// Step-specific controls, placed `DSSpace.s7` under the description.
+    /// Step-specific controls (usually an example preview, then the real
+    /// controls), placed `DSSpace.s6` under the description.
     @ViewBuilder var extras: () -> Extras
 
     // MARK: - Body
@@ -58,11 +59,13 @@ struct OnboardingStepScaffold<Icon: View, Extras: View>: View {
 
             extras()
                 .frame(maxWidth: DSDimension.Onboarding.contentMaxWidth)
-                .padding(.top, DSSpace.s7)
+                // s6 (not s7) and the s6 bottom padding below leave room
+                // for each step's example preview in the 560pt window.
+                .padding(.top, DSSpace.s6)
         }
         .padding(.horizontal, DSSpace.s8)
         .padding(.top, DSSpace.s6)
-        .padding(.bottom, DSSpace.s8)
+        .padding(.bottom, DSSpace.s6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }

@@ -57,6 +57,13 @@ final class OnboardingViewModel {
         nonisolated var progressText: String {
             "Step \(rawValue + 1) of \(Self.allCases.count)"
         }
+
+        /// The setup steps after Welcome, in order, for Welcome's "Next:" line:
+        /// "Apple Music › Discord › Twitch › Stream overlay › Alerts › Mac settings".
+        /// Built from the step order, so it can never drift from the wizard.
+        nonisolated static var setupPathSummary: String {
+            allCases.dropFirst().map(\.accessibilityTitle).joined(separator: " › ")
+        }
     }
 
     // MARK: - Observable State
