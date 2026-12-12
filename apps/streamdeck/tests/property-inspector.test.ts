@@ -40,8 +40,16 @@ interface StubField {
 }
 
 function stubField(): StubField {
+  let value = "";
   return {
-    value: "",
+    // A real <input> keeps whatever it is given as a string; `hydrate`
+    // assigns the saved port, which is a number.
+    get value() {
+      return value;
+    },
+    set value(next: string) {
+      value = String(next);
+    },
     attributes: {},
     listeners: {},
     setAttribute(name, value) {
@@ -372,5 +380,74 @@ describe("connection feedback", () => {
     panel.receive(relay("connected"));
     panel.refreshStatus();
     expect(panel.status.textContent).toContain("64 hex characters");
+  });
+
+  // A wrong port must not read as a refused token: the token was never checked.
+  test("points at the port when something other than WolfWave answers", () => {
+    const panel = loadPanel();
+    panel.receive({
+      event: "didReceiveGlobalSettings",
+      payload: { settings: { token: HEX64, port: 8766 } },
+    });
+    panel.receive(relay("unexpected"));
+    expect(panel.status.textContent).toContain(
+      "Something other than WolfWave answered on port 8766",
+    );
+    expect(panel.status.textContent).not.toContain("rejected");
+    expect(panel.status.attributes["data-ok"]).toBe("false");
+  });
+
+  // The verdict is about the port the plugin dialed, not one still being typed.
+  test("names the saved port, not an unsaved edit", () => {
+    const panel = loadPanel();
+    panel.receive({
+      event: "didReceiveGlobalSettings",
+      payload: { settings: { token: HEX64, port: 8766 } },
+    });
+    panel.port.value = "9";
+    panel.port.dispatch("input");
+    panel.receive(relay("unexpected"));
+    expect(panel.status.textContent).toContain("answered on port 8766");
+  });
+
+  test("names the default port when the port field is blank", () => {
+    const panel = withToken();
+    panel.receive(relay("unexpected"));
+    expect(panel.status.textContent).toContain("answered on port 8765");
+  });
+
+  describe("with saved settings", () => {
+    function saved() {
+      const panel = loadPanel();
+      panel.receive({
+        event: "didReceiveGlobalSettings",
+        payload: { settings: { token: HEX64, port: 8765 } },
+      });
+      panel.receive(relay("connected"));
+      return panel;
+    }
+
+    // The plugin ignores unchanged settings, so a re-paste must keep its verdict.
+    test("re-pasting the saved token keeps Connected", () => {
+      const panel = saved();
+      panel.token.value = HEX64;
+      panel.token.dispatch("input");
+      expect(panel.status.textContent).toBe("Connected.");
+      expect(panel.sent).toHaveLength(1);
+    });
+
+    test("typing a different port discards the verdict", () => {
+      const panel = saved();
+      panel.port.value = "9000";
+      panel.port.dispatch("input");
+      expect(panel.status.textContent).toBe("Token format is valid.");
+    });
+
+    test("a blank port matches a saved default", () => {
+      const panel = saved();
+      panel.port.value = "";
+      panel.port.dispatch("input");
+      expect(panel.status.textContent).toBe("Connected.");
+    });
   });
 });

@@ -57,11 +57,11 @@ function v(user: string, color: string, body: ReactNode): Line {
 function bot(body: ReactNode): Line {
   return { user: "WolfWave", color: BOT.color, badge: BOT.badge, body };
 }
-/** Bot reply body for `!song` style answers. */
+/** Bot reply body for `!song` style answers. Mirrors `StringFormatting.songReply` in the app. */
 function nowPlaying(t: SampleTrack): ReactNode {
   return (
     <>
-      Now playing: <b style={{ color: TW.text }}>{t.title}</b> · {t.artist} 🎵
+      <span aria-hidden="true">🐺 ▶️ </span>Playing: <b style={{ color: TW.text }}>{t.title}</b> by {t.artist}
     </>
   );
 }
@@ -114,7 +114,8 @@ const SCRIPT: ((c: Ctx) => Line[])[] = [
     v("retro_raccoon", "#ff6abf", "!last"),
     bot(
       <>
-        Last played: <b style={{ color: TW.text }}>{last.title}</b> · {last.artist}
+        {/* Mirrors `StringFormatting.lastSongReply` in the app. */}
+        <span aria-hidden="true">🐺 </span>Previous: <b style={{ color: TW.text }}>{last.title}</b> by {last.artist}
       </>,
     ),
   ],
