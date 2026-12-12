@@ -47,7 +47,7 @@ The view reads one value itself: `WebSocketServerService.widgetHTTPFailed` (the 
 | Discord | switch off | Off | `neutral` |
 | Discord | switch on, Sync Music off | Paused ("Paused while Sync Music is off.") | `warning` |
 | Discord | connected / connecting / disconnected with no failure yet | Connected / Connecting / Connecting | `success` / `warning` / `warning` |
-| Discord | disconnected with a failure | From `DiscordSettingsView.connectionChip`: Discord not running / Refused / Blocked / Not configured | `neutral` / `error` / `error` / `warning` |
+| Discord | disconnected with a failure | From `DiscordSettingsView.connectionChip`: Discord not running / Refused / Can't reach / Not configured | `neutral` / `error` / `warning` / `warning` |
 | Stream Widgets | stopped | Off | `neutral` |
 | Stream Widgets | error | Couldn't start (outranks Sync Music being off) | `error` |
 | Stream Widgets | listening or starting, widget page failed to bind | Couldn't start ("The widget page couldn't start…", outranks Sync Music being off) | `error` |

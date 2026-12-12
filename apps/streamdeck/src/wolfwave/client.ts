@@ -90,6 +90,7 @@ interface PendingAck {
 const NOT_WOLFWAVE_HANDSHAKE_ERRORS = new Set([
   "Opening handshake has timed out",
   "Invalid Sec-WebSocket-Accept header",
+  "Invalid Upgrade header",
   "Server sent no subprotocol",
   "Server sent an invalid subprotocol",
 ]);
@@ -100,7 +101,7 @@ export function classifyHandshakeError(message: string): HandshakeFailure | null
   if (status) {
     return Number(status[1]) === REJECTED_HANDSHAKE_STATUS ? "rejected" : "unexpected";
   }
-  return NOT_WOLFWAVE_HANDSHAKE_ERRORS.has(message) ? "unexpected" : null;
+  return message.startsWith("Parse Error:") || NOT_WOLFWAVE_HANDSHAKE_ERRORS.has(message) ? "unexpected" : null;
 }
 
 export class WolfWaveClient {

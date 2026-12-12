@@ -7,8 +7,8 @@ Capsule-shaped status indicator (leading glyph + label) used in settings section
 
 Discord's enabled initial state uses **Connecting** with the warning tint; with presence off the chip reads **Off**.
 **Discord not running** is reserved for the explicit `notRunning` failure (`.off` + neutral), and
-**Refused** and **Blocked** use `.error` + `DSColor.error`, and **Not configured** (a setup problem, not a
-refusal) uses `.error` + `DSColor.warning`.
+**Refused** uses `.error` + `DSColor.error`. **Can't reach** and **Not configured** use
+`.error` + `DSColor.warning`.
 
 ## API
 ```swift

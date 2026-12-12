@@ -55,7 +55,7 @@ extension DiscordRPCService {
             markDiscordStopped()
             return
         }
-        lastFailure = .none
+        if lastFailure == .notRunning { lastFailure = .none }
         state = .connecting
         let attemptGeneration = connectionGeneration
         let candidates = await runOnIPCQueue { Self.tempDirectoryCandidates(for: processes) }
@@ -121,8 +121,9 @@ extension DiscordRPCService {
                         return
                     }
                     Log.info("DiscordRPCService: Connected to Discord on slot \(slot)", category: .discord)
-                    state = .connected
+                    consecutiveFailedPasses = 0
                     lastFailure = .none
+                    state = .connected
                     cancelReconnect()
                     await refreshPresenceFromSettings()
                     startIPCReadPump()
@@ -151,8 +152,11 @@ extension DiscordRPCService {
         guard isEnabled,
               connectionGeneration == attemptGeneration,
               state == .connecting else { return }
-        // The desktop client may still be starting its IPC server.
-        if lastFailure != .handshakeRejected { lastFailure = .socketUnavailable }
+        // Discord's process can launch before its IPC socket is ready.
+        consecutiveFailedPasses = min(consecutiveFailedPasses + 1, 3)
+        if lastFailure != .handshakeRejected, consecutiveFailedPasses == 3 {
+            lastFailure = .socketUnavailable
+        }
         state = .disconnected
         scheduleReconnectIfNeeded()
     }

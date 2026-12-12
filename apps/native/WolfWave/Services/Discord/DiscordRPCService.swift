@@ -151,15 +151,13 @@ actor DiscordRPCService {
     /// false: a rejected handshake or a sandbox-blocked socket both happen with
     /// Discord open on screen. The real reason was `Log.error` only.
     enum ConnectionFailure: String, Sendable {
-        /// No attempt has failed, or a later attempt succeeded.
+        /// No connection failure to show yet.
         case none
         /// No supported Discord desktop application is running.
         case notRunning
         /// A socket was found but Discord refused the handshake.
         case handshakeRejected
-        /// The socket could not be reached at all: no temp directory resolved,
-        /// or the sandbox denied it. Not something the user can fix by
-        /// restarting Discord.
+        /// Repeated attempts could not reach Discord's local socket.
         case socketUnavailable
         /// This build shipped without a Discord Application ID.
         case notConfigured
@@ -209,6 +207,9 @@ actor DiscordRPCService {
     nonisolated var failureSnapshot: ConnectionFailure {
         _failureSnapshot.value
     }
+
+    /// Consecutive passes with Discord running but no IPC connection. Reset on connect, quit, and disable.
+    var consecutiveFailedPasses = 0
 
     /// Why the last connection attempt failed. Cleared on a successful connect
     /// so a stale reason cannot outlive the problem.
@@ -476,6 +477,8 @@ actor DiscordRPCService {
             await connectIfNeeded()
         } else {
             workspaceObservation = nil
+            consecutiveFailedPasses = 0
+            lastFailure = .none
             cancelReconnect()
             // Keep the latest snapshot until this disable still owns the intent.
             // A concurrent re-enable can then restore the activity after this
@@ -727,6 +730,7 @@ actor DiscordRPCService {
     }
 
     func markDiscordStopped() {
+        consecutiveFailedPasses = 0
         cancelReconnect()
         let changed = lastFailure != .notRunning
         lastFailure = .notRunning

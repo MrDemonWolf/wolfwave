@@ -62,10 +62,13 @@ extension DiscordSettingsView {
     /// asserted string "Discord not running" no matter what actually happened.
     private var connectionErrorBanner: UserFacingError? {
         guard presenceEnabled, connectionState == .disconnected else { return nil }
-        switch connectionFailure {
+        return Self.connectionErrorBanner(for: connectionFailure)
+    }
+
+    static func connectionErrorBanner(for failure: DiscordRPCService.ConnectionFailure) -> UserFacingError? {
+        switch failure {
         case .none, .notConfigured:
-            // Not configured has its own banner above; `.none` means no attempt
-            // has failed yet.
+            // Not configured has its own banner above.
             return nil
         case .notRunning:
             return UserFacingError(
@@ -89,9 +92,9 @@ extension DiscordSettingsView {
             return UserFacingError(
                 id: "discord.socketUnavailable",
                 title: "WolfWave can't reach Discord",
-                cause: "macOS blocked the connection to Discord's local socket.",
-                fix: "Restart WolfWave. If it keeps happening, send a bug report.",
-                severity: .error,
+                cause: "Discord is open, but its local connection isn't answering.",
+                fix: "Let Discord finish starting. WolfWave keeps retrying. If this stays, restart Discord.",
+                severity: .warning,
                 actions: [.retry, .reportBug],
                 docsAnchor: "discord-not-connecting"
             )

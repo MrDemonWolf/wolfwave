@@ -503,7 +503,7 @@ final class DiscordRPCServiceTests: WolfWaveTestCase {
         processes.set([-1])
         await service.discordApplicationsChanged()
         XCTAssertTrue(paths.value.contains { $0.hasSuffix("/discord-ipc-9") })
-        XCTAssertEqual(service.failureSnapshot, .socketUnavailable)
+        XCTAssertEqual(service.failureSnapshot, .none)
         let retry = await service.reconnectTask
         XCTAssertNotNil(retry)
 
@@ -519,6 +519,47 @@ final class DiscordRPCServiceTests: WolfWaveTestCase {
         processes.set([-1])
         await service.discordApplicationsChanged()
         XCTAssertEqual(paths.value, previous, "A queued launch must not override disable")
+    }
+
+    func testSocketWarningStartsOnThirdFailedPassAndHandshakeResetsIt() async throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let local = sockets[0]
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+
+        let socketReady = ThreadSafeBox(false)
+        let service = DiscordRPCService(
+            clientID: "test",
+            discordProcesses: { [-1] },
+            ipcSocketOpener: { _, slot in slot == 0 && socketReady.value ? local : -1 }
+        )
+        await service.prepareTestConnect()
+        for expected: DiscordRPCService.ConnectionFailure in [.none, .none, .socketUnavailable] {
+            await service.connectIfNeeded()
+            XCTAssertEqual(service.failureSnapshot, expected)
+        }
+
+        socketReady.set(true)
+        let peer = Task.detached {
+            _ = try readRPCFrame(from: peerFD)
+            try writeRPCPayload(["cmd": "DISPATCH", "evt": "READY"], to: peerFD)
+            _ = try readAndAcknowledgeCommand(from: peerFD)
+        }
+        await service.connectIfNeeded()
+        try await peer.value
+        XCTAssertEqual(service.stateSnapshot, .connected)
+        XCTAssertEqual(service.failureSnapshot, .none)
+
+        socketReady.set(false)
+        await service.disconnect()
+        for _ in 0..<2 {
+            await service.connectIfNeeded()
+            XCTAssertEqual(service.failureSnapshot, .none)
+        }
+        await service.setEnabled(false)
     }
 
     func testAlreadyRunningDiscordConnectsAndOnlyLastQuitDisconnects() async throws {

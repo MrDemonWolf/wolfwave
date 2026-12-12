@@ -121,7 +121,7 @@ final class DiscordIdlePresenceTests: XCTestCase {
         XCTAssertEqual(connectionMode(.connecting), .discordUnavailable(failed: false))
     }
 
-    func test_connectionMode_refusedBlockedNotConfiguredAreFailures() {
+    func test_connectionMode_refusedUnreachableNotConfiguredAreFailures() {
         for failure: DiscordRPCService.ConnectionFailure in [.handshakeRejected, .socketUnavailable, .notConfigured] {
             XCTAssertEqual(connectionMode(.disconnected, failure), .discordUnavailable(failed: true), "\(failure)")
         }
