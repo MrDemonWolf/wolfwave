@@ -122,6 +122,7 @@ extension DiscordRPCService {
                     }
                     Log.info("DiscordRPCService: Connected to Discord on slot \(slot)", category: .discord)
                     consecutiveFailedPasses = 0
+                    firstFailedPassAt = nil
                     lastFailure = .none
                     state = .connected
                     cancelReconnect()
@@ -153,8 +154,13 @@ extension DiscordRPCService {
               connectionGeneration == attemptGeneration,
               state == .connecting else { return }
         // Discord's process can launch before its IPC socket is ready.
+        let failedAt = currentInstant()
+        let streakStartedAt = firstFailedPassAt ?? failedAt
+        firstFailedPassAt = streakStartedAt
         consecutiveFailedPasses = min(consecutiveFailedPasses + 1, 3)
-        if lastFailure != .handshakeRejected, consecutiveFailedPasses == 3 {
+        if lastFailure != .handshakeRejected,
+           consecutiveFailedPasses == 3,
+           streakStartedAt.duration(to: failedAt) >= .seconds(AppConstants.Discord.socketUnavailableGraceSeconds) {
             lastFailure = .socketUnavailable
         }
         state = .disconnected

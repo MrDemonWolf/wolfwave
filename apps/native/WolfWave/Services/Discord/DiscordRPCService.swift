@@ -210,6 +210,9 @@ actor DiscordRPCService {
 
     /// Consecutive passes with Discord running but no IPC connection. Reset on connect, quit, and disable.
     var consecutiveFailedPasses = 0
+    /// Start of the current run of failed passes, or nil when there is none.
+    var firstFailedPassAt: ContinuousClock.Instant?
+    let currentInstant: @Sendable () -> ContinuousClock.Instant
 
     /// Why the last connection attempt failed. Cleared on a successful connect
     /// so a stale reason cannot outlive the problem.
@@ -384,6 +387,7 @@ actor DiscordRPCService {
     ///     it to count closes.
     ///   - ipcTransactionTimeoutNanoseconds: Budget for one whole write/reply
     ///     transaction, in nanoseconds.
+    ///   - currentInstant: Monotonic time used to measure the socket warning grace.
     init(
         clientID: String? = nil,
         discordProcesses: @escaping @Sendable () -> [pid_t] = DiscordRPCService.runningDiscordProcesses,
@@ -396,13 +400,15 @@ actor DiscordRPCService {
         },
         ipcTransactionTimeoutNanoseconds: UInt64 = UInt64(
             AppConstants.Discord.socketTimeoutSeconds
-        ) * 1_000_000_000
+        ) * 1_000_000_000,
+        currentInstant: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.clientID = clientID ?? Self.resolveClientID() ?? ""
         self.discordProcesses = discordProcesses
         self.ipcSocketOpener = ipcSocketOpener
         self.ipcSocketCloser = ipcSocketCloser
         self.ipcTransactionTimeoutNanoseconds = ipcTransactionTimeoutNanoseconds
+        self.currentInstant = currentInstant
 
         let (stateStream, stateCont) = AsyncStream<ConnectionState>.makeStream()
         self.stateChanges = stateStream
@@ -478,6 +484,7 @@ actor DiscordRPCService {
         } else {
             workspaceObservation = nil
             consecutiveFailedPasses = 0
+            firstFailedPassAt = nil
             lastFailure = .none
             cancelReconnect()
             // Keep the latest snapshot until this disable still owns the intent.
@@ -731,6 +738,7 @@ actor DiscordRPCService {
 
     func markDiscordStopped() {
         consecutiveFailedPasses = 0
+        firstFailedPassAt = nil
         cancelReconnect()
         let changed = lastFailure != .notRunning
         lastFailure = .notRunning
