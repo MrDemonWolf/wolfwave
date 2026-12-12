@@ -20,8 +20,9 @@ let uuid = null;
 let settings = {};
 /**
  * Last connection phase relayed by the plugin (`connected`, `disconnected`,
- * `rejected`, `outdated`, `unauthorized`), or `null` when unknown or stale. It is
- * cleared on every edit, because it describes the *old* token.
+ * `rejected`, `unexpected`, `outdated`, `unauthorized`), or `null` when unknown
+ * or stale. It is cleared on every edit that moves away from the saved values,
+ * because it describes the *old* token or port.
  */
 let connection = null;
 /** Settings signature last written by an as-you-type save, to avoid a double write. */
@@ -141,6 +142,15 @@ function refreshStatus() {
       "WolfWave rejected this token. Re-copy the Stream Deck Control Token from Settings → Stream Deck.",
       false,
     );
+  } else if (connection === "unexpected") {
+    // Something answered that isn't WolfWave (another app, or the overlay's
+    // web port), so the token was never checked. The port is the likely fix.
+    // Name the *saved* port: the plugin's verdict describes what it dialed,
+    // not a value still being typed.
+    setStatus(
+      `Something other than WolfWave answered on port ${settings.port ?? DEFAULT_PORT}. Use the port shown in WolfWave under Settings → Stream Deck.`,
+      false,
+    );
   } else if (connection === "outdated") {
     setStatus("Update the plugin.", false);
   } else {
@@ -189,8 +199,9 @@ function save() {
  * Incomplete values only revalidate, so a half-typed token is never persisted.
  */
 function onTokenInput() {
-  // Whatever the plugin last said described the previous value.
-  connection = null;
+  // Whatever the plugin last said described the previous value, unless the
+  // field is back to exactly what is saved (a re-paste of the same token).
+  if (!matchesSaved()) connection = null;
   const token = fields.token.value.trim();
   if (!TOKEN_PATTERN.test(token)) {
     refreshStatus();
@@ -204,6 +215,19 @@ function signature() {
   return JSON.stringify([fields.token.value.trim(), fields.port.value.trim()]);
 }
 
+/**
+ * True when the fields hold what is already saved, so the plugin's last
+ * verdict still describes them. Ports compare after the same fallback `save`
+ * applies, so a blank field matches a saved default.
+ */
+function matchesSaved() {
+  const port = parsePort(fields.port.value.trim());
+  return (
+    fields.token.value.trim() === (settings.token ?? "") &&
+    (port ?? DEFAULT_PORT) === (settings.port ?? DEFAULT_PORT)
+  );
+}
+
 /** Commit handler: skips the write an as-you-type save already made. */
 function onChange() {
   if (autoSaved !== null && autoSaved === signature()) {
@@ -215,7 +239,7 @@ function onChange() {
 
 /** Port edits only revalidate while typing: a save per digit would reconnect per digit. */
 function onPortInput() {
-  connection = null;
+  if (!matchesSaved()) connection = null;
   refreshStatus();
 }
 

@@ -12,7 +12,6 @@
  */
 
 import WebSocket from "ws";
-import { now } from "../clock.js";
 import {
   encodeCommand,
   parseFrame,
@@ -46,23 +45,62 @@ const RECONNECT_MAX_MS = 30_000;
 const ACK_TIMEOUT_MS = 5_000;
 
 /**
- * How long a timed-out press stays "owed" an ack. A late ack normally lands
- * within seconds; an ack the app never sends must not poison every later press
- * of that key, so the debt expires.
+ * How long the WebSocket upgrade may take. Something that accepts the TCP
+ * connection but never answers the upgrade would otherwise hold the socket in
+ * CONNECTING forever, and no `close` ever arrives to schedule a retry.
  */
-const LATE_ACK_TTL_MS = 30_000;
+const HANDSHAKE_TIMEOUT_MS = 5_000;
+
+/**
+ * How long an open socket may stay silent before its `welcome` frame. WolfWave
+ * sends `welcome` the moment a connection is ready, so silence means whatever
+ * accepted the upgrade is not WolfWave (or is wedged).
+ */
+const WELCOME_TIMEOUT_MS = 5_000;
+
+/**
+ * The HTTP status WolfWave answers a refused credential with. Network.framework's
+ * `NWProtocolWebSocket.Response(status: .reject)` sends `400 Bad Request`.
+ */
+const REJECTED_HANDSHAKE_STATUS = 400;
+
+/**
+ * Why the last connection attempt failed, when it reached *something*.
+ *
+ * - `rejected`: WolfWave answered and refused the token (HTTP 400).
+ * - `unexpected`: something answered that is not WolfWave: another HTTP status,
+ *   a listener that never finished the upgrade, or a socket that never said
+ *   `welcome`. Usually the wrong port.
+ *
+ * `null` covers both "connected" and "nothing is listening": a refused TCP
+ * connection is the normal state while WolfWave isn't running.
+ */
+export type HandshakeFailure = "rejected" | "unexpected";
 
 interface PendingAck {
   resolve: (ack: AckFrame | null) => void;
   timer: ReturnType<typeof setTimeout>;
-  /**
-   * Set when an ack for this action was swallowed as an earlier press's late
-   * ack while this press was waiting. That ack may in fact have been this
-   * press's, so if this press then times out it owes no new debt. Without it,
-   * one never-answered press would swallow every following press's real ack
-   * for as long as presses arrive inside the late-ack window.
-   */
-  forgiven?: boolean;
+}
+
+/**
+ * `ws` handshake errors (lib/websocket.js) that mean a listener answered but is
+ * not WolfWave: it never finished the upgrade, or it is some other WebSocket
+ * server. WolfWave always echoes the offered subprotocol.
+ */
+const NOT_WOLFWAVE_HANDSHAKE_ERRORS = new Set([
+  "Opening handshake has timed out",
+  "Invalid Sec-WebSocket-Accept header",
+  "Server sent no subprotocol",
+  "Server sent an invalid subprotocol",
+]);
+
+/** Sorts a pre-`open` socket error into a {@link HandshakeFailure}, or `null` when nothing answered. */
+export function classifyHandshakeError(message: string): HandshakeFailure | null {
+  const status = /^Unexpected server response: (\d{3})/.exec(message);
+  if (status) {
+    return Number(status[1]) === REJECTED_HANDSHAKE_STATUS ? "rejected" : "unexpected";
+  }
+  return NOT_WOLFWAVE_HANDSHAKE_ERRORS.has(message) ? "unexpected" : null;
 }
 
 export class WolfWaveClient {
@@ -88,24 +126,37 @@ export class WolfWaveClient {
    */
   private readonly pendingAcks = new Map<string, PendingAck[]>();
   /**
-   * Expiry times of presses that timed out, per action token.
-   *
-   * A timed-out press's ack can still arrive later. Without this it would be
-   * handed to the *next* press of the same action, which would then show the
-   * wrong outcome. Each late ack is swallowed against one entry here, so the
-   * protocol is unchanged (the ack still has no correlation id).
+   * Why the last attempt failed when something answered, so the Property
+   * Inspector can tell a refused token from the wrong port. See
+   * {@link HandshakeFailure}.
    */
-  private readonly lateAcks = new Map<string, number[]>();
-  /**
-   * True when the last handshake was answered with an HTTP rejection rather than
-   * a refused connection: WolfWave is up but did not accept the token.
-   */
-  private rejected = false;
-  private readonly rejectionListeners = new Set<() => void>();
+  private failure: HandshakeFailure | null = null;
+  private readonly failureListeners = new Set<() => void>();
+  /** Closes an open socket that never sends `welcome`. */
+  private welcomeTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly ackTimeoutMs: number;
+  private readonly handshakeTimeoutMs: number;
+  private readonly welcomeTimeoutMs: number;
+  private readonly WebSocketClass: typeof WebSocket;
 
-  constructor(options: { ackTimeoutMs?: number } = {}) {
+  constructor(
+    options: {
+      ackTimeoutMs?: number;
+      handshakeTimeoutMs?: number;
+      welcomeTimeoutMs?: number;
+      /**
+       * The class that dials WolfWave. Defaults to `ws`, which the shipped
+       * bundle resolves to the npm package. Under `bun test` the bare `ws`
+       * import is Bun's built-in stand-in, so the handshake-failure tests pass
+       * the npm class here to check the error text the plugin really sees.
+       */
+      webSocket?: typeof WebSocket;
+    } = {},
+  ) {
     this.ackTimeoutMs = options.ackTimeoutMs ?? ACK_TIMEOUT_MS;
+    this.handshakeTimeoutMs = options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS;
+    this.welcomeTimeoutMs = options.welcomeTimeoutMs ?? WELCOME_TIMEOUT_MS;
+    this.WebSocketClass = options.webSocket ?? WebSocket;
   }
 
   // MARK: - Public API
@@ -131,15 +182,19 @@ export class WolfWaveClient {
     return () => this.stateListeners.delete(listener);
   }
 
-  /** Whether WolfWave answered the last handshake by rejecting the token. */
-  get handshakeRejected(): boolean {
-    return this.rejected;
+  /** Why the last attempt failed when something answered; `null` otherwise. */
+  get handshakeFailure(): HandshakeFailure | null {
+    return this.failure;
   }
 
-  /** Fires each time a handshake is rejected, even if the phase did not change. */
-  onRejection(listener: () => void): () => void {
-    this.rejectionListeners.add(listener);
-    return () => this.rejectionListeners.delete(listener);
+  /**
+   * Fires each time an attempt fails with a {@link HandshakeFailure}, and when
+   * a later attempt clears one by finding nothing listening, even if the phase
+   * did not change.
+   */
+  onHandshakeFailure(listener: () => void): () => void {
+    this.failureListeners.add(listener);
+    return () => this.failureListeners.delete(listener);
   }
 
   onAck(listener: (ack: AckFrame) => void): () => void {
@@ -175,7 +230,7 @@ export class WolfWaveClient {
     this.setProgress(null);
     this.setState(withPhase(this.state, "disconnected"));
     this.settings = settings;
-    this.rejected = false;
+    this.failure = null;
     this.attempt = 0;
     this.stopped = false;
     this.reconnect(0);
@@ -207,11 +262,18 @@ export class WolfWaveClient {
    * Resolves `null` when there's no open socket, or when no ack arrives within
    * the ack timeout — both mean "show an alert", so the caller doesn't
    * need to tell them apart.
+   *
+   * A timeout retires the socket that carried the command. The app's ack has
+   * no request id, so a late ack for this press would be indistinguishable
+   * from the next press's and could flip that key to the wrong outcome. On a
+   * fresh connection every ack belongs to a command sent on it. The command is
+   * never replayed: the app may still have acted on it.
    */
   sendAwaitingAck(
     action: WolfWaveAction,
     args?: Record<string, string>,
   ): Promise<AckFrame | null> {
+    const socket = this.socket;
     if (!this.send(action, args)) return Promise.resolve(null);
 
     return new Promise<AckFrame | null>((resolve) => {
@@ -220,8 +282,8 @@ export class WolfWaveClient {
         resolve,
         timer: setTimeout(() => {
           this.removePending(action, pending);
-          if (!pending.forgiven) this.oweLateAck(action);
           resolve(null);
+          this.retireSocket(socket);
         }, this.ackTimeoutMs),
       };
       pending.timer.unref?.();
@@ -247,9 +309,11 @@ export class WolfWaveClient {
       return;
     }
 
-    const socket = new WebSocket(socketURL(settings.port), [
-      subprotocol,
-    ]);
+    const socket = new this.WebSocketClass(
+      socketURL(settings.port),
+      [subprotocol],
+      { handshakeTimeout: this.handshakeTimeoutMs },
+    );
     this.socket = socket;
 
     socket.on("message", (raw: WebSocket.RawData) => {
@@ -257,12 +321,23 @@ export class WolfWaveClient {
     });
 
     socket.on("open", () => {
-      this.attempt = 0;
-      this.rejected = false;
+      // Backoff and the failure verdict reset on `welcome`, not here: an open
+      // socket that never says `welcome` is not WolfWave, and must keep
+      // backing off instead of retrying every second.
+      this.clearWelcomeTimer();
+      this.welcomeTimer = setTimeout(() => {
+        this.welcomeTimer = null;
+        if (socket !== this.socket) return;
+        this.recordFailure("unexpected");
+        // `terminate` emits `close`, which flushes and schedules the retry.
+        socket.terminate();
+      }, this.welcomeTimeoutMs);
+      this.welcomeTimer.unref?.();
     });
 
     socket.on("close", () => {
       if (socket !== this.socket) return;
+      this.clearWelcomeTimer();
       this.socket = null;
       this.flushPending();
       this.setState(withPhase(this.state, "disconnected"));
@@ -272,18 +347,52 @@ export class WolfWaveClient {
     socket.on("error", (error: Error) => {
       // `ws` always follows an error with a close, which is where the reconnect
       // is scheduled. Handling it here too would double-schedule; this only
-      // records *why*. An HTTP answer to the upgrade means the app is running
-      // and refused us, which looks identical to "app not running" otherwise.
-      if (/^Unexpected server response/.test(error?.message ?? "")) {
-        this.rejected = true;
-        for (const listener of this.rejectionListeners) listener();
-      }
+      // records *why*. A refused TCP connection (WolfWave not running) is not
+      // a failure, and it replaces an older verdict: whatever answered before
+      // is gone, so the panel must stop blaming the token or the port.
+      if (socket !== this.socket) return;
+      this.recordFailure(classifyHandshakeError(error?.message ?? ""));
     });
+  }
+
+  /** Stores the verdict and tells listeners when it changed (or is a failure, which they re-announce). */
+  private recordFailure(failure: HandshakeFailure | null): void {
+    if (failure === null && this.failure === null) return;
+    this.failure = failure;
+    for (const listener of this.failureListeners) listener();
+  }
+
+  private clearWelcomeTimer(): void {
+    if (this.welcomeTimer) {
+      clearTimeout(this.welcomeTimer);
+      this.welcomeTimer = null;
+    }
+  }
+
+  /**
+   * Drops `socket` after an ack timeout and reconnects at once. A no-op when
+   * that socket is already gone (a reconnect or a settings change beat the
+   * timer). Other keys still waiting on it fail now rather than at their own
+   * timeouts, since their acks could be just as ambiguous.
+   */
+  private retireSocket(socket: WebSocket | null): void {
+    if (!socket || socket !== this.socket || this.stopped) return;
+    this.clearTimer();
+    this.closeSocket();
+    this.flushPending();
+    this.setState(withPhase(this.state, "disconnected"));
+    this.reconnect(0);
   }
 
   private handleMessage(text: string): void {
     const frame = parseFrame(text);
     if (!frame) return;
+
+    if (frame.kind === "welcome") {
+      this.clearWelcomeTimer();
+      this.attempt = 0;
+      this.failure = null;
+    }
 
     if (frame.kind === "ack") {
       this.resolvePending(frame);
@@ -299,34 +408,7 @@ export class WolfWaveClient {
     }
   }
 
-  /** Records that a press timed out and its ack may still arrive. */
-  private oweLateAck(action: string): void {
-    const list = this.lateAcks.get(action) ?? [];
-    list.push(now() + LATE_ACK_TTL_MS);
-    this.lateAcks.set(action, list);
-  }
-
-  /** Consumes one owed late ack for `action`; true when this ack was it. */
-  private swallowLateAck(action: string): boolean {
-    const list = this.lateAcks.get(action);
-    if (!list) return false;
-    const t = now();
-    const live = list.filter((expiry) => expiry > t);
-    const swallowed = live.length > 0;
-    if (swallowed) live.shift();
-    if (live.length === 0) this.lateAcks.delete(action);
-    else this.lateAcks.set(action, live);
-    return swallowed;
-  }
-
   private resolvePending(ack: AckFrame): void {
-    if (this.swallowLateAck(ack.action)) {
-      // The swallowed ack may have been the oldest waiting press's own; if so
-      // that press will time out, and must not start a new debt (cascade).
-      const oldest = this.pendingAcks.get(ack.action)?.find((p) => !p.forgiven);
-      if (oldest) oldest.forgiven = true;
-      return;
-    }
     const queue = this.pendingAcks.get(ack.action);
     const pending = queue?.shift();
     if (!pending) return;
@@ -355,8 +437,6 @@ export class WolfWaveClient {
       }
     }
     this.pendingAcks.clear();
-    // A dropped socket takes its unanswered commands with it.
-    this.lateAcks.clear();
   }
 
   private scheduleReconnect(): void {
@@ -387,6 +467,7 @@ export class WolfWaveClient {
   }
 
   private closeSocket(): void {
+    this.clearWelcomeTimer();
     if (!this.socket) return;
     const socket = this.socket;
     this.socket = null;

@@ -43,7 +43,8 @@ export function HeroPlayer() {
       </div>
       <div className="ww-player-reply ww-text-2">
         <code className="ww-mono">!song</code>
-        <span>Playing <strong className="ww-text-1">{track.title}</strong> by {track.artist}</span>
+        {/* Mirrors `StringFormatting.songReply` in the app, so the demo shows the real reply. */}
+        <span><span aria-hidden="true">🐺 ▶️ </span>Playing: <strong className="ww-text-1">{track.title}</strong> by {track.artist}</span>
       </div>
     </div>
     <div className="ww-hero-demo-footer">

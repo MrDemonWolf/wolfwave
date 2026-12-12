@@ -25,6 +25,14 @@ before receiving frames. OBS uses a separate `wolfwave.overlay.<hex>` token that
 may receive broadcasts over the LAN but can never run commands. There is no
 per-command token (`StreamDeckCommand.swift`).
 
+A refused credential gets HTTP `400 Bad Request` (Network.framework's
+`NWProtocolWebSocket.Response(status: .reject)`), and an accepted connection gets
+`welcome` as soon as it is ready. The plugin relies on both: `400` reads as
+"WolfWave rejected this token", while any other status, an upgrade that never
+answers, or an open socket with no `welcome` within 5 s reads as "something
+other than WolfWave is on this port" (`classifyHandshakeError` in
+`apps/streamdeck/src/wolfwave/client.ts`). Keep them in step if either changes.
+
 ## Inbound command envelope
 
 Text frame, JSON:
@@ -45,7 +53,11 @@ Decoding is pure (`StreamDeckControl.parse`) and unit-tested
 
 ### Ack
 
-Every command that runs (or is rejected) gets a reply on the same connection:
+Every command that runs (or is rejected) gets a reply on the same connection.
+Acks carry no request id, so the plugin matches them by `action` in press
+order. When an ack does not arrive within 5 s, the plugin closes that
+connection and opens a new one rather than waiting for a late ack that could
+be mistaken for the next press's; it never resends the command.
 
 If the app's command handler is not installed yet, the reply is
 `ok: false, error: "unavailable"`. Existing connections use a newly installed

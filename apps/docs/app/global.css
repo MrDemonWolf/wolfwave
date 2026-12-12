@@ -694,6 +694,11 @@ a.ww-proof-chip:hover {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+/* Reduced motion freezes the demo on its first track, so a pause control
+   would do nothing. CSS, not `motionEnabled`, so it never flashes on load. */
+@media (prefers-reduced-motion: reduce) {
+  .ww-hero-demo-footer button { display: none; }
+}
 
 /* ── Buttons ─────────────────────────────────────────────── */
 .ww-btn {

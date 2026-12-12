@@ -373,12 +373,14 @@ The plugin shows what's wrong right on the keys.
 - The Stream Widgets server is off or couldn't start. The Stream Deck pane says **Server off**, **Server error**, or **Starting**.
 - No control token is pasted into the plugin yet.
 - WolfWave rejected the token.
+- The plugin's port is wrong, so it reached a different app.
 
 **Fix:**
 
 1. Open WolfWave.
 2. Turn on the server in **Settings → Stream Widgets**. Stream Deck uses the same server, even if you don't use the overlay.
 3. If the plugin's panel says "WolfWave rejected this token", copy **Stream Deck Control Token** again from **Settings → Stream Deck** and paste it into the plugin. The token changes when you make a new one, and the overlay token won't work here.
+4. If the panel says "Something other than WolfWave answered on port…", set the plugin's **Port** to the port shown in **Settings → Stream Deck**.
 
 ### Every key says Token? [#streamdeck-token]
 
