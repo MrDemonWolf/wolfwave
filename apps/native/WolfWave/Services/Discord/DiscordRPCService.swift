@@ -346,6 +346,7 @@ actor DiscordRPCService {
     /// Newest activity waiting for the rate-limit window. Only the latest one
     /// survives a burst; ``cancelPendingPresence()`` drops it.
     var pendingActivity: [String: Any]?
+    var presenceDelivery = PresenceDelivery()
     /// Delayed flush of ``pendingActivity``; non-nil while a send is scheduled.
     var presenceSendTask: Task<Void, Never>?
     /// When the last `SET_ACTIVITY` with an activity was written.
@@ -358,7 +359,7 @@ actor DiscordRPCService {
     var presenceRetryUsed = false
     /// Minimum seconds between activity sends. Discord rate-limits
     /// `SET_ACTIVITY`, so updates inside this window are coalesced.
-    var presenceMinimumInterval: TimeInterval = 4
+    var presenceMinimumInterval: TimeInterval = 0.25
 
     /// Observer token for `discordPresenceSettingsChanged`.
     private nonisolated(unsafe) var settingsObserver: NSObjectProtocol?
@@ -546,7 +547,7 @@ actor DiscordRPCService {
         var shouldSendPresence = true
         if let last = lastPresence,
            last.track == track, last.artist == artist, last.album == album,
-           last.playlist == playlist, last.isPaused == isPaused {
+           last.playlist == playlist, last.duration == duration, last.isPaused == isPaused {
             // Paused: elapsed is frozen, compare directly. Playing: compare the
             // incoming elapsed against the projected position so a seek still sends.
             let reference = isPaused ? last.elapsed : last.elapsed + Date().timeIntervalSince(last.capturedAt)
@@ -559,10 +560,6 @@ actor DiscordRPCService {
         )
         guard isEnabled, state == .connected else { return }
 
-        // Check shared cache for immediate use (artwork + track links)
-        let cached = ArtworkService.shared.cachedTrackLinks(track: track, artist: artist)
-        resolveLinksIfNeeded(track: track, artist: artist)
-
         if isPaused && clearWhilePaused {
             if shouldSendPresence {
                 await sendNoTrackPresence(
@@ -573,7 +570,11 @@ actor DiscordRPCService {
             return
         }
 
+        // A steady tick can retry a transient miss, but never needs a second
+        // cache read or a new card. Hidden tracks need neither.
+        resolveLinksIfNeeded(track: track, artist: artist)
         guard shouldSendPresence else { return }
+        let cached = ArtworkService.shared.cachedTrackLinks(track: track, artist: artist)
         await sendPresenceActivity(
             track: track, artist: artist, album: album, playlist: playlist,
             artworkURL: cached.artworkURL,
@@ -591,7 +592,9 @@ actor DiscordRPCService {
         guard !ArtworkService.shared.hasAttemptedTrackLinks(track: track, artist: artist) else {
             return
         }
-        ArtworkService.shared.fetchTrackLinks(track: track, artist: artist) { [weak self] links in
+        ArtworkService.shared.fetchTrackLinks(
+            track: track, artist: artist, subscriber: ObjectIdentifier(self)
+        ) { [weak self] links in
             guard let self else { return }
             let hasNewData = links.artworkURL != nil
                 || links.trackViewURL != nil

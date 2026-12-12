@@ -34,8 +34,9 @@ reach the [stable release](https://github.com/MrDemonWolf/WolfWave/releases/late
 
 ### Discord, OBS and Stream Deck
 
-- **Discord Rich Presence.** Show the song and album art on your
-  profile while the Discord desktop app is running.
+- **Discord Rich Presence.** Show the song title in the member list
+  and album art on your profile while Discord is running. Friends can
+  click the title to open a listening link you enable.
 - **OBS browser source.** A now-playing card with five themes
   (`Default`, `Dark`, `Light`, `Glass`, `Neon`) and five layouts
   (`Horizontal`, `Vertical`, `Compact`, `Vinyl`, `Classic`).
@@ -103,7 +104,8 @@ Discord without connecting Twitch.
 3. **Turn on requests.** Settings > Song Requests > Enable Song
    Requests. Add **Require My Approval** if you want to screen them.
 4. **Turn on Discord.** Open Discord and enable **Show on Discord**
-   in **Settings > Discord**.
+   in **Settings > Discord**. Use **Show buttons** to control the
+   listening links. Choose whether to keep or hide a paused song.
 5. **Add the overlay.** Copy the link from **Settings > Stream Widgets**
    into an OBS Browser Source. [Pick a size](#overlay-sizes) below.
 

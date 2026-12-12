@@ -582,6 +582,55 @@ final class ArtworkServiceNetworkTests: XCTestCase {
         XCTAssertEqual(gate.requestCount, 2)
     }
 
+    func testRepeatedPresenceSubscriptionAddsOneWaiterAlongsideWidget() async {
+        let gate = ArtworkRequestGate()
+        defer { gate.releaseAll() }
+        handlerStore.handler = { try gate.response(for: $0) }
+        let callbacks = ThreadSafeBox(0)
+        let subscriber = ObjectIdentifier(self)
+        for _ in 0..<10 {
+            service.fetchTrackLinks(track: "Same", artist: "Artist", subscriber: subscriber) { _ in
+                callbacks.mutate { $0 += 1 }
+            }
+        }
+        let widget = expectation(description: "Independent widget callback")
+        service.fetchArtworkURL(track: "Same", artist: "Artist") { _ in widget.fulfill() }
+        gate.releaseFirst()
+        await fulfillment(of: [widget], timeout: 2)
+        XCTAssertEqual(gate.requestCount, 1)
+        XCTAssertEqual(callbacks.value, 1)
+    }
+
+    func testHotArtworkDoesNotReenterResolutionAfterMissTTL() async {
+        let clock = ThreadSafeBox(Date())
+        service = ArtworkService(
+            session: MockURLProtocol.makeSession(handlerStore: handlerStore), persistenceURL: nil,
+            now: { clock.value })
+        handlerStore.handler = { request in
+            let json = #"{"results":[{"trackName":"Song","artistName":"Artist","artworkUrl100":"https://cdn.example/art.jpg"}]}"#
+            return (MockURLProtocol.httpResponse(for: request, status: 200), Data(json.utf8))
+        }
+        _ = await fetchLinks(track: "Song", artist: "Artist")
+        clock.mutate { $0.addTimeInterval(AppConstants.API.artworkLookupTTL + 1) }
+        XCTAssertNotNil(service.cachedArtworkURL(track: "Song", artist: "Artist"))
+        XCTAssertTrue(service.hasAttemptedTrackLinks(track: "Song", artist: "Artist"))
+    }
+
+    func testDiskRestoreKeepsOnlyNewestTwoHundredEntries() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let now = Date()
+        let entries: [[String: Any]] = (0...200).map { index in
+            ["key": ["track": String(index), "artist": "Artist"],
+             "artworkURL": "https://cdn.example/art.jpg", "resolvedAt": now.timeIntervalSinceReferenceDate]
+        }
+        try JSONSerialization.data(withJSONObject: ["entries": entries]).write(to: url)
+        let restored = ArtworkService(persistenceURL: url, now: { now })
+        XCTAssertEqual(restored.cacheStats().entryCount, 200)
+        XCTAssertNil(restored.cachedArtworkURL(track: "0", artist: "Artist"))
+        XCTAssertNotNil(restored.cachedArtworkURL(track: "200", artist: "Artist"))
+    }
+
     func testCachedResultIsServedWithoutHittingNetwork() async {
         handlerStore.handler = { request in
             let json = #"{"results":[{"trackName":"Track","artistName":"Artist","artworkUrl100":"https://cdn.example/100x100.jpg","trackId":7}]}"#

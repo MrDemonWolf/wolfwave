@@ -16,29 +16,47 @@ extension DiscordRPCService {
 
     // MARK: - Presence Helpers
 
-    /// Drops any queued activity and sends a `SET_ACTIVITY` with no `activity`,
-    /// which clears the profile card. Not rate-limited: a clear always goes out
-    /// immediately.
-    ///
-    /// - Parameter preservingLastPresence: Keep ``lastPresence`` so the track
-    ///   can be restored later.
-    func performClearPresence(preservingLastPresence: Bool = false) async {
-        cancelPendingPresence()
-        if !preservingLastPresence {
-            lastPresence = nil
+    /// Discord documents five presence updates per rolling 20 seconds.
+    /// https://docs.discord.com/developers/events/gateway-events#update-presence
+    /// Keep the budget across reconnects, but forget the previous socket's card.
+    struct PresenceDelivery {
+        private var sends: [ContinuousClock.Instant] = []
+        var last: [String: Any]?
+
+        mutating func remainingDelay(at now: ContinuousClock.Instant) -> Duration {
+            sends.removeAll { $0.duration(to: now) >= .seconds(20) }
+            guard sends.count >= 5, let first = sends.first else { return .zero }
+            return now.duration(to: first.advanced(by: .seconds(20)))
         }
+
+        mutating func record(_ activity: [String: Any], at now: ContinuousClock.Instant) {
+            sends.append(now)
+            last = activity
+        }
+
+        /// Ignore subsecond clock jitter when a settings refresh projects elapsed time.
+        /// A changed duration, seek, button, badge or cover is still a new frame.
+        static func matches(_ activity: [String: Any], _ previous: [String: Any]?) -> Bool {
+            guard var previous else { return false }
+            if let lhs = activity["timestamps"] as? [String: Int],
+               let rhs = previous["timestamps"] as? [String: Int],
+               let start = lhs["start"], let end = lhs["end"],
+               let oldStart = rhs["start"], let oldEnd = rhs["end"],
+               abs(Double(start) - Double(oldStart)) < 1_000,
+               Double(end) - Double(start) == Double(oldEnd) - Double(oldStart) {
+                previous["timestamps"] = lhs
+            }
+            return NSDictionary(dictionary: activity).isEqual(to: previous)
+        }
+    }
+
+    /// A clear takes priority over queued artwork or track updates. Internally
+    /// an empty dictionary means clear, nil means nothing is queued. On the
+    /// wire a clear omits the activity key altogether.
+    func performClearPresence(preservingLastPresence: Bool = false) async {
+        if !preservingLastPresence { lastPresence = nil }
         guard state == .connected else { return }
-        Log.info("DiscordRPCService: Clearing the profile activity", category: .discord)
-
-        let payload: [String: Any] = [
-            "cmd": "SET_ACTIVITY",
-            "args": [
-                "pid": pid
-            ],
-            "nonce": UUID().uuidString
-        ]
-
-        await sendCommandFrame(payload)
+        await sendActivityFrame([:])
     }
 
     /// Builds and sends a SET_ACTIVITY frame with the given track metadata.
@@ -103,73 +121,82 @@ extension DiscordRPCService {
         )
     }
 
-    /// Wraps an `activity` dictionary in a `SET_ACTIVITY` frame and sends it.
-    ///
-    /// Rate-limited: inside ``presenceMinimumInterval`` of the last send, the
-    /// activity replaces any pending one and goes out when the window ends.
-    /// No-op unless enabled and connected.
+    /// Keep only the latest intent. A return to the last sent card cancels
+    /// an intervening queued change without writing the original card again.
     func sendActivityFrame(_ activity: [String: Any]) async {
-        guard isEnabled, state == .connected else { return }
+        guard state == .connected, isEnabled || activity.isEmpty else { return }
+        if PresenceDelivery.matches(activity, pendingActivity) { return }
+        if PresenceDelivery.matches(activity, presenceDelivery.last) {
+            cancelScheduledSend()
+            return
+        }
+        if activity.isEmpty { cancelScheduledSend() }
         pendingActivity = activity
         presenceRetryUsed = false
-        if presenceSendTask != nil { return }
-        if let lastActivitySentAt, Date().timeIntervalSince(lastActivitySentAt) < presenceMinimumInterval {
-            schedulePendingPresence()
-        } else {
-            await flushPendingPresence(generation: connectionGeneration)
-        }
+        guard presenceSendTask == nil else { return }
+        await flushPendingPresence(generation: connectionGeneration)
     }
 
-    /// Schedules a flush of ``pendingActivity`` when the rate-limit window
-    /// ends. Only the latest pending payload survives a burst. Clear and
-    /// disconnect cancel it. The flush is pinned to the current
-    /// ``connectionGeneration`` so it never writes to a later connection.
-    private func schedulePendingPresence() {
-        guard presenceSendTask == nil else { return }
+    /// One cancellable wakeup, only while a changed card is waiting.
+    private func schedulePendingPresence(after delay: Duration) {
         let generation = connectionGeneration
-        let delay = max(0, presenceMinimumInterval - Date().timeIntervalSince(lastActivitySentAt ?? .distantPast))
         presenceSendTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard !Task.isCancelled else { return }
+            do { try await Task.sleep(for: delay) } catch { return }
             await self?.flushPendingPresence(generation: generation)
         }
     }
 
-    /// Sends ``pendingActivity`` with a fresh nonce, if the connection that
-    /// scheduled it is still current.
-    private func flushPendingPresence(generation: UInt64) async {
-        guard generation == connectionGeneration, isEnabled, state == .connected else { return }
+    /// Check the budget again after waking. Charge every command, including
+    /// retries and clears, before suspending for the nonce-matched reply.
+    func flushPendingPresence(generation: UInt64, now: ContinuousClock.Instant = .now) async {
+        guard !Task.isCancelled, generation == connectionGeneration, state == .connected,
+              let activity = pendingActivity, isEnabled || activity.isEmpty else { return }
         presenceSendTask = nil
-        guard let activity = pendingActivity else { return }
+        let delay = presenceDelivery.remainingDelay(at: now)
+        if delay > .zero {
+            // On disable, disconnect immediately releases the activity. Never
+            // hold the socket open or exceed the budget to send another clear.
+            if isEnabled { schedulePendingPresence(after: delay) }
+            return
+        }
+        if !activity.isEmpty, let lastActivitySentAt {
+            let age = max(0, Date().timeIntervalSince(lastActivitySentAt))
+            if age < presenceMinimumInterval {
+                schedulePendingPresence(after: .seconds(presenceMinimumInterval - age))
+                return
+            }
+        }
+
         pendingActivity = nil
         let nonce = UUID().uuidString
         lastActivityNonce = nonce
         lastActivitySentAt = Date()
-        // Success used to be silent, so a log could not answer "did WolfWave
-        // send this song to Discord?". A live progress bar needs `timestamps`;
-        // paused and idle activities leave it out.
-        let title = activity["details"] as? String ?? "(no title)"
-        let kind = activity["timestamps"] == nil ? "no progress bar (paused, idle, or unknown length)" : "playing"
-        Log.info("DiscordRPCService: Sending activity \"\(title)\": \(kind)", category: .discord)
-        let payload: [String: Any] = [
-            "cmd": "SET_ACTIVITY",
-            "args": [
-                "pid": pid,
-                "activity": activity
-            ],
-            "nonce": nonce
-        ]
-
-        await sendCommandFrame(payload)
+        presenceDelivery.record(activity, at: now)
+        var args: [String: Any] = ["pid": pid]
+        if activity.isEmpty {
+            Log.info("DiscordRPCService: Clearing the profile activity", category: .discord)
+        } else {
+            args["activity"] = activity
+            let title = activity["details"] as? String ?? "(no title)"
+            let kind = activity["timestamps"] == nil ? "no progress bar" : "playing"
+            Log.info("DiscordRPCService: Sending activity \"\(title)\": \(kind)", category: .discord)
+        }
+        let sent = await sendCommandFrame(["cmd": "SET_ACTIVITY", "args": args, "nonce": nonce])
+        if !sent, lastActivityNonce == nonce { presenceDelivery.last = nil }
     }
 
-    /// Cancels the scheduled flush and forgets the pending activity and its
-    /// nonce, so a late ERROR reply for it is not retried.
-    func cancelPendingPresence() {
+    private func cancelScheduledSend() {
         presenceSendTask?.cancel()
         presenceSendTask = nil
         pendingActivity = nil
+    }
+
+    /// Disconnect invalidates the last card and any outstanding reply.
+    func cancelPendingPresence() {
+        cancelScheduledSend()
+        presenceDelivery.last = nil
         lastActivityNonce = nil
+        lastActivitySentAt = nil
     }
 
     /// A rejected activity gets one delayed retry; newer updates own the pending slot.
@@ -182,7 +209,7 @@ extension DiscordRPCService {
               nonce == lastActivityNonce, !presenceRetryUsed, pendingActivity == nil else { return }
         presenceRetryUsed = true
         pendingActivity = activity
-        schedulePendingPresence()
+        schedulePendingPresence(after: .seconds(presenceMinimumInterval))
     }
 
     /// Re-sends the most recent presence with current settings applied.
@@ -204,7 +231,6 @@ extension DiscordRPCService {
             )
             return
         }
-        resolveLinksIfNeeded(track: snap.track, artist: snap.artist)
         if snap.isPaused && clearWhilePaused {
             await sendNoTrackPresence(
                 showIdleStatus: showIdleStatus,
@@ -213,6 +239,7 @@ extension DiscordRPCService {
             return
         }
 
+        resolveLinksIfNeeded(track: snap.track, artist: snap.artist)
         // Recompute elapsed from the captured timestamp so the progress bar stays accurate.
         let drift = Date().timeIntervalSince(snap.capturedAt)
         let elapsed = snap.isPaused ? snap.elapsed : snap.duration > 0

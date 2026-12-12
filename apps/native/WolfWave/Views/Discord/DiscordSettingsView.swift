@@ -307,13 +307,14 @@ struct DiscordSettingsView: View {
         DiscordPresenceBuilder.stateLine(
             artist: nowPlaying.artist,
             playlist: playlistDisplay,
-            style: playlistStyle
+            style: playlistStyle,
+            isPaused: previewMode == .paused
         )
     }
 
     /// The small-icon tooltip text, or nil when the playlist isn't shown there.
     var previewPlaylistTooltip: String? {
-        guard playlistStyle == .iconTooltip, playlistDisplay != nil else { return nil }
+        guard previewMode == .playing, playlistStyle == .iconTooltip, playlistDisplay != nil else { return nil }
         return DiscordPresenceBuilder.smallText(playlist: playlistDisplay, style: playlistStyle)
     }
 

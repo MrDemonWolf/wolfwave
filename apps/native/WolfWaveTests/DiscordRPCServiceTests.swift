@@ -17,6 +17,102 @@ import XCTest
 @MainActor
 final class DiscordRPCServiceTests: XCTestCase {
 
+    func testRollingLimitKeepsLatestTrackAndCountsClears() async throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let service = DiscordRPCService(clientID: "test")
+        let minimum = await service.presenceMinimumInterval
+        XCTAssertEqual(minimum, 0.25)
+        await service.installTestSocket(sockets[0])
+        let peer = Task.detached {
+            try (0..<6).map { _ in try readAndAcknowledgeCommand(from: peerFD) }
+        }
+        await service.sendActivityFrame(["details": "One"])
+        await service.sendActivityFrame(["details": "One"])
+        await service.clearPresence()
+        await service.clearPresence()
+        for number in 2...10 {
+            await service.sendActivityFrame(["details": "Song \(number)"])
+        }
+        let waiting = await service.waitingTitle
+        XCTAssertEqual(waiting, "Song 10")
+        await service.advancePresenceWindow()
+        await service.releaseTestSocket()
+        let frames = try await peer.value
+        XCTAssertEqual(frames.map(\.activityDetails), ["One", nil, "Song 2", "Song 3", "Song 4", "Song 10"])
+    }
+
+    func testNewlyKnownDurationReevaluatesHiddenPauseWithoutFetchingArt() async throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let service = DiscordRPCService(clientID: "test")
+        // Cache the same paused track before connecting. Duration is the only
+        // snapshot change, so the filter must let the new status through.
+        await service.updatePresence(
+            track: "Track", artist: "Artist", album: "", playlist: "", duration: 0,
+            isPaused: true, showIdleStatus: true, clearWhilePaused: true)
+        await service.installTestSocket(sockets[0])
+        let peer = Task.detached { try readAndAcknowledgeCommand(from: peerFD) }
+        await service.updatePresence(
+            track: "Track", artist: "Artist", album: "", playlist: "", duration: 180,
+            isPaused: true, showIdleStatus: true, clearWhilePaused: true)
+        await service.releaseTestSocket()
+        let frame = try await peer.value
+        XCTAssertEqual(frame.activityDetails, AppConstants.Discord.idleDetails)
+    }
+
+    func testWindowExpiresOneSlotAtATime() {
+        var delivery = DiscordRPCService.PresenceDelivery()
+        let start = ContinuousClock.Instant.now
+        for index in 0..<5 {
+            let instant = start.advanced(by: .seconds(index))
+            XCTAssertEqual(delivery.remainingDelay(at: instant), .zero)
+            delivery.record(["details": String(index)], at: instant)
+        }
+        XCTAssertEqual(delivery.remainingDelay(at: start.advanced(by: .seconds(19))), .seconds(1))
+        let boundary = start.advanced(by: .seconds(20))
+        XCTAssertEqual(delivery.remainingDelay(at: boundary), .zero)
+        delivery.record([:], at: boundary)
+        XCTAssertEqual(delivery.remainingDelay(at: boundary), .seconds(1))
+    }
+
+    func testRefreshIgnoresClockJitterButKeepsDurationSeekAndArtworkChanges() {
+        let delivery = DiscordRPCService.PresenceDelivery.self
+        let first = ["timestamps": ["start": 1_000, "end": 91_000]]
+        XCTAssertTrue(delivery.matches(["timestamps": ["start": 1_001, "end": 91_001]], first))
+        XCTAssertFalse(delivery.matches(["timestamps": ["start": 1_000, "end": 92_000]], first))
+        XCTAssertFalse(delivery.matches(["timestamps": ["start": 4_000, "end": 94_000]], first))
+        XCTAssertFalse(delivery.matches(["assets": ["large_image": "cover"]], first))
+    }
+
+    func testReturningToSentCardDropsInterveningPendingSong() async throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let service = DiscordRPCService(clientID: "test")
+        await service.installTestSocket(sockets[0], presenceInterval: 10)
+        let peer = Task.detached { try readAndAcknowledgeCommand(from: peerFD) }
+        await service.showIdleStatus()
+        await service.sendActivityFrame(["details": "Skipped"])
+        await service.showIdleStatus()
+        let queued = await service.hasQueuedSend
+        XCTAssertFalse(queued)
+        await service.releaseTestSocket()
+        let frame = try await peer.value
+        XCTAssertEqual(frame.activityDetails, AppConstants.Discord.idleDetails)
+    }
+
     func testBurstOfUpdatesCoalescesToLatest() async throws {
         var sockets: [Int32] = [-1, -1]
         XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
@@ -428,5 +524,18 @@ final class DiscordRPCServiceTests: XCTestCase {
         XCTAssertFalse(
             pollingWhileDisabled,
             "Disabling Discord must cancel the availability timer")
+    }
+}
+
+// MARK: - Presence clock and queue probes
+
+private extension DiscordRPCService {
+    var waitingTitle: String? { pendingActivity?["details"] as? String }
+    var hasQueuedSend: Bool { presenceSendTask != nil || pendingActivity != nil }
+
+    /// Fire the existing wakeup with a later monotonic instant, without sleeping.
+    func advancePresenceWindow() async {
+        presenceSendTask?.cancel()
+        await flushPendingPresence(generation: connectionGeneration, now: .now.advanced(by: .seconds(20)))
     }
 }
