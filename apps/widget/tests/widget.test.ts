@@ -278,6 +278,22 @@ describe("up next panel", () => {
     expect(ticker().classList.contains("hidden")).toBe(true);
   });
 
+  test("waits for a fresh queue after a scene returns", async () => {
+    await boot();
+    const config = { type: "widget_config", data: { showUpNext: true } };
+    send(config);
+    send(upcoming);
+    expect(ticker().textContent).toContain("Howl");
+
+    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(new Event("pageshow"));
+    send(config);
+    expect(ticker().classList.contains("hidden")).toBe(true);
+    expect(ticker().textContent).toBe("");
+    send(upcoming);
+    expect(ticker().textContent).toContain("Howl");
+  });
+
   test("clears stale requests on disconnect and waits for a fresh queue frame", async () => {
     await boot("?queueTicker=1");
     send(upcoming);

@@ -1131,6 +1131,9 @@ function clearReconnectTimer(): void {
 /** Closes the socket on purpose (page hidden). Handlers are detached first so this never counts as a disconnect or schedules a reconnect. */
 function suspendSocket(reason: string): void {
   clearReconnectTimer();
+  // Deliberate suspension skips onclose, so discard the old requester list here.
+  queueUpcoming = null;
+  buildQueueTicker();
   const socket = ws;
   ws = null;
   if (!socket) return;

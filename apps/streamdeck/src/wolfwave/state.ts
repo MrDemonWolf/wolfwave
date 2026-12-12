@@ -10,6 +10,7 @@ import type {
   AckFrame,
   HealthData,
   InboundFrame,
+  PlaybackStateData,
   RequestAudience,
 } from "./protocol.js";
 import { isProtocolMismatch } from "./protocol.js";
@@ -61,6 +62,11 @@ export const initialState: WolfWaveState = {
   health: { music: false, twitch: false, discord: false, discordState: "off", overlay: false },
 };
 
+/** A lightweight playback update can reuse artwork and timing only for the same loaded track. */
+export function sameTrack(state: WolfWaveState, data: PlaybackStateData): boolean {
+  return data.track !== "" && data.track === state.track && data.artist === state.artist && data.album === state.album;
+}
+
 /**
  * Folds an inbound frame into state.
  *
@@ -94,6 +100,7 @@ export function reduce(
         artist: frame.data.artist,
         album: frame.data.album,
         isPlaying: frame.data.isPlaying,
+        artworkURL: sameTrack(state, frame.data) ? state.artworkURL : "",
       });
 
     case "queue_state":

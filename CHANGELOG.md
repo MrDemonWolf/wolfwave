@@ -169,6 +169,8 @@ All notable changes to this project will be documented in this file.
 - **Approve Next doesn't fake success when the queue is full.** The request stays pending and the key shows `full` instead of a checkmark.
 - **Stream Deck Clear Queue clears Music too.** It now also clears Music.app's queue, like the menu bar item.
 - **The Stream Deck page is accurate.** It shows Starting or Server error instead of Ready when the server failed, its cards line up, the setup steps say to build the plugin from the repo (it isn't on the Elgato Marketplace yet), and the `health` frame reports whether Discord is really connected.
+- **Stream Deck holds** cancel when a key disappears or WolfWave disconnects. Start a new hold to clear the queue or block a requester. Now Playing drops the previous cover when a track changes or stops.
+- **OBS Up Next** clears when the browser source suspends. When you return, the overlay waits for the current queue before showing names again.
 - **Stream Deck keys stay in step.** Now Playing stops scrolling when it shows Offline, Token?, or Update, and a late answer to a timed-out press no longer shows up on your next press.
 - **Stream Widgets port fields behave.** They save when you Tab or click away, undo an invalid entry, confirm a saved one, and show "Couldn't start" when the port is in use. Greyed-out copy buttons and the Enable Widget Webpage switch say why.
 - **Pasted uppercase tokens work.** An overlay or control token pasted in uppercase is saved in lowercase, and Regenerate no longer stalls the window.

@@ -109,6 +109,7 @@ export abstract class WolfWaveKeyAction extends SingletonAction {
     // previous listener in the client for the life of the process, and every
     // stranded one repaints the same key on every state change.
     this.subscriptions.get(action.id)?.();
+    this.pressStarts.delete(action.id);
 
     const unsubscribe = this.client.onState((state) => {
       void this.paint(action, state);
@@ -117,6 +118,7 @@ export abstract class WolfWaveKeyAction extends SingletonAction {
   }
 
   override onWillDisappear(ev: WillDisappearEvent): void {
+    this.pressStarts.delete(ev.action.id);
     this.bumpGeneration(ev.action.id);
     const unsubscribe = this.subscriptions.get(ev.action.id);
     if (!unsubscribe) return;
@@ -129,6 +131,10 @@ export abstract class WolfWaveKeyAction extends SingletonAction {
     if (!action) return;
 
     if (this.holdToConfirmMs > 0) {
+      if (this.client.currentState.phase !== "connected") {
+        await action.showAlert();
+        return;
+      }
       // Nothing fires yet. The Stream Deck payload carries no press duration,
       // so the plugin has to time the gap between down and up itself.
       this.pressStarts.set(action.id, now());
@@ -229,6 +235,7 @@ export abstract class WolfWaveKeyAction extends SingletonAction {
   /** Replaces live art so stale counts and baked captions cannot obscure status. */
   private async reset(action: WolfWaveKey, title: string): Promise<void> {
     const generation = this.generationOf(action.id);
+    this.pressStarts.delete(action.id);
     this.onReset(action);
     this.connectionImages.add(action.id);
     await action.setImage(connectionStatusImage(title));
