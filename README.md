@@ -35,7 +35,7 @@ reach the [stable release](https://github.com/MrDemonWolf/WolfWave/releases/late
 ### Discord, OBS and Stream Deck
 
 - **Discord Rich Presence.** Show the song and album art on your
-  profile while the Discord desktop app is running.
+  profile with Discord Stable, PTB, or Canary on the same Mac.
 - **OBS browser source.** A now-playing card with five themes
   (`Default`, `Dark`, `Light`, `Glass`, `Neon`) and five layouts
   (`Horizontal`, `Vertical`, `Compact`, `Vinyl`, `Classic`).
@@ -102,8 +102,8 @@ Discord without connecting Twitch.
    If a step fails, **Try Again** repeats that step.
 3. **Turn on requests.** Settings > Song Requests > Enable Song
    Requests. Add **Require My Approval** if you want to screen them.
-4. **Turn on Discord.** Open Discord and enable **Show on Discord**
-   in **Settings > Discord**.
+4. **Turn on Discord.** Enable **Show on Discord** in **Settings > Discord**.
+   WolfWave connects when you open Discord or right away if it's already open.
 5. **Add the overlay.** Copy the link from **Settings > Stream Widgets**
    into an OBS Browser Source. [Pick a size](#overlay-sizes) below.
 

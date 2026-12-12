@@ -116,6 +116,7 @@ The next release. These changes ship on the [Nightly channel](/docs/nightly) off
 
 ### Fixed
 
+- **Discord Rich Presence** now finds Discord PTB and Canary and reconnects when you reopen Discord. WolfWave stops checking for a connection when you quit the last Discord app.
 - **Stream Deck says when the port is wrong.** If something other than WolfWave answers on the plugin's port, the settings panel says so and points to the port shown in Settings → Stream Deck, instead of saying WolfWave rejected your token. If that app never answers at all, the plugin gives up after 5 seconds and keeps retrying instead of waiting forever.
 - **Re-pasting the same Stream Deck token keeps "Connected."** The settings panel no longer drops back to "Token format is valid."
 - **The homepage demo shows the real song reply.** Its `!song` example reads "🐺 ▶️ Playing: … by …" like WolfWave's, and the Pause preview button is hidden when your Mac is set to reduce motion, since the demo doesn't move then.
