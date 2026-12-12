@@ -1,0 +1,17 @@
+# Orca workspace settings for WolfWave: https://orca.dev/docs/model/orca-yaml
+# Orca runs these only when Settings > Repository > Command source is set to
+# "orca.yaml only" or "Run both".
+
+scripts:
+  # Runs in each new worktree. Installs with the Bun version package.json pins
+  # (packageManager), because other versions build widget.html differently and
+  # fail CI's drift check. Gitignored files a worktree needs, such as
+  # Config.xcconfig, are copied by .worktreeinclude before this runs.
+  setup: |
+    set -e
+    bun_version=$(sed -n 's/.*"packageManager": *"bun@\([^"]*\)".*/\1/p' package.json)
+    bunx "bun@${bun_version}" install --frozen-lockfile
+
+# Agents start after the install finishes, so their first build or test run
+# has dependencies.
+setupAgentStartupPolicy: wait-for-setup

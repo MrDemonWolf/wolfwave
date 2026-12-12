@@ -59,6 +59,11 @@ bun run --filter streamdeck test         # Stream Deck plugin tests (bun test)
 
 > **Stream Deck plugin** rules live in [`apps/streamdeck/AGENTS.md`](apps/streamdeck/AGENTS.md); **OBS widget** rules live in [`apps/widget/AGENTS.md`](apps/widget/AGENTS.md).
 
+### Orca worktrees
+
+- `orca.yaml` runs the install in every new Orca worktree with the Bun version `package.json` pins, and agents wait for it to finish (`setupAgentStartupPolicy: wait-for-setup`). Orca runs it only when Settings > Repository > Command source is "orca.yaml only" or "Run both".
+- `.worktreeinclude` copies gitignored files a worktree needs from the main checkout. Today that is only `apps/native/WolfWave/Config.xcconfig`, which `make build` needs. Add a path there rather than copying files into a worktree by hand.
+
 ## Non-Swift test suites
 
 - `apps/widget/tests/widget.test.ts` - The OBS widget (`bun run --filter widget test`, bun test + happy-dom): loads `src/widget.ts` into a happy-dom window with a fake `WebSocket` and drives it with the frames the native server sends. Covers rendering, idle clearing, malformed and oversized frames, theme and layout config, reconnect backoff, a hostile artwork URL, and port validation. Runs in the CI `test` job.
