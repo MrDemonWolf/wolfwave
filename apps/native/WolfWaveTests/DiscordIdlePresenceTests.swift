@@ -121,7 +121,7 @@ final class DiscordIdlePresenceTests: XCTestCase {
         XCTAssertEqual(connectionMode(.connecting), .discordUnavailable(failed: false))
     }
 
-    func test_connectionMode_refusedBlockedNotConfiguredAreFailures() {
+    func test_connectionMode_refusedUnreachableNotConfiguredAreFailures() {
         for failure: DiscordRPCService.ConnectionFailure in [.handshakeRejected, .socketUnavailable, .notConfigured] {
             XCTAssertEqual(connectionMode(.disconnected, failure), .discordUnavailable(failed: true), "\(failure)")
         }
@@ -143,12 +143,24 @@ final class DiscordIdlePresenceTests: XCTestCase {
         XCTAssertEqual(chip.color, DSColor.neutral)
     }
 
-    func test_statusChip_failuresUseErrorTint() {
-        for failure: DiscordRPCService.ConnectionFailure in [.handshakeRejected, .socketUnavailable] {
-            let chip = DiscordSettingsView.connectionChip(presenceEnabled: true, state: .disconnected, failure: failure)
-            XCTAssertEqual(chip.symbol, StatusChip.StateGlyph.error, "\(failure)")
-            XCTAssertEqual(chip.color, DSColor.error, "\(failure)")
-        }
+    func test_statusChip_refusedUsesErrorTint() {
+        let chip = DiscordSettingsView.connectionChip(
+            presenceEnabled: true, state: .disconnected, failure: .handshakeRejected
+        )
+        XCTAssertEqual(chip.text, "Refused")
+        XCTAssertEqual(chip.symbol, StatusChip.StateGlyph.error)
+        XCTAssertEqual(chip.color, DSColor.error)
+    }
+
+    /// Discord is open but its socket isn't answering yet, which is usual while it
+    /// starts. WolfWave keeps retrying, so this is a warning, not a refusal.
+    func test_statusChip_unreachableSocketUsesWarningTint() {
+        let chip = DiscordSettingsView.connectionChip(
+            presenceEnabled: true, state: .disconnected, failure: .socketUnavailable
+        )
+        XCTAssertEqual(chip.text, "Can't reach")
+        XCTAssertEqual(chip.symbol, StatusChip.StateGlyph.error)
+        XCTAssertEqual(chip.color, DSColor.warning)
     }
 
     /// A build without a Discord client ID is a setup problem, not a refusal:

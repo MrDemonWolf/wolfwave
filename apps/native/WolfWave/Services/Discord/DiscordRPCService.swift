@@ -151,15 +151,13 @@ actor DiscordRPCService {
     /// false: a rejected handshake or a sandbox-blocked socket both happen with
     /// Discord open on screen. The real reason was `Log.error` only.
     enum ConnectionFailure: String, Sendable {
-        /// No attempt has failed, or a later attempt succeeded.
+        /// No connection failure to show yet.
         case none
         /// No supported Discord desktop application is running.
         case notRunning
         /// A socket was found but Discord refused the handshake.
         case handshakeRejected
-        /// The socket could not be reached at all: no temp directory resolved,
-        /// or the sandbox denied it. Not something the user can fix by
-        /// restarting Discord.
+        /// Repeated attempts could not reach Discord's local socket.
         case socketUnavailable
         /// This build shipped without a Discord Application ID.
         case notConfigured
@@ -209,6 +207,12 @@ actor DiscordRPCService {
     nonisolated var failureSnapshot: ConnectionFailure {
         _failureSnapshot.value
     }
+
+    /// Consecutive passes with Discord running but no IPC connection. Reset on connect, quit, and disable.
+    var consecutiveFailedPasses = 0
+    /// Start of the current run of failed passes, or nil when there is none.
+    var firstFailedPassAt: ContinuousClock.Instant?
+    let currentInstant: @Sendable () -> ContinuousClock.Instant
 
     /// Why the last connection attempt failed. Cleared on a successful connect
     /// so a stale reason cannot outlive the problem.
@@ -383,6 +387,7 @@ actor DiscordRPCService {
     ///     it to count closes.
     ///   - ipcTransactionTimeoutNanoseconds: Budget for one whole write/reply
     ///     transaction, in nanoseconds.
+    ///   - currentInstant: Monotonic time used to measure the socket warning grace.
     init(
         clientID: String? = nil,
         discordProcesses: @escaping @Sendable () -> [pid_t] = DiscordRPCService.runningDiscordProcesses,
@@ -395,13 +400,15 @@ actor DiscordRPCService {
         },
         ipcTransactionTimeoutNanoseconds: UInt64 = UInt64(
             AppConstants.Discord.socketTimeoutSeconds
-        ) * 1_000_000_000
+        ) * 1_000_000_000,
+        currentInstant: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.clientID = clientID ?? Self.resolveClientID() ?? ""
         self.discordProcesses = discordProcesses
         self.ipcSocketOpener = ipcSocketOpener
         self.ipcSocketCloser = ipcSocketCloser
         self.ipcTransactionTimeoutNanoseconds = ipcTransactionTimeoutNanoseconds
+        self.currentInstant = currentInstant
 
         let (stateStream, stateCont) = AsyncStream<ConnectionState>.makeStream()
         self.stateChanges = stateStream
@@ -476,6 +483,9 @@ actor DiscordRPCService {
             await connectIfNeeded()
         } else {
             workspaceObservation = nil
+            consecutiveFailedPasses = 0
+            firstFailedPassAt = nil
+            lastFailure = .none
             cancelReconnect()
             // Keep the latest snapshot until this disable still owns the intent.
             // A concurrent re-enable can then restore the activity after this
@@ -727,6 +737,8 @@ actor DiscordRPCService {
     }
 
     func markDiscordStopped() {
+        consecutiveFailedPasses = 0
+        firstFailedPassAt = nil
         cancelReconnect()
         let changed = lastFailure != .notRunning
         lastFailure = .notRunning

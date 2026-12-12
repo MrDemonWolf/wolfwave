@@ -40,7 +40,7 @@ Commands share the overlay's WebSocket listener but use their own role and secre
 
 - The server rechecks the selected subprotocol after the handshake.
 - A wrong or missing token fails the handshake with HTTP `400 Bad Request`. A control token used from another machine is closed as soon as it connects. Neither gets an ack.
-- WolfWave sends `welcome` as soon as a connection opens. Any other HTTP status, or an open socket that stays silent, means something other than WolfWave is on that port.
+- WolfWave sends `welcome` as soon as a connection opens. The plugin flags unexpected HTTP responses, invalid WebSocket handshakes, and non-HTTP replies as signs that another service is on the port.
 - An overlay client (`wolfwave.overlay.<hex>`) can read state, even over the LAN, but **cannot** run commands.
 - There is no per-command token. The connection's role decides.
 - Regenerating either token restarts the listener and disconnects every client, overlay and control. A client needs the new token only if its own token changed.

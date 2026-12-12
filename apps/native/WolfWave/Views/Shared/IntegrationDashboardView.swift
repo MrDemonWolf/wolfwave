@@ -295,7 +295,7 @@ extension IntegrationDashboardView {
             "Paused", "Connected", "Disconnected", "Off", "Muted",
             "Connecting", "Running", "Starting", "Couldn't start",
             // Discord failures, shared with the Discord pane's chip.
-            "Discord not running", "Refused", "Blocked", "Not configured"
+            "Discord not running", "Refused", "Can't reach", "Not configured"
         ]
 
         // MARK: - Resolvers
@@ -374,7 +374,8 @@ extension IntegrationDashboardView {
             case .none: return "Looking for the Discord app."
             case .notRunning: return "Open the Discord app and WolfWave connects on its own."
             case .handshakeRejected: return "Discord refused the connection. Open Discord settings to see why."
-            case .socketUnavailable: return "WolfWave couldn't reach Discord. Open Discord settings to see why."
+            case .socketUnavailable:
+                return "Discord isn't answering. WolfWave keeps retrying. If this stays, restart Discord."
             case .notConfigured: return "This build can't connect to Discord. Open Discord settings for details."
             }
         }

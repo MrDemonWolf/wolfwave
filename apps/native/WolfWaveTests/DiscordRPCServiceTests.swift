@@ -503,7 +503,7 @@ final class DiscordRPCServiceTests: WolfWaveTestCase {
         processes.set([-1])
         await service.discordApplicationsChanged()
         XCTAssertTrue(paths.value.contains { $0.hasSuffix("/discord-ipc-9") })
-        XCTAssertEqual(service.failureSnapshot, .socketUnavailable)
+        XCTAssertEqual(service.failureSnapshot, .none)
         let retry = await service.reconnectTask
         XCTAssertNotNil(retry)
 
@@ -519,6 +519,55 @@ final class DiscordRPCServiceTests: WolfWaveTestCase {
         processes.set([-1])
         await service.discordApplicationsChanged()
         XCTAssertEqual(paths.value, previous, "A queued launch must not override disable")
+    }
+
+    func testSocketWarningStartsOnThirdFailedPassAndHandshakeResetsIt() async throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let local = sockets[0]
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+
+        let socketReady = ThreadSafeBox(false)
+        let start = ContinuousClock.Instant.now
+        let instant = ThreadSafeBox(start)
+        let service = DiscordRPCService(
+            clientID: "test",
+            discordProcesses: { [-1] },
+            ipcSocketOpener: { _, slot in slot == 0 && socketReady.value ? local : -1 },
+            currentInstant: { instant.value }
+        )
+        await service.prepareTestConnect()
+        let expectedFailures: [DiscordRPCService.ConnectionFailure] = [.none, .none, .socketUnavailable]
+        for (seconds, expected) in zip([0, 5, 15], expectedFailures) {
+            instant.set(start.advanced(by: .seconds(seconds)))
+            await service.connectIfNeeded()
+            XCTAssertEqual(service.failureSnapshot, expected)
+        }
+
+        socketReady.set(true)
+        let peer = Task.detached {
+            _ = try readRPCFrame(from: peerFD)
+            try writeRPCPayload(["cmd": "DISPATCH", "evt": "READY"], to: peerFD)
+            _ = try readAndAcknowledgeCommand(from: peerFD)
+        }
+        await service.connectIfNeeded()
+        try await peer.value
+        XCTAssertEqual(service.stateSnapshot, .connected)
+        XCTAssertEqual(service.failureSnapshot, .none)
+        let streakStartedAt = await service.firstFailedPassAt
+        XCTAssertNil(streakStartedAt)
+
+        socketReady.set(false)
+        await service.disconnect()
+        instant.set(start.advanced(by: .seconds(16)))
+        for _ in 0..<2 {
+            await service.connectIfNeeded()
+            XCTAssertEqual(service.failureSnapshot, .none)
+        }
+        await service.setEnabled(false)
     }
 
     func testAlreadyRunningDiscordConnectsAndOnlyLastQuitDisconnects() async throws {
@@ -567,6 +616,58 @@ final class DiscordRPCServiceTests: WolfWaveTestCase {
         XCTAssertEqual(service.failureSnapshot, .notRunning)
         let retry = await service.reconnectTask
         XCTAssertNil(retry)
+    }
+}
+
+// MARK: - Discord startup grace
+
+extension DiscordRPCServiceTests {
+    func testFastFailedPassesWaitForSocketWarningGrace() async {
+        let start = ContinuousClock.Instant.now
+        let instant = ThreadSafeBox(start)
+        let service = DiscordRPCService(
+            clientID: "test",
+            discordProcesses: { [-1] },
+            ipcSocketOpener: { _, _ in -1 },
+            currentInstant: { instant.value }
+        )
+        await service.prepareTestConnect()
+        for milliseconds in [0, 200, 500] {
+            instant.set(start.advanced(by: .milliseconds(milliseconds)))
+            await service.connectIfNeeded()
+            XCTAssertEqual(service.failureSnapshot, .none)
+        }
+        instant.set(start.advanced(by: .seconds(11)))
+        await service.connectIfNeeded()
+        XCTAssertEqual(service.failureSnapshot, .socketUnavailable)
+        await service.setEnabled(false)
+    }
+
+    func testDiscordRelaunchRestartsSocketWarningGrace() async {
+        let start = ContinuousClock.Instant.now
+        let instant = ThreadSafeBox(start)
+        let processes = ThreadSafeBox<[pid_t]>([-1])
+        let service = DiscordRPCService(
+            clientID: "test",
+            discordProcesses: { processes.value },
+            ipcSocketOpener: { _, _ in -1 },
+            currentInstant: { instant.value }
+        )
+        await service.prepareTestConnect()
+        await service.connectIfNeeded()
+        XCTAssertEqual(service.failureSnapshot, .none)
+
+        processes.set([])
+        await service.discordApplicationsChanged()
+        XCTAssertEqual(service.failureSnapshot, .notRunning)
+
+        processes.set([-2])
+        instant.set(start.advanced(by: .seconds(11)))
+        for _ in 0..<3 {
+            await service.discordApplicationsChanged()
+            XCTAssertEqual(service.failureSnapshot, .none)
+        }
+        await service.setEnabled(false)
     }
 }
 

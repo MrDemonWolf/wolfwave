@@ -344,7 +344,7 @@ struct DiscordSettingsView: View {
     /// Every label `statusChip` can return, so the chip keeps one width.
     static let statusChipLabels = [
         "Off", "Connected", "Connecting",
-        "Discord not running", "Refused", "Blocked", "Not configured"
+        "Discord not running", "Refused", "Can't reach", "Not configured"
     ]
 
     /// Connection status chip for the live view state.
@@ -360,9 +360,8 @@ struct DiscordSettingsView: View {
     /// the same word and tint for the same state.
     ///
     /// Tints follow `status-chip.md`: Discord simply not running is an
-    /// expected absence (`.off` + neutral); a refused or blocked connection is
-    /// a failure (`.error` + `DSColor.error`); a build with no Discord client
-    /// ID is a setup problem, not a refusal (`.error` + `DSColor.warning`).
+    /// expected absence (`.off` + neutral). A refused connection uses
+    /// `DSColor.error`. An unreachable socket or missing client ID uses `DSColor.warning`.
     ///
     /// - Parameters:
     ///   - presenceEnabled: The "Show on Discord" switch.
@@ -396,7 +395,7 @@ struct DiscordSettingsView: View {
             case .handshakeRejected:
                 return .init(text: "Refused", color: DSColor.error, symbol: StatusChip.StateGlyph.error)
             case .socketUnavailable:
-                return .init(text: "Blocked", color: DSColor.error, symbol: StatusChip.StateGlyph.error)
+                return .init(text: "Can't reach", color: DSColor.warning, symbol: StatusChip.StateGlyph.error)
             case .notConfigured:
                 return .init(text: "Not configured", color: DSColor.warning, symbol: StatusChip.StateGlyph.error)
             }

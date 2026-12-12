@@ -78,6 +78,15 @@ final class DiscordConnectionFailureTests: XCTestCase {
         )
     }
 
+    func testUnavailableSocketShowsWarningAndSuggestsRestartingDiscord() throws {
+        let banner = try XCTUnwrap(DiscordSettingsView.connectionErrorBanner(for: .socketUnavailable))
+        XCTAssertEqual(banner.severity, .warning)
+        let fix = try XCTUnwrap(banner.fix)
+        XCTAssertTrue(fix.contains("restart Discord"))
+        XCTAssertFalse(fix.localizedCaseInsensitiveContains("restart WolfWave"))
+        XCTAssertNil(DiscordSettingsView.connectionErrorBanner(for: .none))
+    }
+
     // MARK: - Notification Payload
 
     func testStatePayloadCarriesTheFailureReason() {

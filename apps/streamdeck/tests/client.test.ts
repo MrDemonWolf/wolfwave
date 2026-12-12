@@ -348,7 +348,13 @@ describe("handshake failures", () => {
     expect(classifyHandshakeError("Unexpected server response: 500")).toBe("unexpected");
     expect(classifyHandshakeError("Opening handshake has timed out")).toBe("unexpected");
     expect(classifyHandshakeError("Server sent no subprotocol")).toBe("unexpected");
-    // Nothing listening is the normal state while WolfWave is closed, not a failure.
+    expect(classifyHandshakeError("Invalid Upgrade header")).toBe("unexpected");
+    expect(classifyHandshakeError("Parse Error: Expected HTTP/, RTSP/ or ICE/")).toBe("unexpected");
+    expect(
+      classifyHandshakeError('Malformed_HTTP_Response fetching "http://127.0.0.1:8765/".'),
+    ).toBe("unexpected");
+    expect(classifyHandshakeError("socket hang up")).toBeNull();
+    expect(classifyHandshakeError("read ECONNRESET")).toBeNull();
     expect(classifyHandshakeError("connect ECONNREFUSED 127.0.0.1:8765")).toBeNull();
   });
 
@@ -368,6 +374,19 @@ describe("handshake failures", () => {
   // The wrong port (another app, or the overlay's web port) must not read as a refused token.
   test("an HTTP 404 answer reports something other than WolfWave", async () => {
     const raw = await rawServer(httpReply("404 Not Found"));
+    const client = new WolfWaveClient({ webSocket: NpmWebSocket });
+    try {
+      const failure = nextFailure(client);
+      client.configure({ port: raw.port, token: HEX64 });
+      expect(await failure).toBe("unexpected");
+    } finally {
+      client.stop();
+      await raw.close();
+    }
+  });
+
+  test("a non-HTTP banner reports something other than WolfWave", async () => {
+    const raw = await rawServer("SSH-2.0-OpenSSH_9.6\r\n");
     const client = new WolfWaveClient({ webSocket: NpmWebSocket });
     try {
       const failure = nextFailure(client);

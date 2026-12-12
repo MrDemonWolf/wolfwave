@@ -90,9 +90,17 @@ interface PendingAck {
 const NOT_WOLFWAVE_HANDSHAKE_ERRORS = new Set([
   "Opening handshake has timed out",
   "Invalid Sec-WebSocket-Accept header",
+  "Invalid Upgrade header",
   "Server sent no subprotocol",
   "Server sent an invalid subprotocol",
 ]);
+
+/**
+ * Prefixes of the HTTP parser error a non-HTTP reply raises (an SSH banner, a
+ * raw TCP service). Node and Bun 1.4+ say `Parse Error: …`; Bun 1.3's
+ * `node:http`, which CI pins for the tests, says `Malformed_HTTP_Response …`.
+ */
+const NON_HTTP_REPLY_PREFIXES = ["Parse Error:", "Malformed_HTTP_Response"];
 
 /** Sorts a pre-`open` socket error into a {@link HandshakeFailure}, or `null` when nothing answered. */
 export function classifyHandshakeError(message: string): HandshakeFailure | null {
@@ -100,7 +108,8 @@ export function classifyHandshakeError(message: string): HandshakeFailure | null
   if (status) {
     return Number(status[1]) === REJECTED_HANDSHAKE_STATUS ? "rejected" : "unexpected";
   }
-  return NOT_WOLFWAVE_HANDSHAKE_ERRORS.has(message) ? "unexpected" : null;
+  const nonHTTPReply = NON_HTTP_REPLY_PREFIXES.some((prefix) => message.startsWith(prefix));
+  return nonHTTPReply || NOT_WOLFWAVE_HANDSHAKE_ERRORS.has(message) ? "unexpected" : null;
 }
 
 export class WolfWaveClient {
