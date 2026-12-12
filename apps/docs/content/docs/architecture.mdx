@@ -215,7 +215,7 @@ Shows "Listening to WolfWave" on your Discord profile.
 
 - **Local IPC socket** at `$TMPDIR/discord-ipc-{0..9}`. No bot token, no server.
 - **Album art** URLs come from the shared `ArtworkService` (iTunes Search API), cached in memory and in `Application Support/WolfWave/Cache/artwork-links.json`. `ArtworkImageLoader` keeps the displayed bitmap while its replacement downloads through the shared URLSession cache. General and Discord previews crossfade resolved replacements, reject stale responses, and use a placeholder for completed misses. Reduce Motion uses an immediate replacement.
-- **Auto-reconnect** with back-off when Discord quits or restarts.
+- **Auto-reconnect.** WolfWave checks for Discord Stable, PTB, and Canary when you enable the integration, then listens for macOS launch and quit notifications. If the socket is still starting or drops, WolfWave retries with exponential backoff while a client is open.
 - **Sandbox-compatible.** Runs in the App Sandbox from 2.2.0, with an SBPL entitlement for the Discord socket.
 - Payloads are built by the pure `DiscordPresenceBuilder`.
 

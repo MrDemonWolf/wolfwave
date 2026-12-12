@@ -98,6 +98,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Discord Rich Presence** now finds Discord PTB and Canary and reconnects when you reopen Discord. WolfWave stops checking for a connection when you quit the last Discord app.
 - **iCloud sync** cancels a queued upload if WolfWave can't save a local recovery copy. Quitting no longer risks replacing newer settings on your other Mac.
 - **Song requests** get a fresh playback check when each song starts. Turning off approval no longer lets someone request the same song twice while their first request is still waiting.
 - **Twitch setup** now shows why a channel couldn't connect. Try Again repeats the step that failed, and signing out clears the warning. A new Mac no longer says your sign-in expired after you import settings.

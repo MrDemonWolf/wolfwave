@@ -272,6 +272,30 @@ extension DiscordRPCService {
         let opcode: UInt32
         /// JSON body bytes, or `nil` for a zero-length frame.
         let payload: Data?
+
+        var closeCode: Int? {
+            guard opcode == Opcode.close.rawValue, let payload else { return nil }
+            return DiscordRPCService.decodeFramePayload(payload)?["code"] as? Int
+        }
+    }
+
+    /// CLOSE codes and RPC error codes are separate namespaces. In particular,
+    /// 4002 means rate limited on CLOSE, but invalid command on ERROR.
+    enum IPCRejection: Sendable {
+        case closed(Int?)
+        case handshakeError(Int?)
+    }
+
+    /// Preserve the diagnostic code without logging a peer-controlled message
+    /// that might contain song metadata or the original command.
+    func recordIPCRejection(_ rejection: IPCRejection) {
+        switch rejection {
+        case .closed(let code):
+            if code == 4002 { reconnectDelay = AppConstants.Discord.reconnectMaxDelay }
+            Log.warn("DiscordRPCService: IPC closed (code \(code ?? 0))", category: .discord)
+        case .handshakeError(let code):
+            Log.warn("DiscordRPCService: Handshake rejected (code \(code ?? 0))", category: .discord)
+        }
     }
 
     /// Result of reading one complete IPC frame on ``ipcQueue``.
@@ -289,6 +313,7 @@ extension DiscordRPCService {
         let writeResult: WriteResult
         let response: IPCFrame?
         let readErrno: Int32
+        var rejection: IPCRejection?
     }
 
     /// Response identity used while draining an IPC transaction.
@@ -352,7 +377,7 @@ extension DiscordRPCService {
     ///
     /// A write failure or a missing / mismatched reply is treated as a lost
     /// connection (disconnect plus scheduled reconnect). A Discord `ERROR` reply
-    /// keeps the connection; for `SET_ACTIVITY` it requests one retry.
+    /// keeps the connection. Only potentially transient rejections get a retry.
     ///
     /// - Parameter payload: Must carry a non-empty `nonce` and `cmd`.
     /// - Returns: `true` only for a matched, non-error reply on the still-current
@@ -399,7 +424,9 @@ extension DiscordRPCService {
         guard let response = result.response,
               let payloadData = response.payload,
               let responsePayload = Self.decodeFramePayload(payloadData) else {
-            if result.readErrno != 0 {
+            if let rejection = result.rejection {
+                recordIPCRejection(rejection)
+            } else if result.readErrno != 0 {
                 let err = result.readErrno
                 let reason = "\(err) (\(String(cString: strerror(err))))"
                 Log.error(
@@ -414,7 +441,11 @@ extension DiscordRPCService {
         }
 
         if responsePayload["evt"] as? String == "ERROR" {
-            Log.warn("DiscordRPCService: Discord rejected \(command)", category: .discord)
+            let code = (responsePayload["data"] as? [String: Any])?["code"] as? Int
+            Log.warn("DiscordRPCService: Discord rejected \(command) (code \(code ?? 0))", category: .discord)
+            // Invalid payload, command, permissions, or client ID cannot be
+            // fixed by re-sending the same activity on the same connection.
+            if let code, [4000, 4002, 4006, 4007].contains(code) { return false }
             if command == "SET_ACTIVITY",
                let args = payload["args"] as? [String: Any], let activity = args["activity"] as? [String: Any] {
                 retryRejectedPresence(activity, nonce: nonce)
@@ -480,11 +511,19 @@ extension DiscordRPCService {
                     readErrno: readResult.errno
                 )
             }
-            guard frame.opcode != Opcode.close.rawValue else {
+            if frame.opcode == Opcode.close.rawValue {
                 return IPCTransactionResult(
-                    writeResult: writeResult,
-                    response: nil,
-                    readErrno: 0
+                    writeResult: writeResult, response: nil, readErrno: 0,
+                    rejection: .closed(frame.closeCode)
+                )
+            }
+            if case .ready = expectation, frame.opcode == Opcode.frame.rawValue,
+               let body = frame.payload, let payload = decodeFramePayload(body),
+               payload["evt"] as? String == "ERROR" {
+                let code = (payload["data"] as? [String: Any])?["code"] as? Int
+                return IPCTransactionResult(
+                    writeResult: writeResult, response: nil, readErrno: 0,
+                    rejection: .handshakeError(code)
                 )
             }
             if frame.opcode == Opcode.ping.rawValue {

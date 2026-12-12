@@ -13,6 +13,16 @@ import XCTest
 
 /// Connect waits, hide-toggle presence, and concurrent command ordering.
 extension DiscordRPCServiceTests {
+    func testOnlySameUserIPCPeersAreAccepted() {
+        var sockets = [Int32](repeating: -1, count: 2)
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        defer { sockets.forEach { Darwin.close($0) } }
+        XCTAssertTrue(DiscordRPCService.peerMatchesUser(sockets[0], uid: geteuid()))
+        XCTAssertFalse(DiscordRPCService.peerMatchesUser(sockets[0], uid: geteuid() &+ 1))
+        XCTAssertFalse(DiscordRPCService.peerMatchesUser(-1, uid: geteuid()))
+    }
+
     func testNonblockingConnectWaitTimesOutDeterministically() {
         let error = DiscordRPCService.waitForNonblockingConnect(
             fd: 41,
