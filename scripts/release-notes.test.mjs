@@ -109,8 +109,30 @@ test("indented lines inside the stripped Developer block do not fail", () => {
 test("the real CHANGELOG's newest section renders", () => {
   const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
   const version = changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m)[1];
-  const { status } = run(changelog, version);
+  const { status, html } = run(changelog, version);
   assert.equal(status, 0);
+  // Every bold heading closed: a literal ** would show in Sparkle's dialog.
+  assert.ok(!html.includes("**"), "rendered notes contain a literal **");
+});
+
+test("bold can wrap a code span or a link", () => {
+  const changelog = flat.replace(
+    "- Another one",
+    "- **Use `!song` now.** Then more\n- **See [the guide](https://example.com/a_b) first.** Done",
+  );
+  const { status, html } = run(changelog);
+  assert.equal(status, 0);
+  assert.ok(html.includes("<strong>Use <code>!song</code> now.</strong> Then more"), html);
+  assert.ok(
+    html.includes('<strong>See <a href="https://example.com/a_b">the guide</a> first.</strong> Done'),
+    html,
+  );
+  assert.ok(!html.includes("**"));
+});
+
+test("a private-use character in a line fails the run", () => {
+  const { status } = run(flat.replace("- Another one", "- Another \u{E000}0\u{E001} one"));
+  assert.notEqual(status, 0);
 });
 
 test("the in-app footer links to the canonical public changelog", () => {

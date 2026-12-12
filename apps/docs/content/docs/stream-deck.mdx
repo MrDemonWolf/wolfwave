@@ -39,7 +39,8 @@ Commands share the overlay's WebSocket listener but use their own role and secre
 | Who may connect with it | Literal loopback only (`127.0.0.0/8` or `::1`) |
 
 - The server rechecks the selected subprotocol after the handshake.
-- A wrong or missing token fails the handshake. A control token used from another machine is closed as soon as it connects. Neither gets an ack.
+- A wrong or missing token fails the handshake with HTTP `400 Bad Request`. A control token used from another machine is closed as soon as it connects. Neither gets an ack.
+- WolfWave sends `welcome` as soon as a connection opens. Any other HTTP status, or an open socket that stays silent, means something other than WolfWave is on that port.
 - An overlay client (`wolfwave.overlay.<hex>`) can read state, even over the LAN, but **cannot** run commands.
 - There is no per-command token. The connection's role decides.
 - Regenerating either token restarts the listener and disconnects every client, overlay and control. A client needs the new token only if its own token changed.
@@ -83,7 +84,8 @@ Every command frame gets one ack, on the same connection:
 
 - `action` echoes the token you sent, even an unknown one.
 - `error` appears only when `ok` is `false`.
-- Acks carry no id. Match an ack to its command by `action`.
+- Acks carry no id. Match an ack to its command by `action`, and keep at most one command per `action` waiting at a time. Two waiting `skip` commands get two identical acks, so you can't tell which is which.
+- If an ack doesn't arrive in time, close the connection and open a new one before sending again. A late ack on the old connection could otherwise be read as the answer to your next command. Don't resend the command on its own: WolfWave may already have run it. The WolfWave plugin waits 5 seconds, then does exactly this.
 
 ## Actions
 

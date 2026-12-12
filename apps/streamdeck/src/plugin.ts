@@ -32,7 +32,7 @@ for (const ActionClass of ACTION_CLASSES) {
 function pushConnectionStatus(): void {
   const message = connectionStatus(
     client.currentState,
-    client.handshakeRejected,
+    client.handshakeFailure,
   );
   // No panel open is the normal case; a failed send must never reach the
   // process as an unhandled rejection.
@@ -43,9 +43,9 @@ function pushConnectionStatus(): void {
   }
 }
 
-// Re-push on every state change, on a handshake refusal, and whenever a panel opens.
+// Re-push on every state change, on a failed handshake, and whenever a panel opens.
 client.onState(pushConnectionStatus);
-client.onRejection(pushConnectionStatus);
+client.onHandshakeFailure(pushConnectionStatus);
 streamDeck.ui.onDidAppear(pushConnectionStatus);
 
 /**
@@ -86,6 +86,10 @@ function readPort(value: unknown): number {
 
 streamDeck.settings.onDidReceiveGlobalSettings((ev) => {
   applySettings(ev.settings);
+  // Re-pasting the same token is a no-op for the client, so no state change
+  // fires and the panel would be left showing format-only feedback. Answer
+  // every save with the current verdict.
+  pushConnectionStatus();
 });
 
 await streamDeck.connect();

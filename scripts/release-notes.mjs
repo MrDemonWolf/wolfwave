@@ -135,30 +135,37 @@ function renderEmphasis(escaped) {
     .replace(/_([^_]+)_/g, "<em>$1</em>");
 }
 
-/// Inline rendering. Walks the text segment by segment: code spans and links
-/// are emitted verbatim (content escaped, no emphasis), and the plain text
-/// between them gets bold/italic. No placeholders, so nothing can collide with
-/// real numbers or merge with adjacent characters.
+/// Inline rendering. Code spans and links are rendered first (content
+/// escaped, no emphasis inside code) and swapped for private-use placeholders,
+/// so bold and italics apply to the whole line and may wrap them:
+/// `**Use `!song` now.**` becomes one <strong> holding a <code>. Rendering the
+/// text between them separately split such a heading in two and left literal
+/// `**` in Sparkle's dialog. The placeholder characters (U+E000, U+E001) never
+/// appear in a CHANGELOG; a line that has one fails the run instead of
+/// rendering wrong.
+const PLACEHOLDER_OPEN = "\u{E000}";
+const PLACEHOLDER_CLOSE = "\u{E001}";
+
 function renderInline(text) {
-  const re = /`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)/g;
-  let out = "";
-  let last = 0;
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) {
-      out += renderEmphasis(escapeHtml(text.slice(last, m.index)));
-    }
-    if (m[1] !== undefined) {
-      out += `<code>${escapeHtml(m[1])}</code>`;
-    } else {
-      out += `<a href="${escapeHtml(safeHref(m[3]))}">${renderEmphasis(escapeHtml(m[2]))}</a>`;
-    }
-    last = re.lastIndex;
+  if (text.includes(PLACEHOLDER_OPEN) || text.includes(PLACEHOLDER_CLOSE)) {
+    throw new Error(`release-notes: private-use character in CHANGELOG line: ${text}`);
   }
-  if (last < text.length) {
-    out += renderEmphasis(escapeHtml(text.slice(last)));
-  }
-  return out;
+  const pieces = [];
+  const masked = text.replace(
+    /`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)/g,
+    (_whole, code, label, href) => {
+      pieces.push(
+        code !== undefined
+          ? `<code>${escapeHtml(code)}</code>`
+          : `<a href="${escapeHtml(safeHref(href))}">${renderEmphasis(escapeHtml(label))}</a>`,
+      );
+      return `${PLACEHOLDER_OPEN}${pieces.length - 1}${PLACEHOLDER_CLOSE}`;
+    },
+  );
+  return renderEmphasis(escapeHtml(masked)).replace(
+    /\u{E000}(\d+)\u{E001}/gu,
+    (_whole, index) => pieces[Number(index)],
+  );
 }
 
 /// Block rendering for the constrained CHANGELOG subset.
