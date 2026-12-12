@@ -166,7 +166,8 @@ extension DiscordRPCServiceTests {
     }
 
     /// A peer that dribbles one byte every 50 ms must not extend the transaction: the overall
-    /// 250 ms deadline holds, the call returns in under a second, and the service disconnects.
+    /// 250 ms deadline holds and the call returns in under a second. A late reply is not a
+    /// dead socket, so the connection stays up.
     func testTransactionDeadlineDoesNotResetForDripFedFrame() async throws {
         var sockets = [Int32](repeating: -1, count: 2)
         XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
@@ -210,7 +211,7 @@ extension DiscordRPCServiceTests {
             "Partial bytes must not restart the whole transaction timeout"
         )
         let state = await service.state
-        XCTAssertEqual(state, .disconnected)
+        XCTAssertEqual(state, .connected)
 
         peer.cancel()
         let peerResult = await peer.result
@@ -220,6 +221,68 @@ extension DiscordRPCServiceTests {
            !(error is CancellationError) {
             throw error
         }
+    }
+
+    /// A reply that arrives after the wait must keep the bytes already read.
+    /// The idle pump then treats a nonce-matched ERROR as a rejection.
+    func testLateActivityErrorRetriesAfterPartialFrame() async throws {
+        try await assertLateActivityError(code: 4001, retries: true)
+    }
+
+    /// A final code still must not schedule another identical send.
+    func testLateFinalActivityErrorDoesNotRetry() async throws {
+        try await assertLateActivityError(code: 4000, retries: false)
+    }
+
+    private func assertLateActivityError(code: Int, retries: Bool) async throws {
+        var sockets = [Int32](repeating: -1, count: 2)
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let service = DiscordRPCService(
+            clientID: "test",
+            ipcTransactionTimeoutNanoseconds: 250_000_000
+        )
+        await service.updatePresence(track: "Late", artist: "Artist", album: "", playlist: "")
+        await service.installTestSocket(sockets[0], presenceInterval: 30)
+        await service.startIPCReadPump()
+        let releaseRest = DispatchSemaphore(value: 0)
+        let peer = Task.detached {
+            let command = try readRPCPayload(from: peerFD)
+            guard let nonce = command["nonce"] as? String,
+                  let body = JSONObjectSerialization.data(from: [
+                    "cmd": "SET_ACTIVITY",
+                    "nonce": nonce,
+                    "evt": "ERROR",
+                    "data": ["code": code]
+                  ]) else {
+                throw DiscordTestSocketError.invalidPayload
+            }
+            let frame = try makeRPCFrameData(opcode: .frame, payload: body)
+            try writeExactly(frame.prefix(4), to: peerFD)
+            let released = await waitForSemaphore(releaseRest, timeout: .now() + 3)
+            guard released else { return }
+            try writeExactly(frame.dropFirst(4), to: peerFD)
+        }
+
+        await service.sendActivityFrame(["details": "Late"])
+        let buffered = await service.ipcReadBuffer.data.count
+        XCTAssertEqual(buffered, 4, "A short read must stay in the IPC buffer")
+        XCTAssertEqual(service.stateSnapshot, .connected)
+        releaseRest.signal()
+
+        let settled = await waitUntil {
+            await service.testPresenceCardCleared()
+        }
+        XCTAssertTrue(settled, "The late frame must be parsed from the preserved prefix")
+        let retried = await service.presenceRetryUsed
+        XCTAssertEqual(retried, retries)
+        XCTAssertEqual(service.stateSnapshot, .connected)
+
+        await service.setEnabled(false)
+        try await peer.value
     }
 
     /// RPC error 4000 rejects the payload, not the connection. Retrying an

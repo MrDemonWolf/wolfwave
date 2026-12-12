@@ -669,6 +669,212 @@ extension DiscordRPCServiceTests {
         }
         await service.setEnabled(false)
     }
+
+    func testLocalPeerPIDMatchesTheSocketPairOwner() {
+        var sockets = [Int32](repeating: -1, count: 2)
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        defer {
+            Darwin.close(sockets[0])
+            Darwin.close(sockets[1])
+        }
+        XCTAssertEqual(DiscordRPCService.localPeerPID(sockets[0]), getpid())
+    }
+
+    /// Slot 0 can be Phoenix while slot 1 is the current app. The first READY
+    /// from the other app must not win.
+    func testSharedDirectoryPrefersTheClassicPeer() async throws {
+        let phoenix = try openTestSocketPair()
+        let classic = try openTestSocketPair()
+        defer {
+            Darwin.close(phoenix.peer)
+            Darwin.close(classic.peer)
+        }
+        let classicPID: pid_t = 4242
+        let service = DiscordRPCService(
+            clientID: "test",
+            discordProcesses: { [classicPID, -1] },
+            ipcSocketOpener: { _, slot in
+                switch slot {
+                case 0: return phoenix.local
+                case 1: return classic.local
+                default: return -1
+                }
+            },
+            ipcPeerPID: { fd in
+                if fd == phoenix.local { return 9001 }
+                if fd == classic.local { return classicPID }
+                return nil
+            },
+            ipcTransactionTimeoutNanoseconds: 250_000_000
+        )
+        let classicSawHandshake = ThreadSafeBox(false)
+        let phoenixSawHandshake = ThreadSafeBox(false)
+        let classicPeer = Task.detached {
+            do {
+                _ = try readRPCFrame(from: classic.peer)
+                classicSawHandshake.set(true)
+                try writeRPCPayload(["cmd": "DISPATCH", "evt": "READY"], to: classic.peer)
+                _ = try readAndAcknowledgeCommand(from: classic.peer)
+            } catch {
+                return
+            }
+        }
+        let phoenixPeer = Task.detached {
+            do {
+                _ = try readRPCFrame(from: phoenix.peer)
+                phoenixSawHandshake.set(true)
+                try writeRPCPayload(["cmd": "DISPATCH", "evt": "READY"], to: phoenix.peer)
+                _ = try readAndAcknowledgeCommand(from: phoenix.peer)
+            } catch {
+                return
+            }
+        }
+
+        await service.prepareTestConnect()
+        await service.connectIfNeeded()
+        let connected = await waitUntil(timeout: .seconds(3)) {
+            service.stateSnapshot == .connected
+        }
+        XCTAssertTrue(connected)
+        XCTAssertTrue(classicSawHandshake.value)
+        XCTAssertFalse(phoenixSawHandshake.value)
+
+        await service.setEnabled(false)
+        _ = await classicPeer.result
+        _ = await phoenixPeer.result
+    }
+
+    /// The current app is open, but the only socket belongs to Phoenix. The
+    /// first pass skips it. The second pass accepts it.
+    func testPhoenixSocketConnectsAfterTheClassicPeerMisses() async throws {
+        let skipped = try openTestSocketPair()
+        let phoenix = try openTestSocketPair()
+        defer {
+            Darwin.close(skipped.peer)
+            Darwin.close(phoenix.peer)
+        }
+        let clients = [
+            DiscordRPCService.DiscordDesktopClient(pid: 4242, kind: .classic),
+            DiscordRPCService.DiscordDesktopClient(pid: -1, kind: .phoenix)
+        ]
+        let directoryCount = DiscordRPCService.tempDirectoryCandidates(for: clients).count
+        XCTAssertGreaterThan(directoryCount, 0)
+        let opened = ThreadSafeBox(0)
+        let service = DiscordRPCService(
+            clientID: "test",
+            discordProcesses: { [4242, -1] },
+            ipcSocketOpener: { _, slot in
+                guard slot == 0 else { return -1 }
+                opened.mutate { $0 += 1 }
+                let call = opened.value
+                if call == 1 { return skipped.local }
+                if call == directoryCount + 1 { return phoenix.local }
+                return -1
+            },
+            ipcPeerPID: { _ in 9001 },
+            ipcTransactionTimeoutNanoseconds: 250_000_000
+        )
+        let skippedSawHandshake = ThreadSafeBox(false)
+        let phoenixSawHandshake = ThreadSafeBox(false)
+        let skippedPeer = Task.detached {
+            do {
+                _ = try readRPCFrame(from: skipped.peer)
+                skippedSawHandshake.set(true)
+            } catch {
+                return
+            }
+        }
+        let phoenixPeer = Task.detached {
+            do {
+                _ = try readRPCFrame(from: phoenix.peer)
+                phoenixSawHandshake.set(true)
+                try writeRPCPayload(["cmd": "DISPATCH", "evt": "READY"], to: phoenix.peer)
+                _ = try readAndAcknowledgeCommand(from: phoenix.peer)
+            } catch {
+                return
+            }
+        }
+
+        await service.prepareTestConnect()
+        await service.connectIfNeeded()
+        let connected = await waitUntil(timeout: .seconds(3)) {
+            service.stateSnapshot == .connected
+        }
+        XCTAssertTrue(connected)
+        XCTAssertFalse(skippedSawHandshake.value)
+        XCTAssertTrue(phoenixSawHandshake.value)
+        XCTAssertEqual(opened.value, directoryCount + 1)
+
+        await service.setEnabled(false)
+        _ = await skippedPeer.result
+        _ = await phoenixPeer.result
+    }
+
+    /// A refusal on an earlier pass must not keep a later run of timeouts from
+    /// becoming "isn't answering".
+    func testEarlierHandshakeRefusalDoesNotBlockSocketGrace() async throws {
+        var sockets = [Int32](repeating: -1, count: 2)
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let local = sockets[0]
+        let served = ThreadSafeBox(false)
+        let start = ContinuousClock.Instant.now
+        let instant = ThreadSafeBox(start)
+        let service = DiscordRPCService(
+            clientID: "test",
+            discordProcesses: { [-1] },
+            ipcSocketOpener: { _, slot in
+                guard slot == 0, !served.value else { return -1 }
+                served.set(true)
+                return local
+            },
+            currentInstant: { instant.value }
+        )
+        let peer = Task.detached {
+            _ = try readRPCFrame(from: peerFD)
+            try writeRPCPayload(
+                ["cmd": "DISPATCH", "evt": "ERROR", "data": ["code": 4000]],
+                to: peerFD
+            )
+        }
+
+        await service.prepareTestConnect()
+        await service.connectIfNeeded()
+        try await peer.value
+        XCTAssertEqual(service.failureSnapshot, .handshakeRejected)
+        await service.cancelReconnect()
+
+        instant.set(start.advanced(by: .seconds(15)))
+        await service.connectIfNeeded()
+        XCTAssertEqual(service.failureSnapshot, .none)
+        await service.connectIfNeeded()
+        XCTAssertEqual(service.failureSnapshot, .socketUnavailable)
+        await service.setEnabled(false)
+    }
+}
+
+/// One connected Unix pair. `local` is the fd WolfWave owns.
+private struct DiscordTestSocketPair: Sendable {
+    var local: Int32
+    var peer: Int32
+}
+
+private func openTestSocketPair() throws -> DiscordTestSocketPair {
+    var sockets = [Int32](repeating: -1, count: 2)
+    guard socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets) == 0,
+          sockets.allSatisfy({ $0 >= 0 }) else {
+        throw DiscordTestSocketError.readFailed(errno)
+    }
+    guard configureTestSocketTimeouts(sockets[1]) else {
+        Darwin.close(sockets[0])
+        Darwin.close(sockets[1])
+        throw DiscordTestSocketError.readFailed(errno)
+    }
+    return DiscordTestSocketPair(local: sockets[0], peer: sockets[1])
 }
 
 // MARK: - Presence budget refunds

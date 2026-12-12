@@ -99,6 +99,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Discord now playing works with the current app and the Phoenix beta.** WolfWave tries the current Discord app first, then Phoenix. When Phoenix has a visible process id, WolfWave reads that app's temp folder before the normal one; a hidden process id still uses the normal temp folder. If both apps share a folder, the current app still wins. A slow reply no longer drops the song.
 - **Discord Rich Presence** now finds Discord PTB and Canary and reconnects when you reopen Discord. WolfWave stops checking for a connection when you quit the last Discord app.
 - **Stream Deck says when the port is wrong.** The settings panel points to the port shown in Settings → Stream Deck when it sees an unexpected HTTP response, an invalid WebSocket handshake, or a non-HTTP reply. If the handshake stalls, the plugin times out after 5 seconds and keeps retrying.
 - **Re-pasting the same Stream Deck token keeps "Connected."** The settings panel no longer drops back to "Token format is valid."

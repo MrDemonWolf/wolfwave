@@ -58,6 +58,12 @@ extension DiscordRPCService {
     func hasTestCloseInProgress() -> Bool {
         ipcCloseInProgress != nil
     }
+
+    /// Whether the last sent activity card is still recorded. A late rejection
+    /// clears it. Returns a Bool so the check can leave the actor.
+    func testPresenceCardCleared() -> Bool {
+        presenceDelivery.last == nil
+    }
 }
 
 /// What `DiscordGatedSocketCloser` observed: close count, the original and reused descriptor

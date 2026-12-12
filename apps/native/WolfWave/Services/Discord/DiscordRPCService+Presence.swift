@@ -209,6 +209,32 @@ extension DiscordRPCService {
         lastActivitySentAt = nil
     }
 
+    /// Invalid payload, command, permissions, or client ID cannot be fixed by
+    /// re-sending the same activity on the same connection.
+    nonisolated static func presenceRejectionIsFinal(_ code: Int?) -> Bool {
+        guard let code else { return false }
+        return [4000, 4002, 4006, 4007].contains(code)
+    }
+
+    /// A SET_ACTIVITY ERROR that arrived after the send already timed out.
+    ///
+    /// The idle pump is the only reader left once ``sendCommand(_:)`` keeps the
+    /// socket. The nonce must still be the latest send, and a final code does
+    /// not get the one retry.
+    func handleLatePresenceRejection(nonce: String, code: Int?) {
+        guard state == .connected, isEnabled else { return }
+        Log.warn(
+            "DiscordRPCService: Discord rejected SET_ACTIVITY (code \(code ?? 0))",
+            category: .discord
+        )
+        guard nonce == lastActivityNonce else { return }
+        let activity = presenceDelivery.last
+        presenceDelivery.last = nil
+        guard !Self.presenceRejectionIsFinal(code) else { return }
+        guard let activity, !activity.isEmpty else { return }
+        retryRejectedPresence(activity, nonce: nonce)
+    }
+
     /// A rejected activity gets one delayed retry; newer updates own the pending slot.
     ///
     /// Called from ``sendCommand(_:)`` when Discord answers ERROR. Skipped

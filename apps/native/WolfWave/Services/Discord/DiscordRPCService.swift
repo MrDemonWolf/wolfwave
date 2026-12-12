@@ -278,6 +278,10 @@ actor DiscordRPCService {
     /// Descriptor closer injection used to prove exactly-once teardown and fd
     /// reuse safety without weakening production ownership rules.
     nonisolated let ipcSocketCloser: @Sendable (Int32) -> Void
+    /// Peer pid of a connected Unix socket. Tests substitute a fixed pid so a
+    /// socketpair, whose real peer is this process, can stand in for classic
+    /// or Phoenix.
+    nonisolated let ipcPeerPID: @Sendable (Int32) -> pid_t?
 
     /// Whole-transaction timeout. One monotonic deadline derived from this value
     /// covers the command write, every frame header/body read, PONG writes, and
@@ -294,6 +298,9 @@ actor DiscordRPCService {
 
     /// Sample the current process list on enable, notifications, and retries.
     let discordProcesses: @Sendable () -> [pid_t]
+
+    /// Same clients as ``discordProcesses``, keeping classic ahead of Phoenix.
+    let discordClients: @Sendable () -> [DiscordDesktopClient]
     private var workspaceObservation: WorkspaceObservation?
 
     /// Active reconnect task (scheduled after a connection loss).
@@ -385,12 +392,14 @@ actor DiscordRPCService {
     ///     returning the fd or -1. Runs on ``ipcQueue``. Tests inject fakes.
     ///   - ipcSocketCloser: Closes a descriptor. Runs on ``ipcQueue``; tests use
     ///     it to count closes.
+    ///   - ipcPeerPID: Peer pid for a connected socket. Production reads
+    ///     `LOCAL_PEERPID`. Tests inject the Discord app a socketpair stands for.
     ///   - ipcTransactionTimeoutNanoseconds: Budget for one whole write/reply
     ///     transaction, in nanoseconds.
     ///   - currentInstant: Monotonic time used to measure the socket warning grace.
     init(
         clientID: String? = nil,
-        discordProcesses: @escaping @Sendable () -> [pid_t] = DiscordRPCService.runningDiscordProcesses,
+        discordProcesses: (@Sendable () -> [pid_t])? = nil,
         ipcSocketOpener: @escaping @Sendable (String, Int) -> Int32 = {
             DiscordRPCService.openIPCSocket(at: $0, slot: $1)
         },
@@ -398,15 +407,31 @@ actor DiscordRPCService {
             guard fd >= 0 else { return }
             Darwin.close(fd)
         },
+        ipcPeerPID: @escaping @Sendable (Int32) -> pid_t? = DiscordRPCService.localPeerPID,
         ipcTransactionTimeoutNanoseconds: UInt64 = UInt64(
             AppConstants.Discord.socketTimeoutSeconds
         ) * 1_000_000_000,
         currentInstant: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.clientID = clientID ?? Self.resolveClientID() ?? ""
-        self.discordProcesses = discordProcesses
+        let clients: @Sendable () -> [DiscordDesktopClient]
+        if let discordProcesses {
+            clients = {
+                discordProcesses().map { pid in
+                    DiscordDesktopClient(
+                        pid: pid,
+                        kind: Self.clientKind(pid: pid, bundlePath: nil, shortVersion: nil)
+                    )
+                }
+            }
+        } else {
+            clients = Self.runningDiscordClients
+        }
+        self.discordClients = clients
+        self.discordProcesses = { clients().map(\.pid) }
         self.ipcSocketOpener = ipcSocketOpener
         self.ipcSocketCloser = ipcSocketCloser
+        self.ipcPeerPID = ipcPeerPID
         self.ipcTransactionTimeoutNanoseconds = ipcTransactionTimeoutNanoseconds
         self.currentInstant = currentInstant
 
@@ -743,7 +768,12 @@ actor DiscordRPCService {
         let changed = lastFailure != .notRunning
         lastFailure = .notRunning
         // A quit during backoff changes the reason without changing the state.
-        if changed, state == .disconnected { stateContinuation.yield(state) }
+        // Release builds omit debug logs, so this is the line that shows Discord
+        // was treated as closed.
+        if changed {
+            Log.info("DiscordRPCService: Discord is not running", category: .discord)
+            if state == .disconnected { stateContinuation.yield(state) }
+        }
     }
 
     func cancelReconnect() {

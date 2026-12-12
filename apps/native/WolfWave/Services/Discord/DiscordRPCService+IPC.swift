@@ -23,7 +23,10 @@ extension DiscordRPCService {
     /// Attempts to connect to Discord's IPC socket.
     ///
     /// Tries each candidate temp directory, and within each, tries sockets 0 through 9.
-    /// Keeps the first successful connection.
+    /// When a visible classic app is running, the first pass keeps a READY only
+    /// if `LOCAL_PEERPID` is that app, so Phoenix on slot 0 cannot beat the
+    /// current app on slot 1 in a shared temp folder. A skipped socket is not a
+    /// refusal. If that pass finds nothing, a second pass accepts any peer.
     ///
     /// No-op unless enabled and ``ConnectionState/disconnected``. Waits for any
     /// in-flight close first. On success sets ``ConnectionState/connected``,
@@ -50,17 +53,106 @@ extension DiscordRPCService {
             return
         }
 
-        let processes = discordProcesses()
-        guard !processes.isEmpty else {
+        let clients = discordClients()
+        guard !clients.isEmpty else {
             markDiscordStopped()
             return
         }
-        if lastFailure == .notRunning { lastFailure = .none }
+        // A refusal belongs to the pass that saw it. Clearing an older one lets
+        // a later pass of timeouts reach the "isn't answering" grace.
+        if lastFailure == .notRunning || lastFailure == .handshakeRejected {
+            lastFailure = .none
+        }
         state = .connecting
         let attemptGeneration = connectionGeneration
-        let candidates = await runOnIPCQueue { Self.tempDirectoryCandidates(for: processes) }
+        let classicCount = clients.filter { $0.kind == .classic }.count
+        let phoenixCount = clients.filter { $0.kind == .phoenix }.count
+        Log.debug(
+            "DiscordRPCService: Trying the current Discord app first (\(classicCount)), then Phoenix (\(phoenixCount))",
+            category: .discord
+        )
+        let candidates = await runOnIPCQueue { Self.tempDirectoryCandidates(for: clients) }
         guard connectionGeneration == attemptGeneration, state == .connecting, isEnabled else { return }
 
+        let classicPIDs = Set(
+            clients.compactMap { client -> pid_t? in
+                guard client.kind == .classic, client.pid > 0 else { return nil }
+                return client.pid
+            }
+        )
+        let firstPass = await sweepIPCSockets(
+            candidates: candidates,
+            attemptGeneration: attemptGeneration,
+            classicPIDs: classicPIDs,
+            requireClassicPeer: !classicPIDs.isEmpty
+        )
+        switch firstPass {
+        case .connected, .stopped:
+            return
+        case .finished(let skippedOtherClient) where skippedOtherClient:
+            Log.debug(
+                "DiscordRPCService: No current-app socket answered. Trying Phoenix.",
+                category: .discord
+            )
+            let secondPass = await sweepIPCSockets(
+                candidates: candidates,
+                attemptGeneration: attemptGeneration,
+                classicPIDs: classicPIDs,
+                requireClassicPeer: false
+            )
+            switch secondPass {
+            case .connected, .stopped:
+                return
+            case .finished:
+                break
+            }
+        case .finished:
+            break
+        }
+
+        Log.debug("DiscordRPCService: No active IPC socket found in any candidate directory", category: .discord)
+        guard isEnabled,
+              connectionGeneration == attemptGeneration,
+              state == .connecting else { return }
+        // Discord's process can launch before its IPC socket is ready.
+        let failedAt = currentInstant()
+        let streakStartedAt = firstFailedPassAt ?? failedAt
+        firstFailedPassAt = streakStartedAt
+        consecutiveFailedPasses = min(consecutiveFailedPasses + 1, 3)
+        if lastFailure != .handshakeRejected,
+           consecutiveFailedPasses == 3,
+           streakStartedAt.duration(to: failedAt) >= .seconds(AppConstants.Discord.socketUnavailableGraceSeconds) {
+            lastFailure = .socketUnavailable
+        }
+        state = .disconnected
+        scheduleReconnectIfNeeded()
+    }
+
+    /// Outcome of one walk across the candidate sockets.
+    private enum IPCSweepResult {
+        /// Handshake succeeded and the read pump is running.
+        case connected
+        /// Disable or teardown won. The caller must not record another failure.
+        case stopped
+        /// Every slot was missing, refused, timed out, or skipped.
+        /// `skippedOtherClient` is true when a connected socket was closed
+        /// because its peer was not a visible classic app.
+        case finished(skippedOtherClient: Bool)
+    }
+
+    /// Opens each `discord-ipc-N` slot. When `requireClassicPeer` is true, a
+    /// socket whose peer pid is not in `classicPIDs` is closed before the
+    /// handshake. That skip is not ``ConnectionFailure/handshakeRejected``.
+    private func sweepIPCSockets(
+        candidates: [String],
+        attemptGeneration: UInt64,
+        classicPIDs: Set<pid_t>,
+        requireClassicPeer: Bool
+    ) async -> IPCSweepResult {
+        guard isEnabled, connectionGeneration == attemptGeneration, state == .connecting else {
+            return .stopped
+        }
+        var skippedOtherClient = false
         for basePath in candidates {
             Log.debug("DiscordRPCService: Searching for IPC socket in \(basePath)", category: .discord)
 
@@ -98,9 +190,37 @@ extension DiscordRPCService {
                        state == .connecting {
                         state = .disconnected
                     }
-                    return
+                    return .stopped
                 }
                 guard fd >= 0 else { continue }
+
+                if requireClassicPeer {
+                    let readPeer = ipcPeerPID
+                    let peerPID = await runOnIPCQueue { readPeer(fd) }
+                    if !Self.acceptsIPCPeer(
+                        peerPID,
+                        classicPIDs: classicPIDs,
+                        requireClassicPeer: true
+                    ) {
+                        skippedOtherClient = true
+                        Log.debug(
+                            "DiscordRPCService: Slot \(slot) is not the current Discord app. Leaving it for the Phoenix try.",
+                            category: .discord
+                        )
+                        socketFD = fd
+                        ipcReadBuffer = IPCReadBuffer()
+                        await retirePreSourceConnection(
+                            fd: fd,
+                            generation: attemptGeneration
+                        )
+                        guard isEnabled,
+                              connectionGeneration == attemptGeneration,
+                              state == .connecting else {
+                            return .stopped
+                        }
+                        continue
+                    }
+                }
 
                 socketFD = fd
                 ipcReadBuffer = IPCReadBuffer()
@@ -118,7 +238,7 @@ extension DiscordRPCService {
                                 generation: attemptGeneration
                             )
                         }
-                        return
+                        return .stopped
                     }
                     Log.info("DiscordRPCService: Connected to Discord on slot \(slot)", category: .discord)
                     consecutiveFailedPasses = 0
@@ -128,15 +248,22 @@ extension DiscordRPCService {
                     cancelReconnect()
                     await refreshPresenceFromSettings()
                     startIPCReadPump()
-                    return
+                    return .connected
                 } else {
-                    guard recordHandshakeRejectionIfCurrent(fd: fd, generation: attemptGeneration) else { return }
-                    Log.warn("DiscordRPCService: Handshake failed on slot \(slot)", category: .discord)
-                    // A socket existed and Discord refused us, so this is not
-                    // "Discord isn't running" however the loop ends.
-                    // A concurrent disconnect() may already have retired the fd
-                    // and reset socketFD to -1. Only close here if the fd is
-                    // still ours; otherwise we'd double-close (EBADF, and a
+                    guard ownsConnection(fd: fd, generation: attemptGeneration), isEnabled else {
+                        return .stopped
+                    }
+                    if lastFailure == .handshakeRejected {
+                        Log.warn("DiscordRPCService: Handshake refused on slot \(slot)", category: .discord)
+                    } else {
+                        Log.warn("DiscordRPCService: Handshake timed out on slot \(slot)", category: .discord)
+                    }
+                    // A socket existed, so this is not "Discord isn't running"
+                    // however the loop ends. A refusal in this pass stays a
+                    // refusal. A timeout stays eligible for the "isn't answering"
+                    // grace. A concurrent disconnect() may already have retired
+                    // the fd and reset socketFD to -1. Only close here if the fd
+                    // is still ours; otherwise we'd double-close (EBADF, and a
                     // recycled fd could be hit in edge cases).
                     if ownsConnection(fd: fd, generation: attemptGeneration) {
                         await retirePreSourceConnection(
@@ -144,27 +271,36 @@ extension DiscordRPCService {
                             generation: attemptGeneration
                         )
                     }
-                    guard isEnabled, connectionGeneration == attemptGeneration else { return }
+                    guard isEnabled, connectionGeneration == attemptGeneration else {
+                        return .stopped
+                    }
                 }
             }
         }
+        return .finished(skippedOtherClient: skippedOtherClient)
+    }
 
-        Log.debug("DiscordRPCService: No active IPC socket found in any candidate directory", category: .discord)
-        guard isEnabled,
-              connectionGeneration == attemptGeneration,
-              state == .connecting else { return }
-        // Discord's process can launch before its IPC socket is ready.
-        let failedAt = currentInstant()
-        let streakStartedAt = firstFailedPassAt ?? failedAt
-        firstFailedPassAt = streakStartedAt
-        consecutiveFailedPasses = min(consecutiveFailedPasses + 1, 3)
-        if lastFailure != .handshakeRejected,
-           consecutiveFailedPasses == 3,
-           streakStartedAt.duration(to: failedAt) >= .seconds(AppConstants.Discord.socketUnavailableGraceSeconds) {
-            lastFailure = .socketUnavailable
+    /// First pass keeps a socket only when its peer is one of the visible
+    /// classic apps. The Phoenix pass passes `requireClassicPeer: false`.
+    nonisolated static func acceptsIPCPeer(
+        _ peerPID: pid_t?,
+        classicPIDs: Set<pid_t>,
+        requireClassicPeer: Bool
+    ) -> Bool {
+        guard requireClassicPeer else { return true }
+        guard let peerPID else { return false }
+        return classicPIDs.contains(peerPID)
+    }
+
+    /// `LOCAL_PEERPID` for a connected Unix socket, or nil when the kernel
+    /// does not report one. A non-positive pid is treated as unknown.
+    nonisolated static func localPeerPID(_ fd: Int32) -> pid_t? {
+        var pid: pid_t = 0
+        var length = socklen_t(MemoryLayout<pid_t>.size)
+        guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) == 0, pid > 0 else {
+            return nil
         }
-        state = .disconnected
-        scheduleReconnectIfNeeded()
+        return pid
     }
 
     /// Result of one injected `poll` call used by the nonblocking-connect seam.
@@ -381,15 +517,20 @@ extension DiscordRPCService {
         guard result.response != nil else {
             if let rejection = result.rejection {
                 recordIPCRejection(rejection)
+                // CLOSE or ERROR is a refusal. A timeout is not: Phoenix often
+                // answers after the wait, and calling that a refusal skips the
+                // "isn't answering" grace.
+                _ = recordHandshakeRejectionIfCurrent(fd: fd, generation: generation)
             } else if result.readErrno != 0 {
                 let err = result.readErrno
                 let reason = "\(err) (\(String(cString: strerror(err))))"
-                Log.error(
+                Log.warn(
                     "DiscordRPCService: Handshake read failed/timed out: \(reason)",
                     category: .discord
                 )
             } else {
                 Log.warn("DiscordRPCService: Invalid handshake response; expected DISPATCH/READY", category: .discord)
+                _ = recordHandshakeRejectionIfCurrent(fd: fd, generation: generation)
             }
             return false
         }
@@ -496,6 +637,8 @@ extension DiscordRPCService {
         /// `errno` is 0 for a clean close.
         case connectionLost(errno: Int32)
         case closed(code: Int?)
+        /// A SET_ACTIVITY ERROR that arrived after the command wait ended.
+        case presenceError(nonce: String, code: Int?)
     }
 
     /// Starts the sole unsolicited-frame reader for the current connection.
@@ -526,7 +669,7 @@ extension DiscordRPCService {
             switch result {
             case .handled:
                 break
-            case .needsDrain, .connectionLost, .closed:
+            case .needsDrain, .connectionLost, .closed, .presenceError:
                 Task {
                     await self?.handleIdleReadResult(
                         result,
@@ -577,6 +720,11 @@ extension DiscordRPCService {
                 result = await runOnIPCQueue {
                     Self.performIdleReadSlice(fd: fd, readBuffer: readBuffer)
                 }
+            case .presenceError(let nonce, let code):
+                handleLatePresenceRejection(nonce: nonce, code: code)
+                result = await runOnIPCQueue {
+                    Self.performIdleReadSlice(fd: fd, readBuffer: readBuffer)
+                }
             }
         }
     }
@@ -613,6 +761,9 @@ extension DiscordRPCService {
             if frame.opcode == Opcode.close.rawValue {
                 return .closed(code: frame.closeCode)
             }
+            if let lateError = latePresenceError(in: frame) {
+                return .presenceError(nonce: lateError.nonce, code: lateError.code)
+            }
             guard frame.opcode == Opcode.ping.rawValue else { continue }
             guard let pong = encodeRawFrame(
                 opcode: .pong,
@@ -627,6 +778,22 @@ extension DiscordRPCService {
         }
 
         return hasCompleteIPCFrame(in: readBuffer) ? .needsDrain : .handled
+    }
+
+    /// A SET_ACTIVITY ERROR frame, with the nonce the idle pump matches against
+    /// the latest send. Other unsolicited frames stay ignored.
+    private nonisolated static func latePresenceError(
+        in frame: IPCFrame
+    ) -> (nonce: String, code: Int?)? {
+        guard frame.opcode == Opcode.frame.rawValue,
+              let payloadData = frame.payload,
+              let payload = decodeFramePayload(payloadData),
+              payload["cmd"] as? String == "SET_ACTIVITY",
+              payload["evt"] as? String == "ERROR",
+              let nonce = payload["nonce"] as? String,
+              !nonce.isEmpty else { return nil }
+        let code = (payload["data"] as? [String: Any])?["code"] as? Int
+        return (nonce, code)
     }
 
     /// Whether the queue-owned buffer contains at least one complete frame.

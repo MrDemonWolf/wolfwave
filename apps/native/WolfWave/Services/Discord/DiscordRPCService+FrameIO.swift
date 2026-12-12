@@ -163,9 +163,13 @@ extension DiscordRPCService {
         let errno: Int32
     }
 
-    /// Result of a blocking read, carrying the bytes (nil on failure) plus the
-    /// failing `errno` captured on the `ipcQueue` worker thread. `errno` is
-    /// meaningful only when `data == nil`.
+    /// Result of a blocking read. `data` is the full request when `errno` is 0.
+    ///
+    /// A short read still returns the prefix already received, with the `errno`
+    /// that stopped the rest. The caller appends that prefix to
+    /// ``IPCReadBuffer`` before giving up, so a socket kept after `ETIMEDOUT`
+    /// does not lose its place in the frame. `data` is nil only when nothing
+    /// arrived. `errno` is captured on the `ipcQueue` worker thread.
     struct ReadResult: Sendable {
         let data: Data?
         let errno: Int32
@@ -218,12 +222,14 @@ extension DiscordRPCService {
     /// Reads exactly `count` bytes from socket `fd`, looping over partial reads.
     ///
     /// A stream socket may return fewer bytes than requested per `read`, so a
-    /// single call can't be assumed to fill the buffer. Returns `data: nil` (with
-    /// the captured `errno`) if the peer closes (`read` returns 0) or the socket
-    /// errors/times out before `count` bytes arrive. The `errno` is read on this
-    /// worker thread so it reflects the actual failure, not later actor-executor
-    /// work. A clean peer close (`read` returns 0) leaves `errno == 0`. Pure of
-    /// actor state (takes `fd` explicitly) so it can run on ``ipcQueue``.
+    /// single call can't be assumed to fill the buffer. If the peer closes
+    /// (`read` returns 0) or the socket errors or times out before `count` bytes
+    /// arrive, the result still carries every byte already received. Dropping
+    /// that prefix and keeping the socket would shift the next frame. The
+    /// `errno` is read on this worker thread so it reflects the actual failure,
+    /// not later actor-executor work. A clean peer close (`read` returns 0)
+    /// leaves `errno == 0`. Pure of actor state (takes `fd` explicitly) so it
+    /// can run on ``ipcQueue``.
     private nonisolated static func readFully(
         _ count: Int,
         fd: Int32,
@@ -232,6 +238,7 @@ extension DiscordRPCService {
         guard count > 0 else { return ReadResult(data: Data(), errno: 0) }
         var buffer = Data(count: count)
         var failErrno: Int32 = 0
+        var received = 0
         let ok = buffer.withUnsafeMutableBytes { raw -> Bool in
             guard let base = raw.baseAddress else { return false }
             var total = 0
@@ -243,6 +250,7 @@ extension DiscordRPCService {
                 )
                 guard waitError == 0 else {
                     failErrno = waitError
+                    received = total
                     return false
                 }
                 let n = Darwin.recv(
@@ -258,12 +266,18 @@ extension DiscordRPCService {
                 } else {
                     // peer closed (n == 0, errno stays 0) or error/timeout (n < 0)
                     failErrno = n < 0 ? errno : 0
+                    received = total
                     return false
                 }
             }
+            received = total
             return true
         }
-        return ok ? ReadResult(data: buffer, errno: 0) : ReadResult(data: nil, errno: failErrno)
+        if ok { return ReadResult(data: buffer, errno: 0) }
+        if received > 0 {
+            return ReadResult(data: buffer.prefix(received), errno: failErrno)
+        }
+        return ReadResult(data: nil, errno: failErrno)
     }
 
     /// One decoded IPC frame carried across the ``ipcQueue`` continuation.
@@ -451,11 +465,22 @@ extension DiscordRPCService {
               let responsePayload = Self.decodeFramePayload(payloadData) else {
             if let rejection = result.rejection {
                 recordIPCRejection(rejection)
+            } else             if result.readErrno == ETIMEDOUT {
+                // Phoenix accepts the frame and answers late while its runtime
+                // is busy. Closing here deletes the activity that already landed.
+                // A late ERROR whose nonce matches this send is handled by the
+                // idle pump (`handleLatePresenceRejection`), which retries the
+                // same way an on-time ERROR does.
+                Log.warn(
+                    "DiscordRPCService: \(command) reply was late; keeping the connection",
+                    category: .discord
+                )
+                return .succeeded
             } else if result.readErrno != 0 {
                 let err = result.readErrno
                 let reason = "\(err) (\(String(cString: strerror(err))))"
                 Log.error(
-                    "DiscordRPCService: Command reply read failed/timed out: \(reason)",
+                    "DiscordRPCService: Command reply read failed: \(reason)",
                     category: .discord
                 )
             } else {
@@ -470,7 +495,7 @@ extension DiscordRPCService {
             Log.warn("DiscordRPCService: Discord rejected \(command) (code \(code ?? 0))", category: .discord)
             // Invalid payload, command, permissions, or client ID cannot be
             // fixed by re-sending the same activity on the same connection.
-            if let code, [4000, 4002, 4006, 4007].contains(code) { return .failedAfterWrite }
+            if Self.presenceRejectionIsFinal(code) { return .failedAfterWrite }
             if command == "SET_ACTIVITY",
                let args = payload["args"] as? [String: Any], let activity = args["activity"] as? [String: Any] {
                 retryRejectedPresence(activity, nonce: nonce)
@@ -620,10 +645,14 @@ extension DiscordRPCService {
 
             let missing = targetCount - readBuffer.data.count
             let readResult = readFully(missing, fd: fd, deadline: deadline)
-            guard let bytes = readResult.data else {
+            if let bytes = readResult.data, !bytes.isEmpty {
+                readBuffer.data.append(bytes)
+            }
+            let gotFullChunk = readResult.errno == 0
+                && readResult.data?.count == missing
+            guard gotFullChunk else {
                 return FrameReadResult(frame: nil, errno: readResult.errno)
             }
-            readBuffer.data.append(bytes)
         }
     }
 

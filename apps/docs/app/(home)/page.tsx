@@ -260,7 +260,7 @@ export default async function HomePage() {
                 icon: MessageSquareText,
                 id: "discord",
                 title: "Share what’s playing.",
-                body: "Your Discord profile shows the current song, album art, and live progress. No bot or Discord server setup.",
+                body: "Your Discord profile shows the current song, album art, and live progress. Works with the current Discord app and the Phoenix beta. No bot or Discord server setup.",
                 href: "/docs/features#discord-status",
                 cta: "Discord setup",
               },

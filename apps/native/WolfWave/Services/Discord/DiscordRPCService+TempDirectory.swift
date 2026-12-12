@@ -17,21 +17,147 @@ extension DiscordRPCService {
 
     static let discordBundleIDs = ["com.hnc.Discord", "com.hnc.DiscordPTB", "com.hnc.DiscordCanary"]
 
-    nonisolated static func runningDiscordProcesses() -> [pid_t] {
-        discordBundleIDs.flatMap { bundleID in
-            NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-                .filter { !$0.isTerminated && $0.processIdentifier > 0 }
-                .map(\.processIdentifier)
+    /// A non-positive pid still means the app is open. Phoenix reports `-1`
+    /// while the process is alive. Terminated apps are ignored.
+    nonisolated static func visibleProcessID(pid: pid_t, isTerminated: Bool) -> pid_t? {
+        guard !isTerminated else { return nil }
+        return pid
+    }
+
+    /// A running Discord desktop client and which IPC lookup it needs.
+    ///
+    /// The current app is version 0.x and publishes a process id. Phoenix, the
+    /// 2.x beta, often hides that id. WolfWave tries every current client
+    /// before any Phoenix client.
+    struct DiscordDesktopClient: Equatable, Sendable {
+        enum Kind: Equatable, Sendable {
+            case classic
+            case phoenix
         }
+
+        var pid: pid_t
+        var kind: Kind
+    }
+
+    /// Phoenix is 2.x. The shipping desktop app is 0.x. A missing version falls
+    /// back to the bundle path, then to whether Launch Services hid the pid.
+    nonisolated static func clientKind(
+        pid: pid_t,
+        bundlePath: String?,
+        shortVersion: String?
+    ) -> DiscordDesktopClient.Kind {
+        if let shortVersion, let major = majorVersion(of: shortVersion) {
+            return major >= 2 ? .phoenix : .classic
+        }
+        if let bundlePath, bundlePath.contains("/phoenix-") { return .phoenix }
+        return pid > 0 ? .classic : .phoenix
+    }
+
+    nonisolated static func majorVersion(of version: String) -> Int? {
+        let token = version.split(whereSeparator: { $0 == "." || $0 == "-" || $0 == "+" }).first
+        return token.flatMap { Int($0) }
+    }
+
+    /// `…/phoenix-2.0.101321/Discord.app` carries the beta version in the path
+    /// when the sandbox cannot read that app's Info.plist.
+    nonisolated static func phoenixVersion(in bundlePath: String) -> String? {
+        guard let marker = bundlePath.range(of: "phoenix-") else { return nil }
+        let version = bundlePath[marker.upperBound...].prefix { $0.isNumber || $0 == "." }
+        guard version.contains(where: \.isNumber) else { return nil }
+        return String(version)
+    }
+
+    nonisolated static func runningDiscordClients() -> [DiscordDesktopClient] {
+        let found = discordBundleIDs.flatMap { bundleID in
+            NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                .compactMap { app -> DiscordDesktopClient? in
+                    guard !app.isTerminated else { return nil }
+                    let pid = app.processIdentifier
+                    let path = app.bundleURL?.path
+                    let version = shortVersion(bundlePath: path)
+                    return DiscordDesktopClient(
+                        pid: pid,
+                        kind: clientKind(pid: pid, bundlePath: path, shortVersion: version)
+                    )
+                }
+        }
+        return found.filter { $0.kind == .classic } + found.filter { $0.kind == .phoenix }
+    }
+
+    nonisolated static func runningDiscordProcesses() -> [pid_t] {
+        runningDiscordClients().map(\.pid)
+    }
+
+    /// Current-client directories first, then the Phoenix beta directories.
+    ///
+    /// `directories` reads one process's own temp variables. Phoenix's pid is
+    /// often -1, so `phoenixHostDirectories` is this app's exec-time temp,
+    /// which is where that beta creates `discord-ipc-N`.
+    nonisolated static func ipcSearchOrder(
+        clients: [DiscordDesktopClient],
+        directories: (pid_t) -> [String],
+        phoenixHostDirectories: [String]
+    ) -> [String] {
+        let classic = clients.filter { $0.kind == .classic }
+        let phoenix = clients.filter { $0.kind == .phoenix }
+        var ordered: [String] = []
+        for client in classic where client.pid > 0 {
+            ordered += directories(client.pid)
+        }
+        for client in phoenix where client.pid > 0 {
+            ordered += directories(client.pid)
+        }
+        if !clients.isEmpty {
+            ordered += phoenixHostDirectories
+        }
+        return ordered
+    }
+
+    private nonisolated static func shortVersion(bundlePath: String?) -> String? {
+        guard let bundlePath else { return nil }
+        let plist = URL(fileURLWithPath: bundlePath).appending(path: "Contents/Info.plist")
+        if let info = NSDictionary(contentsOf: plist),
+           let version = info["CFBundleShortVersionString"] as? String,
+           !version.isEmpty {
+            return version
+        }
+        return phoenixVersion(in: bundlePath)
     }
 
     // MARK: - Temp directories
 
     /// The launcher and the running client can have the same bundle ID. Try
     /// every process and read fresh values after restarts and channel changes.
-    nonisolated static func tempDirectoryCandidates(for processes: [pid_t]) -> [String] {
-        directoryCandidates(
-            overrides: processes.flatMap { readIPCDirectories(pid: $0) },
+    ///
+    /// Directories to try, Discord's own environment first.
+    ///
+    /// Phoenix hides its pid, so its `TMPDIR` often cannot be read. Inside the
+    /// sandbox, `getenv("TMPDIR")` and `confstr` then point at the container,
+    /// and the only remaining candidate was `/tmp`. The exec-time environment
+    /// (`KERN_PROCARGS2` on this process, the same view `ps` shows) still has
+    /// the host temp `/var/folders/…/T`, which is where `discord-ipc-N` lives.
+    nonisolated static func ipcDirectoryOverrides(
+        processDirectories: [String],
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> [String] {
+        let keys = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
+        let fromEnvironment = keys.compactMap { key -> String? in
+            guard let path = environment[key], path.hasPrefix("/"),
+                  !path.contains("/Library/Containers/") else { return nil }
+            return path
+        }
+        return processDirectories + fromEnvironment
+    }
+
+    nonisolated static func tempDirectoryCandidates(for clients: [DiscordDesktopClient]) -> [String] {
+        // Exec-time environment. The sandbox rewrites getenv, not this record.
+        let overrides = ipcSearchOrder(
+            clients: clients,
+            directories: { readIPCDirectories(pid: $0) },
+            phoenixHostDirectories: readIPCDirectories(pid: getpid())
+        )
+        return directoryCandidates(
+            overrides: ipcDirectoryOverrides(processDirectories: overrides),
             userDirectory: darwinDirectory(_CS_DARWIN_USER_DIR),
             tempDirectory: darwinDirectory(_CS_DARWIN_USER_TEMP_DIR)
         )

@@ -38,6 +38,85 @@ struct DiscordProcArgsParsingTests {
         ])
     }
 
+    @Test("Phoenix stays open when Launch Services hides its process id")
+    func hiddenProcessIDStaysVisible() {
+        #expect(DiscordRPCService.visibleProcessID(pid: -1, isTerminated: false) == -1)
+        #expect(DiscordRPCService.visibleProcessID(pid: 1075, isTerminated: false) == 1075)
+        #expect(DiscordRPCService.visibleProcessID(pid: 1075, isTerminated: true) == nil)
+    }
+
+    @Test("The current Discord app is tried before the Phoenix beta")
+    func classicClientBeforePhoenix() {
+        #expect(
+            DiscordRPCService.clientKind(
+                pid: 42, bundlePath: "/Applications/Discord.app", shortVersion: "0.0.427"
+            ) == .classic
+        )
+        #expect(
+            DiscordRPCService.clientKind(
+                pid: -1,
+                bundlePath: "/Users/wolf/Library/Application Support/discord/phoenix-2.0.101321/Discord.app",
+                shortVersion: "2.0.101321"
+            ) == .phoenix
+        )
+        #expect(DiscordRPCService.phoenixVersion(
+            in: "/Users/wolf/Library/Application Support/discord/phoenix-2.0.101321/Discord.app"
+        ) == "2.0.101321")
+        #expect(DiscordRPCService.clientKind(pid: 9, bundlePath: nil, shortVersion: nil) == .classic)
+        #expect(DiscordRPCService.clientKind(pid: -1, bundlePath: nil, shortVersion: nil) == .phoenix)
+
+        let directories = DiscordRPCService.ipcSearchOrder(
+            clients: [
+                DiscordRPCService.DiscordDesktopClient(pid: -1, kind: .phoenix),
+                DiscordRPCService.DiscordDesktopClient(pid: 42, kind: .classic)
+            ],
+            directories: { pid in pid == 42 ? ["/classic"] : ["/phoenix-process"] },
+            phoenixHostDirectories: ["/host-temp"]
+        )
+        #expect(directories == ["/classic", "/host-temp"])
+    }
+
+    @Test("A visible Phoenix process id is read before the host temp fallback")
+    func visiblePhoenixDirectoriesPrecedeHostTemp() {
+        let directories = DiscordRPCService.ipcSearchOrder(
+            clients: [
+                DiscordRPCService.DiscordDesktopClient(pid: 42, kind: .classic),
+                DiscordRPCService.DiscordDesktopClient(pid: 99, kind: .phoenix)
+            ],
+            directories: { pid in pid == 42 ? ["/classic"] : ["/phoenix-process"] },
+            phoenixHostDirectories: ["/host-temp"]
+        )
+        #expect(directories == ["/classic", "/phoenix-process", "/host-temp"])
+    }
+
+    @Test("A shared temp folder keeps the current app's socket, then accepts any peer")
+    func classicPeerWinsSharedDirectory() {
+        let classic: Set<pid_t> = [42]
+        #expect(DiscordRPCService.acceptsIPCPeer(42, classicPIDs: classic, requireClassicPeer: true))
+        #expect(DiscordRPCService.acceptsIPCPeer(99, classicPIDs: classic, requireClassicPeer: true) == false)
+        #expect(DiscordRPCService.acceptsIPCPeer(nil, classicPIDs: classic, requireClassicPeer: true) == false)
+        #expect(DiscordRPCService.acceptsIPCPeer(99, classicPIDs: classic, requireClassicPeer: false))
+    }
+
+    @Test("A hidden Discord pid still searches the host temp from our environment")
+    func hostTempFromOurEnvironment() {
+        let overrides = DiscordRPCService.ipcDirectoryOverrides(
+            processDirectories: [],
+            environment: [
+                "TMPDIR": "/var/folders/qn/example/T/",
+                "TMP": "/Users/wolf/Library/Containers/app/Data/tmp",
+                "TEMP": "relative"
+            ]
+        )
+        let paths = DiscordRPCService.directoryCandidates(
+            overrides: overrides,
+            userDirectory: "/Users/wolf/Library/Containers/app/Data",
+            tempDirectory: "/Users/wolf/Library/Containers/app/Data/tmp/"
+        )
+        #expect(paths.first == "/private/var/folders/qn/example/T")
+        #expect(paths.contains("/Users/wolf/Library/Containers/app/Data/tmp") == false)
+    }
+
     @Test("IPC directories follow Discord priority regardless of environment ordering")
     func directoryPriority() {
         let bytes = buffer(execPath: "/Discord", argv: [Array("Discord".utf8)], env: [
