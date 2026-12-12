@@ -27,7 +27,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
               href="https://www.mrdemonwolf.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="ww-text-1 hover:underline"
+              className="ww-text-1 underline underline-offset-2"
               style={{ textUnderlineOffset: 3 }}
             >
               MrDemonWolf, Inc.
@@ -39,7 +39,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
                   href={`${repoUrl}/commit/${commitSha}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="ww-text-1 hover:underline font-mono"
+                  className="ww-text-1 underline underline-offset-2 font-mono"
                   style={{ textUnderlineOffset: 3 }}
                 >
                   {commitSha.slice(0, 7)}

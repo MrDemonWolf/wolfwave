@@ -132,29 +132,29 @@ export const homepageSeo = {
   /** Full meta description used for search snippets. Kept under ~160 chars so
    *  Google does not truncate it. */
   description:
-    "Free Apple Music app for Mac streamers. Run Twitch song requests, hand playback to Apple Music AutoPlay, and share Discord and OBS.",
+    "WolfWave is a free Mac menu bar app for Apple Music. Take song requests in Twitch chat and show what’s playing in OBS and on Discord.",
 
-  /** Shorter description for the social cards (og + twitter). */
+  /** Homepage lead and shorter description for the social cards (og + twitter). */
   socialDescription:
-    "Run Twitch song requests, then let Apple Music AutoPlay take over. Share the song on Discord and OBS with one free Mac app.",
+    "Take song requests in Twitch chat. Show what’s playing in OBS and on Discord, all from your Mac.",
 
   /** OG card eyebrow pill. */
   ogEyebrow: "Free & open source · macOS 26+",
 
   /** OG card headline. `ogAccentWord` is the substring rendered in brand blue. */
-  ogTitle: "Apple Music, finally on your stream.",
-  ogAccentWord: "on your stream.",
+  ogTitle: "Apple Music for streamers.",
+  ogAccentWord: "for streamers.",
 
   /** OG card supporting line. Kept short so it lands in ~2 lines on the card. */
   ogCardDescription:
-    "Chat requests songs. Apple Music AutoPlay takes over when the queue runs dry, while Discord and OBS stay in sync.",
+    "Take requests from Twitch chat and show the current song in OBS and on Discord from your Mac’s menu bar.",
 
   /** OG card chips. Order matters; first chips read first when cropped. */
   ogChips: ["Twitch song requests", "Apple Music AutoPlay", "Discord Rich Presence", "OBS overlay"],
 
   /** Alt text for the OG image. Describe the card, not just the brand. */
   ogImageAlt:
-    "WolfWave. Apple Music AutoPlay and Twitch song requests, shared to Discord Rich Presence and an OBS overlay on macOS.",
+    "WolfWave. Apple Music for streamers. Take Twitch requests and share the current song with OBS and Discord on macOS.",
 
   /** Homepage SEO keywords (long-tail, Apple-Music-first). */
   keywords: [

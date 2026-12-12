@@ -40,7 +40,7 @@ export const landingFaq: FaqItem[] = [
   {
     q: 'Can OBS run on a second computer?',
     text: 'Yes. WolfWave and Music stay on your Mac. OBS on another computer on the same local network can use the network overlay address from Settings → Stream Widgets. Keep its read-only overlay token private. Stream Deck control stays on the Mac.',
-    node: <>Yes. WolfWave and Music stay on your Mac. OBS on another computer on the same local network can use the network overlay address from Settings → Stream Widgets. Keep its read-only overlay token private. Stream Deck control stays on the Mac. Follow the <Link href="/docs/features#now-playing-widget" className={link}>overlay setup guide</Link>.</>,
+    node: <>Yes. WolfWave and Music stay on your Mac. OBS on another computer on the same local network can use the network overlay address from Settings → Stream Widgets. Keep its read-only overlay token private. Stream Deck control stays on the Mac. Follow the <Link href="/docs/obs-overlay" className={link}>overlay setup guide</Link>.</>,
   },
 ];
 
