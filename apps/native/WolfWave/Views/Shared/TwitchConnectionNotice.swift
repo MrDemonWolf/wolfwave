@@ -34,7 +34,7 @@ import SwiftUI
 /// The never-connected state is a prerequisite, not an error, so it is a quiet
 /// ``HintRow`` (no washed box that would stack under a pane's error banners).
 /// When the caller passes `onConnect` (a pane outside Twitch), a small
-/// bordered "Open Twitch Settings" button sits under the hint so the note is
+/// link-style "Open Twitch Settings" button sits under the hint so the note is
 /// never a dead end. Inside the Twitch pane, leave `onConnect` nil: the sign-in
 /// button is already on screen.
 ///
@@ -184,17 +184,18 @@ struct TwitchConnectionNotice: View {
 private extension TwitchConnectionNotice {
 
     /// The never-connected prerequisite: a lock ``HintRow``, plus a small
-    /// bordered "Open Twitch Settings" button when `onConnect` is set.
+    /// link-style "Open Twitch Settings" button when `onConnect` is set.
     var disconnectedNotice: some View {
         VStack(alignment: .leading, spacing: DSSpace.s1h) {
             HintRow(disconnectedMessage, systemImage: "lock.fill")
             if let onConnect {
-                // Bordered, like the other small secondary actions (Open Music on
-                // General): a borderless button rendered as plain gray text and
-                // did not read as something you can click.
+                // A link (accent text) navigates to another pane, the macOS idiom
+                // also used by What's New. A borderless button rendered as plain
+                // gray text and did not read as clickable; a bordered one added
+                // height that pushed the compact queue past the UI test's scroll.
                 Button(Self.connectButtonTitle) { onConnect() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.link)
+                    .font(.system(size: DSFont.Size.sm, weight: .medium))
                     .pointerCursor()
                     .accessibilityHint("Opens the Twitch pane, where you sign in")
                     .accessibilityIdentifier(connectAccessibilityIdentifier)
