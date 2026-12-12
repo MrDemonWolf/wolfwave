@@ -35,7 +35,7 @@ The streamer uses WolfWave to share their Apple Music in Twitch chat. Type a com
 
 Not every command is on for every stream. The streamer picks which ones work. If nothing happens, the command is probably off, on cooldown, or you're not allowed to use it.
 
-### See what's playing
+### `!song` and `!last` [#see-whats-playing]
 
 | Type | What you get back |
 |---|---|
@@ -49,7 +49,7 @@ Not every command is on for every stream. The streamer picks which ones work. If
 - If nothing is playing, `!song` says `🐺 Nothing playing right now`. If nothing played before it, `!last` says `🐺 No previous tracks yet, keep the music flowing!`
 - Some streamers add a song.link URL so you can open the song on any music service. If WolfWave can't find one, the reply ends with `No link found`.
 
-### Request a song [#song-requests]
+### Request a song with `!sr` [#song-requests]
 
 Type `!sr` followed by a song name or a link.
 
@@ -84,7 +84,7 @@ Links that work:
 - Spotify: a track link (`open.spotify.com/track/…` or `spotify.link`).
 - YouTube: a video link (`youtube.com/watch`, `music.youtube.com`, or `youtu.be`).
 
-### Check the queue
+### Check the queue with `!queue` and `!myqueue` [#check-the-queue]
 
 | Type | What you get back |
 |---|---|
@@ -94,7 +94,7 @@ Links that work:
 
 `!myqueue` also shows roughly how long until each song plays.
 
-### Fix a wrong song [#wrongsong]
+### Undo a request with `!wrongsong` [#wrongsong]
 
 Got the wrong match? Type `!wrongsong`. It removes your newest request that hasn't started playing, so you can try again.
 
@@ -102,7 +102,7 @@ Got the wrong match? Type `!wrongsong`. It removes your newest request that hasn
 - **Channel-point request.** `Removed "…" and refunded your points. Try again with the artist and title, or paste an Apple Music link.`
 - **Nothing to undo.** `You don't have a request waiting to undo.`
 
-### Vote to skip a song [#vote-skip]
+### Vote to skip with `!voteskip` [#vote-skip]
 
 If the streamer turned on vote-skip, chat can skip a song together.
 

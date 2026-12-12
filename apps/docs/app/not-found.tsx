@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <main
+      id="nd-page"
       style={{
         display: "flex",
         flexDirection: "column",
