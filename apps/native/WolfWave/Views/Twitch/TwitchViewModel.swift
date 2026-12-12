@@ -466,12 +466,11 @@ final class TwitchViewModel {
 
         self.channelConnected = isConnected
         self.isConnecting = false
+        self.progressMessage = ""
         if isConnected {
             // Connected state is conveyed by the status chip, not prose.
-            self.progressMessage = ""
             self.connectionError = nil
         } else {
-            self.progressMessage = ""
             if let error = errorMessage {
                 self.connectionError = error.contains("timed out") || error.contains("timeout")
                     ? Failure.connectionTimedOut()
@@ -769,6 +768,7 @@ final class TwitchViewModel {
         credentialsSaved = false
         setReauthFlag(false)
         progressMessage = ""
+        connectionError = nil
         authState = .idle
         channelValidationState = .idle
         isConnecting = false
@@ -824,9 +824,7 @@ final class TwitchViewModel {
         let generation = joinGeneration
         isConnecting = true
 
-        let channelDraft = channelID
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
+        let channelDraft = channelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !channelDraft.isEmpty else {
             connectionError = Failure.channelNameInvalid("Enter the channel WolfWave should join.")
             isConnecting = false
@@ -906,6 +904,7 @@ final class TwitchViewModel {
                     // Twitch accepted the sign-in and refused the lookup, so
                     // reconnecting would not help. Say which it was.
                     self.channelValidationState = .error(Self.notPermittedMessage(status: status))
+                    self.connectionError = Failure.lookupRefused(status: status)
                     self.isConnecting = false
                     return
                 case .error(let message):

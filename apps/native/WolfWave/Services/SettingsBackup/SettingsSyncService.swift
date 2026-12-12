@@ -198,6 +198,8 @@ final class SettingsSyncService {
             // `schedulePush()`.
             awaitingInitialCloud = true
             isWaitingForRecoveryBackup = true
+            pendingPush?.cancel()
+            pendingPush = nil
             Log.error(
                 "SettingsSync: cloud settings skipped because the local recovery backup could not be saved; "
                     + "will retry on the next change",

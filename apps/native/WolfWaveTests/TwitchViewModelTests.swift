@@ -79,6 +79,19 @@ struct TwitchViewModelTests {
     }
     
     // MARK: - Integration State Tests
+
+    @Test("An imported channel without saved credentials gets the normal sign-in instructions")
+    func importWithoutSavedSignIn() {
+        let viewModel = TwitchViewModel()
+        viewModel.reauthNeeded = true
+        let settings = TwitchSettingsView(viewModel: viewModel, oauthOwner: .settings(UUID()))
+        #expect(!viewModel.showsSignedInCard)
+        #expect(settings.authCardHeader.title == "Connect WolfWave to your Twitch account")
+        #expect(!settings.authCardHeader.subtitle.contains("expired"))
+
+        viewModel.authState = .waitingForAuth(userCode: "ABC123", verificationURI: "https://twitch.tv/activate")
+        #expect(settings.authCardHeader.title == "Authorize WolfWave with Twitch")
+    }
     
     @Test("Integration state reflects connection status")
     func testIntegrationStateConnected() async throws {
@@ -192,6 +205,33 @@ struct TwitchViewModelTests {
     }
     
     // MARK: - Channel Validation State Tests
+
+    @Test("A refused Join lookup offers a channel retry without asking the user to sign in", .isolatedKeychainBackend)
+    func joinLookupRefused() async throws {
+        try await SharedTestStateIsolation.withIsolatedSharedState {
+            try KeychainService.saveTwitchCredentialGrant(.init(
+                accessToken: "access", refreshToken: "refresh",
+                username: "wolfbot", userID: "42", channelID: "original"))
+            let viewModel = TwitchViewModel(twitchClientIDProvider: { "client" })
+            viewModel.twitchService = TwitchChatService(helixHTTPClient: HTTPClient(
+                session: MockURLProtocol.makeSession { request in
+                    (MockURLProtocol.httpResponse(for: request, status: 503), Data())
+                }
+            ))
+            viewModel.credentialsSaved = true
+            viewModel.channelID = "other_channel"
+            viewModel.joinChannel()
+
+            let finished = await waitUntil(timeout: .seconds(3)) { !viewModel.isConnecting }
+            #expect(finished)
+            let failure = try #require(viewModel.connectionError)
+            #expect(failure.id == "twitch.lookupRefused")
+            #expect(TwitchViewModel.retryTarget(for: failure) == .joinChannel)
+            #expect(viewModel.showsSignedInCard)
+            #expect(!viewModel.reauthNeeded)
+            #expect(try KeychainService.loadTwitchCredentialGrantChecked().channelID == "original")
+        }
+    }
     
     @Test("Channel validation state enum equality works")
     func testChannelValidationStateEquality() async throws {
@@ -250,6 +290,7 @@ struct TwitchViewModelTests {
             viewModel.credentialsSaved = true
             viewModel.reauthNeeded = true
             viewModel.progressMessage = "Test status"
+            viewModel.connectionError = TwitchViewModel.Failure.waitingPaidRequests()
             viewModel.authState = .inProgress
             viewModel.channelValidationState = .valid
 
@@ -263,6 +304,7 @@ struct TwitchViewModelTests {
             #expect(viewModel.credentialsSaved == false)
             #expect(viewModel.reauthNeeded == false)
             #expect(viewModel.progressMessage == "")
+            #expect(viewModel.connectionError == nil)
             #expect(viewModel.authState == .idle)
             #expect(viewModel.channelValidationState == .idle)
         }
@@ -334,7 +376,7 @@ struct TwitchViewModelSignInHelperTests {
 /// Drives `startOAuth()` against a stubbed device-code endpoint. Holds the
 /// shared-state lock because the flow touches the Keychain seam and the
 /// process-wide credential revision.
-@Suite("Twitch ViewModel OAuth start", .isolatedSharedTestState)
+@Suite("Twitch ViewModel OAuth start", .serialized, .isolatedSharedTestState)
 @MainActor
 struct TwitchViewModelOAuthStartTests {
 
@@ -400,6 +442,23 @@ struct TwitchViewModelOAuthStartTests {
         await viewModel.cancelOAuth()
         await flow?.value
     }
+
+    @Test("Retrying a sign-in from the wizard keeps cancellation with the wizard")
+    func retrySignInKeepsOwner() async throws {
+        let viewModel = makeViewModel()
+        let owner = TwitchViewModel.OAuthPresentationOwner.onboarding(UUID())
+        let failure = TwitchViewModel.Failure.deviceCodeExpired()
+        viewModel.connectionError = failure
+        viewModel.performConnectionAction(.retry, for: failure, owner: owner)
+
+        let flow = try #require(viewModel.oAuthTask)
+        #expect(viewModel.connectionError == nil)
+        #expect(viewModel.requestOAuthCancellation(ifOwnedBy: .settings(UUID())) == nil)
+        let cancellation = try #require(viewModel.requestOAuthCancellation(ifOwnedBy: owner))
+        await cancellation.value
+        await flow.value
+        #expect(viewModel.authState == .idle)
+    }
 }
 
 /// Try Again on "Couldn't read your saved Twitch sign-in". Holds the shared-state
@@ -425,9 +484,9 @@ struct TwitchViewModelKeychainRetryTests {
             #expect(TwitchViewModel.retryTarget(for: failure) == .reloadCredentials)
             #expect(!viewModel.credentialsSaved)
 
-            // What Try Again runs for this failure (`TwitchSettingsView.retry`).
-            viewModel.connectionError = nil
-            await viewModel.loadSavedCredentials()
+            viewModel.performConnectionAction(.retry, for: failure, owner: .onboarding(UUID()))
+            let loaded = await waitUntil(timeout: .seconds(3)) { viewModel.credentialsSaved }
+            #expect(loaded)
             #expect(viewModel.connectionError == nil)
             #expect(viewModel.credentialsSaved)
             #expect(viewModel.botUsername == "wolfbot")
@@ -459,7 +518,7 @@ struct TwitchViewModelRefusedTeardownTests {
         return (service, directory, intake)
     }
 
-    /// A view model whose account leave always fails, after running `beforeFailing`
+    /// A view model whose sign-out always fails, after running `beforeFailing`
     /// on the service it was asked to leave.
     private func makeViewModelWithFailingLeave(
         beforeFailing: @escaping @MainActor @Sendable (TwitchChatService?) async -> Void = { _ in }
@@ -467,7 +526,10 @@ struct TwitchViewModelRefusedTeardownTests {
         TwitchViewModel(
             cancelTokenValidationSchedule: {},
             restartTokenValidationSchedule: {},
-            leaveAccountService: { leaving, _, _ in
+            makeOAuthClient: { nil },
+            leaveAccountService: { leaving, discardRecovery, refundWaitingRequests in
+                #expect(!discardRecovery)
+                #expect(refundWaitingRequests)
                 await beforeFailing(leaving)
                 return false
             })
@@ -520,12 +582,23 @@ struct TwitchViewModelRefusedTeardownTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let viewModel = makeViewModelWithFailingLeave()
         viewModel.twitchService = service
+        viewModel.credentialsSaved = true
 
         let signedOut = await viewModel.clearCredentials(refundWaitingRequests: true)
 
         #expect(!signedOut)
-        #expect(viewModel.connectionError?.id == "twitch.signOutRefundIncomplete")
-        #expect(viewModel.connectionError?.message.contains("before it could refund") == true)
+        let failure = try #require(viewModel.connectionError)
+        #expect(failure.id == "twitch.signOutRefundIncomplete")
+        #expect(failure.message.contains("before it could refund"))
+        #expect(viewModel.showsSignedInCard)
+        #expect(await service.hasWaitingChannelPointRequests())
+
+        viewModel.performConnectionAction(.retry, for: failure, owner: .onboarding(UUID()))
+        #expect(viewModel.connectionError == nil)
+        #expect(viewModel.oAuthTask == nil)
+        let retried = await waitUntil(timeout: .seconds(3)) { viewModel.connectionError?.id == failure.id }
+        #expect(retried)
+        #expect(viewModel.showsSignedInCard)
         #expect(await service.hasWaitingChannelPointRequests())
     }
 

@@ -225,6 +225,7 @@ extension SongRequestService {
                 return await playNextInQueueUnguarded(generation: generation)
             }
             playAttemptCounts[item.id] = nil
+            stoppedPollStreak = 0
             isPlayingFallback = false
             Log.debug(
                 "SongRequestService: Now playing",

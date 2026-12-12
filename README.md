@@ -73,8 +73,8 @@ Mute the Twitch bot from Settings or the menu bar to stop all chat messages whil
   match. Mods remove one song with `!removesong 3` or `!removesong @name`.
   Replies say roughly when a song will play.
 - **Require My Approval.** Opt-in. Every request waits in the queue
-  until you approve or decline it, from the queue window or right in
-  the menu bar. If the queue is full, the request keeps its place in the approval list.
+  until you approve or decline it in the queue window or menu bar.
+  Turning approval off leaves held requests in place and blocks duplicates.
 - **Hold the queue.** Requests still come in, but nothing plays until
   you resume.
 - **Fair-share order.** Everyone's first request plays before anyone's
@@ -154,8 +154,8 @@ Mute the Twitch bot from Settings or the menu bar to stop all chat messages whil
 - **Sync with iCloud.** Opt-in, off by default. Mirrors that same
   export between your Macs. History retention stays per Mac. The first
   incoming sync saves a local recovery copy before applying cloud
-  settings. Sync needs a build signed with iCloud access; if your
-  settings don't sync, Export and Import always work.
+  settings. If the recovery copy fails, uploads pause too. Sync needs
+  a build signed with iCloud access.
 - **Menu bar, Dock, or both.** Plus launch at login and Light, Dark,
   or System appearance.
 - **Native settings controls.** Standard macOS switches keep their labels,
@@ -226,7 +226,8 @@ The streamer turns each command on or off and can add aliases in
 1. **Allow Music access.** Step 2 of the setup wizard asks macOS to
    let WolfWave read the Music app.
 2. **Connect Twitch.** In the wizard, or Settings > Twitch. Sign in
-   with the code WolfWave shows you. `!song` and `!last` are ready.
+   with the code WolfWave shows you. Test the bot with `!song`.
+   If a step fails, **Try Again** repeats that step.
 3. **Turn on requests.** Settings > Song Requests > Enable Song
    Requests. Add **Require My Approval** if you want to screen them.
 4. **Turn on Discord.** Settings > Discord.

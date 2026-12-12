@@ -50,20 +50,20 @@ struct OnboardingTwitchStepView: View {
             },
             extras: {
                 VStack(spacing: DSSpace.s5) {
-                    Group {
-                        if twitchViewModel.isLoadingSavedCredentials {
-                            LoadingRow(text: "Loading Twitch account…")
-                        } else {
-                            switch twitchViewModel.integrationState {
-                            case .notConnected:
-                                notConnectedContent
-                            case .authorizing:
-                                authorizingContent
-                            case .connected:
-                                connectedContent
-                            case .error(let message):
-                                errorContent(message: message)
+                    if twitchViewModel.isLoadingSavedCredentials {
+                        LoadingRow(text: "Loading Twitch account…")
+                    } else if isAuthorizing {
+                        authorizingContent
+                    } else {
+                        if let error = twitchViewModel.connectionError {
+                            ErrorCallout(error: error) { action in
+                                twitchViewModel.performConnectionAction(action, for: error, owner: oauthOwner)
                             }
+                        }
+                        if twitchViewModel.showsSignedInCard {
+                            connectedContent
+                        } else {
+                            notConnectedContent
                         }
                     }
 
@@ -286,84 +286,14 @@ struct OnboardingTwitchStepView: View {
                     .disabled(joinDisabled)
                 }
 
-                channelValidationIndicator
-                    .motionSafe(
-                        .easeInOut(duration: DSMotion.Duration.base),
-                        value: twitchViewModel.channelValidationState)
+                // Failures and their actions appear once, above the account.
+                if twitchViewModel.channelValidationState == .validating {
+                    FieldValidationRow(state: .validating("Checking the channel…"))
+                }
             }
         }
         .padding(DSSpace.s5)
         .cardStyleUnpadded()
-    }
-
-    /// Inline feedback below the channel field mirroring the settings pane.
-    /// `.valid` shows nothing because a successful join swaps the whole card
-    /// for the "In your chat" row. The `.error` reason is shown inline, not
-    /// hidden in a tooltip.
-    @ViewBuilder
-    private var channelValidationIndicator: some View {
-        switch twitchViewModel.channelValidationState {
-        case .idle, .valid:
-            EmptyView()
-        case .validating:
-            HStack(spacing: DSSpace.s1) {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .controlSize(.mini)
-                Text("Checking the channel\u{2026}")
-                    .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(.secondary)
-            }
-        case .invalid:
-            HStack(spacing: DSSpace.s1) {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(DSColor.error)
-                    .font(.system(size: DSFont.Size.sm))
-                    .accessibilityHidden(true)
-                Text("No Twitch channel by that name. Check the spelling.")
-                    .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(DSColor.error)
-            }
-            .accessibilityElement(children: .combine)
-        case .error(let message):
-            HStack(alignment: .top, spacing: DSSpace.s1) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(DSColor.warning)
-                    .font(.system(size: DSFont.Size.sm))
-                    .accessibilityHidden(true)
-                Text("Couldn't check the channel: \(message)")
-                    .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    /// Error-state subview shown when the Twitch device-code flow fails.
-    /// Displays a warning icon plus a wrap-friendly explanation message.
-    ///
-    /// - Parameter message: Localized error string from the auth flow.
-    @ViewBuilder
-    private func errorContent(message: String) -> some View {
-        VStack(spacing: DSSpace.s3) {
-            HStack(alignment: .top, spacing: DSSpace.s2) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(DSColor.warning)
-                Text(message)
-                    .font(.system(size: DSFont.Size.base))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(DSSpace.s4)
-            .cardStyleUnpadded()
-
-            Button("Try Again") {
-                twitchViewModel.startOAuth(owner: oauthOwner)
-            }
-            .buttonStyle(.bordered)
-            .pointerCursor()
-        }
     }
 
     // MARK: - Chat Commands

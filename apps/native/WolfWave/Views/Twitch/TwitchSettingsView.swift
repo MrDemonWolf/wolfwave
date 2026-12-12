@@ -14,8 +14,7 @@ import SwiftUI
 ///
 /// Switches between sign-in, authorizing, connected, and error states
 /// driven by ``TwitchViewModel/integrationState``. Failures render once, in an
-/// ``ErrorCallout`` above the auth card, whose actions this view maps back
-/// onto the view model (reconnect, retry, report, docs).
+/// ``ErrorCallout`` above the auth card, with the same actions as the wizard.
 ///
 /// Leaving the pane cancels any OAuth flow this Settings presentation owns.
 struct TwitchSettingsView: View {
@@ -127,34 +126,19 @@ struct TwitchSettingsView: View {
         .cardStyleUnpadded()
     }
 
-    /// Title text for the auth card header, adapts to reauth/signed-in/signed-out states.
-    ///
-    /// A device flow in progress wins over every other state, including an
-    /// expired sign-in: `reauthNeeded` stays set for the whole same-account
-    /// reauthorization, and the code on screen is the instruction that matters.
-    private var authCardHeaderTitle: String {
+    /// An import sets `reauthNeeded` even on a Mac that has never signed in.
+    /// Saved accounts show their own status in the separate signed-in card.
+    var authCardHeader: (title: String, subtitle: String) {
         if viewModel.authState.isInProgress {
-            return "Authorize WolfWave with Twitch"
-        } else if viewModel.reauthNeeded {
-            return "Sign in again"
-        } else if viewModel.credentialsSaved && viewModel.botUsername != "" {
-            return "All set"
-        } else {
-            return "Connect WolfWave to your Twitch account"
+            return (
+                "Authorize WolfWave with Twitch",
+                "Enter the code below at twitch.tv/activate to finish signing in."
+            )
         }
-    }
-
-    /// Subtitle text for the auth card header with a short call-to-action.
-    private var authCardHeaderSubtitle: String {
-        if viewModel.authState.isInProgress {
-            return "Enter the code below at twitch.tv/activate to finish signing in."
-        } else if viewModel.reauthNeeded {
-            return "Your sign-in expired. Reconnect to keep chat commands working."
-        } else if viewModel.credentialsSaved && viewModel.botUsername != "" {
-            return ""
-        } else {
-            return "Sign in so WolfWave can post chat commands and read redemptions."
-        }
+        return (
+            "Connect WolfWave to your Twitch account",
+            "Sign in so WolfWave can post chat commands and read redemptions."
+        )
     }
 
     /// The modelled failure and in-flight progress, rendered above the auth
@@ -167,51 +151,13 @@ struct TwitchSettingsView: View {
     private var connectionStatus: some View {
         if let error = viewModel.connectionError {
             ErrorCallout(error: error) { action in
-                switch action {
-                case .reconnectTwitch:
-                    viewModel.connectionError = nil
-                    viewModel.startOAuth(owner: oauthOwner)
-                case .retry:
-                    viewModel.connectionError = nil
-                    retry(TwitchViewModel.retryTarget(for: error))
-                case .reportBug:
-                    BugReportURL.openPrefilledIssue()
-                case .openDocs(let anchor):
-                    ExternalLink.open(TwitchViewModel.Failure.docsURL(anchor: anchor))
-                default:
-                    viewModel.connectionError = nil
-                }
+                viewModel.performConnectionAction(action, for: error, owner: oauthOwner)
             }
         } else if !viewModel.progressMessage.isEmpty, !viewModel.authState.isInProgress {
             // While signing in, the auth card's own status row carries this
             // text, so it isn't shown twice.
             LoadingRow(text: viewModel.progressMessage)
                 .accessibilityIdentifier("twitch-settings.progress")
-        }
-    }
-
-    /// Re-runs whatever the failed banner was about.
-    private func retry(_ target: TwitchViewModel.RetryTarget) {
-        switch target {
-        case .signIn:
-            viewModel.startOAuth(owner: oauthOwner)
-        case .signOut:
-            Task { @MainActor in await viewModel.clearCredentials(refundWaitingRequests: true) }
-        case .joinChannel:
-            viewModel.joinChannel()
-        case .reloadCredentials:
-            Task { @MainActor in await viewModel.loadSavedCredentials() }
-        }
-    }
-
-    /// Whether the auth card shows the signed-in controls. A failure while
-    /// still signed in (a sign-out that didn't finish) keeps them; the error
-    /// banner above explains it.
-    private var showsSignedInCard: Bool {
-        switch viewModel.integrationState {
-        case .connected: true
-        case .error: viewModel.credentialsSaved
-        case .notConnected, .authorizing: false
         }
     }
 
@@ -235,18 +181,18 @@ struct TwitchSettingsView: View {
     private var authCard: some View {
         // One branch for both signed-in shapes, so moving between them keeps
         // the card's identity instead of swapping views.
-        if showsSignedInCard {
+        if viewModel.showsSignedInCard {
             signedInCard
         } else {
             VStack(spacing: DSSpace.s5) {
                 // Card header is always present for non-connected states so the
                 // card never collapses its top section mid-transition.
                 VStack(alignment: .leading, spacing: DSSpace.s0) {
-                    Text(authCardHeaderTitle)
+                    Text(authCardHeader.title)
                         .font(.system(size: DSFont.Size.base, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
 
-                    Text(authCardHeaderSubtitle)
+                    Text(authCardHeader.subtitle)
                         .font(.system(size: DSFont.Size.sm))
                         .foregroundStyle(.secondary)
                 }

@@ -85,6 +85,19 @@ final class SongRequestQueuePendingTests: WolfWaveTestCase {
         XCTAssertEqual(queue.pendingCount, 0)
     }
 
+    func testLiveAddRejectsDuplicateOfRequestStillAwaitingApproval() {
+        let held = makeTestRequestItem(title: "Howl", artist: "Wolf", requesterUsername: "viewer")
+        let duplicate = makeTestRequestItem(title: "howl", artist: "wolf", requesterUsername: "VIEWER")
+        _ = queue.addPending(held)
+
+        guard case .alreadyInQueue = queue.add(duplicate) else {
+            return XCTFail("Turning off approval must not let a held request queue twice")
+        }
+        XCTAssertTrue(queue.isEmpty)
+        XCTAssertEqual(queue.approvePending(id: held.id)?.item.id, held.id)
+        XCTAssertEqual(queue.items, [held])
+    }
+
     func testFullQueuePreservesPendingOrderAfterLimitIsLowered() async {
         DefaultsStore.store.set(2, forKey: AppConstants.UserDefaults.songRequestMaxQueueSize)
         let service = SongRequestService(
