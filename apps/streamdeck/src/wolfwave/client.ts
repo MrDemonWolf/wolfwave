@@ -95,13 +95,21 @@ const NOT_WOLFWAVE_HANDSHAKE_ERRORS = new Set([
   "Server sent an invalid subprotocol",
 ]);
 
+/**
+ * Prefixes of the HTTP parser error a non-HTTP reply raises (an SSH banner, a
+ * raw TCP service). Node and Bun 1.4+ say `Parse Error: …`; Bun 1.3's
+ * `node:http`, which CI pins for the tests, says `Malformed_HTTP_Response …`.
+ */
+const NON_HTTP_REPLY_PREFIXES = ["Parse Error:", "Malformed_HTTP_Response"];
+
 /** Sorts a pre-`open` socket error into a {@link HandshakeFailure}, or `null` when nothing answered. */
 export function classifyHandshakeError(message: string): HandshakeFailure | null {
   const status = /^Unexpected server response: (\d{3})/.exec(message);
   if (status) {
     return Number(status[1]) === REJECTED_HANDSHAKE_STATUS ? "rejected" : "unexpected";
   }
-  return message.startsWith("Parse Error:") || NOT_WOLFWAVE_HANDSHAKE_ERRORS.has(message) ? "unexpected" : null;
+  const nonHTTPReply = NON_HTTP_REPLY_PREFIXES.some((prefix) => message.startsWith(prefix));
+  return nonHTTPReply || NOT_WOLFWAVE_HANDSHAKE_ERRORS.has(message) ? "unexpected" : null;
 }
 
 export class WolfWaveClient {

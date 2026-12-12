@@ -350,6 +350,9 @@ describe("handshake failures", () => {
     expect(classifyHandshakeError("Server sent no subprotocol")).toBe("unexpected");
     expect(classifyHandshakeError("Invalid Upgrade header")).toBe("unexpected");
     expect(classifyHandshakeError("Parse Error: Expected HTTP/, RTSP/ or ICE/")).toBe("unexpected");
+    expect(
+      classifyHandshakeError('Malformed_HTTP_Response fetching "http://127.0.0.1:8765/".'),
+    ).toBe("unexpected");
     expect(classifyHandshakeError("socket hang up")).toBeNull();
     expect(classifyHandshakeError("read ECONNRESET")).toBeNull();
     expect(classifyHandshakeError("connect ECONNREFUSED 127.0.0.1:8765")).toBeNull();
