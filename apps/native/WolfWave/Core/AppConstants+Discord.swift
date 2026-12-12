@@ -56,7 +56,9 @@ extension AppConstants {
         /// Reconnect base delay in seconds (doubled on each consecutive failure)
         static let reconnectBaseDelay: TimeInterval = 5.0
 
-        /// Discord app events and Retry can run enough failed passes in under a second.
+        /// Seconds a run of failed connect passes must last before the "Can't reach"
+        /// warning shows. Discord's launch and quit events and the Retry button each
+        /// run an instant pass, so the 3-pass count alone can trip in under a second.
         static let socketUnavailableGraceSeconds: TimeInterval = 10
 
         /// Maximum reconnect delay cap in seconds
