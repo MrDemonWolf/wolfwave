@@ -570,11 +570,92 @@ final class DiscordRPCServiceTests: WolfWaveTestCase {
     }
 }
 
+// MARK: - Presence budget refunds
+
+extension DiscordRPCServiceTests {
+    func testRefundGivesBackOnlyTheSlotChargedAtThatInstant() {
+        var delivery = DiscordRPCService.PresenceDelivery()
+        let start = ContinuousClock.Instant.now
+        for index in 0..<5 {
+            delivery.record(["details": String(index)], at: start.advanced(by: .seconds(index)))
+        }
+        let now = start.advanced(by: .seconds(4))
+        XCTAssertEqual(delivery.remainingDelay(at: now), .seconds(16))
+        delivery.refund(at: now)
+        XCTAssertEqual(delivery.remainingDelay(at: now), .zero)
+        // An instant that was never charged refunds nothing.
+        delivery.refund(at: start.advanced(by: .seconds(30)))
+        delivery.record([:], at: now)
+        XCTAssertEqual(delivery.remainingDelay(at: now), .seconds(16))
+    }
+
+    /// A frame the socket never took can't count against Discord's limit, so a
+    /// reconnect loop that fails on its first write doesn't starve the next update.
+    func testFrameThatNeverReachesDiscordGivesItsSlotBack() async throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        XCTAssertTrue(configureTestSocketTimeouts(sockets[0]))
+        let service = DiscordRPCService(clientID: "test", discordProcesses: { [] })
+        await service.installTestSocket(sockets[0])
+        await service.chargePresenceBudget(4)
+        // Discord went away before the write, so the send fails with EPIPE.
+        Darwin.close(sockets[1])
+
+        await service.sendActivityFrame(["details": "Lost"])
+
+        let delay = await service.presenceBudgetDelay
+        XCTAssertEqual(delay, .zero, "the failed write must not use the fifth slot")
+        let state = await service.state
+        XCTAssertNotEqual(state, .connected)
+    }
+
+    /// Once the whole frame is written, Discord may have applied it, so the
+    /// slot stays charged even when the reply never arrives.
+    func testWrittenFrameWithoutReplyStaysCharged() async throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let peerFD = sockets[1]
+        defer { Darwin.close(peerFD) }
+        XCTAssertTrue(configureTestSocketTimeouts(sockets[0]))
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let service = DiscordRPCService(clientID: "test", discordProcesses: { [] })
+        await service.installTestSocket(sockets[0])
+        await service.chargePresenceBudget(4)
+        // Read the command, then hang up without answering.
+        let peer = Task.detached { () throws -> String? in
+            let payload = try readRPCPayload(from: peerFD)
+            Darwin.shutdown(peerFD, SHUT_RDWR)
+            let args = payload["args"] as? [String: Any]
+            return (args?["activity"] as? [String: Any])?["details"] as? String
+        }
+
+        await service.sendActivityFrame(["details": "Unanswered"])
+
+        let received = try await peer.value
+        XCTAssertEqual(received, "Unanswered")
+        let delay = await service.presenceBudgetDelay
+        XCTAssertGreaterThan(delay, .zero, "a written frame keeps its slot")
+    }
+}
+
 // MARK: - Presence clock and queue probes
 
 private extension DiscordRPCService {
     var waitingTitle: String? { pendingActivity?["details"] as? String }
     var hasQueuedSend: Bool { presenceSendTask != nil || pendingActivity != nil }
+
+    /// Charges `count` sends to the presence budget at the current instant.
+    func chargePresenceBudget(_ count: Int) {
+        for _ in 0..<count { presenceDelivery.record([:], at: .now) }
+    }
+
+    /// How long the next send would wait for the presence budget right now.
+    var presenceBudgetDelay: Duration {
+        var delivery = presenceDelivery
+        return delivery.remainingDelay(at: .now)
+    }
 
     /// Fire the existing wakeup with a later monotonic instant, without sleeping.
     func advancePresenceWindow() async {

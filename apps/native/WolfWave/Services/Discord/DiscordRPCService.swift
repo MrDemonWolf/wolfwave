@@ -682,11 +682,12 @@ actor DiscordRPCService {
         return nil
     }
 
-    // IPC connection, frame I/O, and reconnection (connectIfNeeded,
-    // openIPCSocket, performHandshake, disconnect, runOnIPCQueue, writeFully,
-    // readFully, sendCommandFrame, performIPCTransaction, readIPCFrame,
-    // decodeFramePayload, nextBackoff, handleConnectionLost, attemptReconnect)
-    // live in DiscordRPCService+IPC.swift.
+    // The IPC connection and reconnection (connectIfNeeded, openIPCSocket,
+    // performHandshake, disconnect, nextBackoff, handleConnectionLost,
+    // attemptReconnect) live in DiscordRPCService+IPC.swift. Frame I/O
+    // (runOnIPCQueue, writeFully, readFully, sendCommandFrame, sendCommand,
+    // performIPCTransaction, readIPCFrame, decodeFramePayload) lives in
+    // DiscordRPCService+FrameIO.swift.
 
     // MARK: - Discord app lifecycle
 

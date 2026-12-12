@@ -34,6 +34,12 @@ extension DiscordRPCService {
             last = activity
         }
 
+        /// Gives back the slot charged at `instant` for a frame that never
+        /// reached the socket, so Discord can't have counted it.
+        mutating func refund(at instant: ContinuousClock.Instant) {
+            if let index = sends.lastIndex(of: instant) { sends.remove(at: index) }
+        }
+
         /// Ignore subsecond clock jitter when a settings refresh projects elapsed time.
         /// A changed duration, seek, button, badge or cover is still a new frame.
         static func matches(_ activity: [String: Any], _ previous: [String: Any]?) -> Bool {
@@ -147,7 +153,10 @@ extension DiscordRPCService {
     }
 
     /// Check the budget again after waking. Charge every command, including
-    /// retries and clears, before suspending for the nonce-matched reply.
+    /// retries and clears, before suspending for the nonce-matched reply, so a
+    /// reentrant flush can't overspend. Refund it only when the frame never
+    /// reached the socket; a written frame stays charged even without a reply,
+    /// because Discord may have applied it.
     func flushPendingPresence(generation: UInt64, now: ContinuousClock.Instant = .now) async {
         guard !Task.isCancelled, generation == connectionGeneration, state == .connected,
               let activity = pendingActivity, isEnabled || activity.isEmpty else { return }
@@ -181,8 +190,9 @@ extension DiscordRPCService {
             let kind = activity["timestamps"] == nil ? "no progress bar" : "playing"
             Log.info("DiscordRPCService: Sending activity \"\(title)\": \(kind)", category: .discord)
         }
-        let sent = await sendCommandFrame(["cmd": "SET_ACTIVITY", "args": args, "nonce": nonce])
-        if !sent, lastActivityNonce == nonce { presenceDelivery.last = nil }
+        let outcome = await sendCommand(["cmd": "SET_ACTIVITY", "args": args, "nonce": nonce])
+        if !outcome.written { presenceDelivery.refund(at: now) }
+        if !outcome.succeeded, lastActivityNonce == nonce { presenceDelivery.last = nil }
     }
 
     private func cancelScheduledSend() {
@@ -201,7 +211,7 @@ extension DiscordRPCService {
 
     /// A rejected activity gets one delayed retry; newer updates own the pending slot.
     ///
-    /// Called from ``sendCommandFrame(_:)`` when Discord answers ERROR. Skipped
+    /// Called from ``sendCommand(_:)`` when Discord answers ERROR. Skipped
     /// when `nonce` is not the latest send, the retry was already used, a
     /// newer activity is pending, or there is no track to show.
     func retryRejectedPresence(_ activity: [String: Any], nonce: String) {

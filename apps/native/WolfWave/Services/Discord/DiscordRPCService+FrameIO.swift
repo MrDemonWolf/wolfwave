@@ -368,6 +368,30 @@ extension DiscordRPCService {
         return header + payload
     }
 
+    /// How one command ended, for callers that need more than
+    /// ``sendCommandFrame(_:)``'s `Bool`.
+    struct CommandOutcome: Equatable, Sendable {
+        /// A matched, non-error reply arrived on the still-current connection.
+        let succeeded: Bool
+        /// The whole frame reached the socket, so Discord may have acted on it
+        /// even if no reply came back.
+        let written: Bool
+
+        static let notWritten = CommandOutcome(succeeded: false, written: false)
+        static let failedAfterWrite = CommandOutcome(succeeded: false, written: true)
+        static let succeeded = CommandOutcome(succeeded: true, written: true)
+    }
+
+    /// Sends one command and reports only whether Discord accepted it.
+    ///
+    /// - Parameter payload: Must carry a non-empty `nonce` and `cmd`.
+    /// - Returns: `true` only for a matched, non-error reply on the still-current
+    ///   connection. See ``sendCommand(_:)``.
+    @discardableResult
+    func sendCommandFrame(_ payload: [String: Any]) async -> Bool {
+        await sendCommand(payload).succeeded
+    }
+
     /// Sends one command and consumes its matching Discord reply atomically.
     ///
     /// The entire write plus reply-drain loop is a single ``ipcQueue`` block.
@@ -380,21 +404,21 @@ extension DiscordRPCService {
     /// keeps the connection. Only potentially transient rejections get a retry.
     ///
     /// - Parameter payload: Must carry a non-empty `nonce` and `cmd`.
-    /// - Returns: `true` only for a matched, non-error reply on the still-current
-    ///   connection.
-    @discardableResult
-    func sendCommandFrame(_ payload: [String: Any]) async -> Bool {
+    /// - Returns: Whether Discord accepted the command, and whether the frame
+    ///   reached the socket at all. An invalid payload, a missing socket, or a
+    ///   failed write is ``CommandOutcome/notWritten``.
+    func sendCommand(_ payload: [String: Any]) async -> CommandOutcome {
         guard let nonce = payload["nonce"] as? String,
               !nonce.isEmpty,
               let command = payload["cmd"] as? String,
               !command.isEmpty,
               let outbound = Self.encodeFrame(opcode: .frame, payload: payload) else {
             Log.error("DiscordRPCService: Invalid command payload", category: .discord)
-            return false
+            return .notWritten
         }
 
         let fd = socketFD
-        guard fd >= 0 else { return false }
+        guard fd >= 0 else { return .notWritten }
         let generation = connectionGeneration
         let readBuffer = ipcReadBuffer
         let timeoutNanoseconds = ipcTransactionTimeoutNanoseconds
@@ -408,7 +432,9 @@ extension DiscordRPCService {
             )
         }
 
-        guard ownsConnection(fd: fd, generation: generation) else { return false }
+        guard ownsConnection(fd: fd, generation: generation) else {
+            return result.writeResult.ok ? .failedAfterWrite : .notWritten
+        }
 
         guard result.writeResult.ok else {
             let err = result.writeResult.errno
@@ -418,7 +444,7 @@ extension DiscordRPCService {
                 category: .discord
             )
             await handleConnectionLost(fd: fd, generation: generation)
-            return false
+            return .notWritten
         }
 
         guard let response = result.response,
@@ -437,7 +463,7 @@ extension DiscordRPCService {
                 Log.warn("DiscordRPCService: Missing or mismatched command reply", category: .discord)
             }
             await handleConnectionLost(fd: fd, generation: generation)
-            return false
+            return .failedAfterWrite
         }
 
         if responsePayload["evt"] as? String == "ERROR" {
@@ -445,14 +471,14 @@ extension DiscordRPCService {
             Log.warn("DiscordRPCService: Discord rejected \(command) (code \(code ?? 0))", category: .discord)
             // Invalid payload, command, permissions, or client ID cannot be
             // fixed by re-sending the same activity on the same connection.
-            if let code, [4000, 4002, 4006, 4007].contains(code) { return false }
+            if let code, [4000, 4002, 4006, 4007].contains(code) { return .failedAfterWrite }
             if command == "SET_ACTIVITY",
                let args = payload["args"] as? [String: Any], let activity = args["activity"] as? [String: Any] {
                 retryRejectedPresence(activity, nonce: nonce)
             }
-            return false
+            return .failedAfterWrite
         }
-        return true
+        return .succeeded
     }
 
     /// A rejected handshake belongs only to the still-enabled socket generation.
