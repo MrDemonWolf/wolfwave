@@ -46,7 +46,7 @@ AsyncActionButton(
 | `style` | `Style` | `.bordered` / `.borderedProminent` / `.borderless` |
 | `size` | `ControlSize` | `.small` for settings rows, `.regular` for full-width cards |
 | `isDisabled` | `Bool` | Caller-owned disable reason. OR'd with the in-flight disable |
-| `tint` | `Color?` | Semantic tint (green approve, orange hold). Nil keeps the neutral bordered look |
+| `tint` | `Color?` | Semantic tint (`DSColor.success` approve, `DSColor.warning` hold). Nil keeps the neutral bordered look. On `.bordered` the tint fills the bezel wash and the label uses `DSColor.glyph(for:in:)`; `.borderedProminent` and `.borderless` keep `.tint` on the label |
 | `labelSize` | `CGFloat` | `DSFont.Size.body` for panes, `DSFont.Size.sm` for dense queue rows |
 | `fillsWidth` | `Bool` | Stretch to the container. Skips the width lock, which a stretched button does not need |
 | `showsSuccess` | `Bool` | `false` when the result is already visible on screen (a row appears, a banner clears) so the checkmark would be noise |
@@ -71,6 +71,7 @@ own their `CalloutBanner` or status string.
 
 - `DSFont.Size.body` (12) default label size, `DSFont.Size.sm` (11) for dense rows
 - `DSColor.success` checkmark, `DSColor.error` destructive label
+- `DSColor.glyph(for:in:)` label colour for a tinted `.bordered` button (`glyphSuccessLight` / `glyphWarningLight` in Light; the raw tint in Dark)
 - `DSMotion.Duration.base` (0.22) phase cross-fade, skipped under Reduce Motion
 - `DSSpace.s4` (12) preview stack spacing only
 
@@ -109,6 +110,11 @@ fight the stretch.
   loses the control's identity mid-action.
 - `.accessibilityValue` reports `"Working"` while running and `"Done"` on
   success; the spinner and checkmark glyphs are `.accessibilityHidden(true)`.
+- WCAG 1.4.3: a tinted `.bordered` label is text on a wash of its own tint, so
+  in Light it takes the darker `glyph…Light` token through
+  `AsyncActionButton.tintedLabelColor(for:style:in:)`. The raw `DSColor.warning`
+  label on its amber wash read near 2:1. `AsyncActionButtonTests` pins the
+  mapping.
 - WCAG 1.4.1: the phase is never signalled by colour alone. The glyph changes,
   and the control's disabled state changes with it.
 - Reduce Motion removes the cross-fade.
@@ -122,6 +128,10 @@ fight the stretch.
 - ✅ Pass a caller-owned gate through `isDisabled` rather than wrapping the
   button in your own `.disabled`, so both reasons combine in one place.
 - ✅ Set `showsSuccess: false` when the screen already shows the result.
+- ✅ Pass a `DSColor` semantic token as `tint`, so the Light glyph mapping
+  applies. A raw `.green` or `.orange` passes through unchanged and loses it.
+- ❌ Don't override a tinted label with your own `.foregroundStyle`. The
+  button already picks the contrast-safe colour per appearance.
 - ❌ Don't use it inside `.alert` or `.confirmationDialog`. Those accept only
   plain `Button`s; a custom styled view will not render as a dialog button.
 - ❌ Don't use it for a sync action that launches a detached `Task`. The spinner
@@ -143,7 +153,7 @@ AsyncActionButton(
 AsyncActionButton(
     title: isHeld ? "Resume" : "Hold",
     systemImage: isHeld ? "play.fill" : "pause.fill",
-    tint: isHeld ? .green : .orange,
+    tint: isHeld ? DSColor.success : DSColor.warning,
     labelSize: DSFont.Size.sm,
     showsSuccess: false
 ) {

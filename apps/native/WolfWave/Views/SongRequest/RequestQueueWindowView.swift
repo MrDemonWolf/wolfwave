@@ -47,13 +47,13 @@ struct RequestQueueWindowView: View {
     var body: some View {
         List(selection: $selection) {
             if let nowPlaying {
-                Section("Playing Now") {
-                    row(nowPlaying, detail: "requested by \(nowPlaying.requesterUsername)")
+                Section(SongRequestStrings.nowPlaying) {
+                    row(nowPlaying, detail: "\(nowPlaying.artist) · requested by \(nowPlaying.requesterUsername)")
                         .tag(nowPlaying.id)
                 }
             }
             if !pending.isEmpty {
-                Section("Needs Approval (\(pending.count))") {
+                Section(SongRequestStrings.needsApprovalTitle(count: pending.count)) {
                     ForEach(pending) { item in
                         pendingRow(item).tag(item.id)
                     }
@@ -62,7 +62,7 @@ struct RequestQueueWindowView: View {
             if !items.isEmpty {
                 Section(upNextTitle) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        row(item, detail: "#\(index + 1) · \(item.requesterUsername)")
+                        row(item, detail: "\(item.artist) · #\(index + 1) · \(item.requesterUsername)")
                             .tag(item.id)
                     }
                     .onMove { source, destination in
@@ -85,11 +85,11 @@ struct RequestQueueWindowView: View {
         .navigationSubtitle(subtitle)
         .frame(minWidth: 340, minHeight: 300)
         .confirmationDialog(
-            "Clear the queue and request playlist?",
+            SongRequestStrings.clearConfirmationTitle,
             isPresented: $showingClearConfirm,
             titleVisibility: .visible
         ) {
-            Button("Clear Requests", role: .destructive) {
+            Button(SongRequestStrings.clearConfirmationAction, role: .destructive) {
                 Task {
                     _ = await service?.clearQueueAndRequestsPlaylist()
                     refresh()
@@ -97,7 +97,7 @@ struct RequestQueueWindowView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Songs stay in your Apple Music library. Channel points for songs that haven't played are refunded.")
+            Text(SongRequestStrings.clearConfirmationMessage(isQueueEmpty: isEmpty))
         }
         .onAppear { refresh() }
         .onReceive(NotificationCenter.default.publisher(for: .songRequestQueueChanged)) { _ in refresh() }
@@ -106,7 +106,15 @@ struct RequestQueueWindowView: View {
 
     // MARK: - Rows
 
-    /// One request: artwork, title, artist, and a detail line.
+    /// One request: artwork, title, and a detail line under it.
+    ///
+    /// Both lines truncate at narrow widths, so the text column carries a
+    /// tooltip with the full title, artist, and requester.
+    ///
+    /// - Parameters:
+    ///   - item: The request to draw.
+    ///   - detail: The whole secondary line (artist, position, requester),
+    ///     ordered by what matters most for that section.
     private func row(_ item: SongRequestItem, detail: String) -> some View {
         HStack(spacing: DSSpace.s3) {
             AlbumArtView(url: item.song.artwork?.url(width: 80, height: 80), size: 36)
@@ -114,11 +122,12 @@ struct RequestQueueWindowView: View {
                 Text(item.title)
                     .font(.system(size: DSFont.Size.base, weight: .medium))
                     .lineLimit(1)
-                Text("\(item.artist) · \(detail)")
+                Text(detail)
                     .font(.system(size: DSFont.Size.sm))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            .help("\(item.title) · \(item.artist) · requested by \(item.requesterUsername)")
             Spacer(minLength: 0)
         }
         .padding(.vertical, DSSpace.s0)
@@ -126,16 +135,21 @@ struct RequestQueueWindowView: View {
     }
 
     /// A waiting request with inline Approve and Decline buttons.
+    ///
+    /// The detail line leads with the requester, the deciding fact when
+    /// approving, so it survives truncation at the window's minimum width.
+    /// Decline carries the destructive role, so the two circled glyphs differ
+    /// in color as well as shape.
     private func pendingRow(_ item: SongRequestItem) -> some View {
         HStack(spacing: DSSpace.s2) {
-            row(item, detail: "requested by \(item.requesterUsername)")
-            Button("Approve", systemImage: "checkmark") {
+            row(item, detail: "@\(item.requesterUsername) · \(item.artist)")
+            Button("Approve", systemImage: "checkmark.circle") {
                 Task { await approve(item.id) }
             }
             .labelStyle(.iconOnly)
             .help("Approve")
             .accessibilityLabel("Approve \(item.title)")
-            Button("Decline", systemImage: "xmark") { decline(item.id) }
+            Button("Decline", systemImage: "xmark.circle", role: .destructive) { decline(item.id) }
                 .labelStyle(.iconOnly)
                 .help("Decline")
                 .accessibilityLabel("Decline \(item.title)")
@@ -145,7 +159,7 @@ struct RequestQueueWindowView: View {
     /// Shown when nothing is playing, queued, or waiting.
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("No Requests Yet", systemImage: "music.note.list")
+            Label(SongRequestStrings.emptyTitle, systemImage: "music.note.list")
         } description: {
             Text(isHeld ? "Requests are on hold. New ones still join the queue." : "Chat requests songs with !sr.")
         }
@@ -202,10 +216,13 @@ struct RequestQueueWindowView: View {
 
     // MARK: - Toolbar
 
+    /// Three groups split by fixed spacers: playback (Skip, Hold), the window
+    /// (Keep on Top), and the destructive Clear, so Clear never sits directly
+    /// beside Skip and Hold.
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button("Skip", systemImage: "forward.fill") {
+            Button("Skip", systemImage: "forward.end.fill") {
                 Task { _ = await service?.skip(); refresh() }
             }
             .disabled(nowPlaying == nil)
@@ -216,10 +233,18 @@ struct RequestQueueWindowView: View {
                 Task { await service?.setHold(!isHeld); refresh() }
             }
             .help(isHeld ? "Resume requests" : "Hold requests: they still queue, but nothing plays")
+        }
 
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+
+        ToolbarItem(placement: .primaryAction) {
             Toggle("Keep on Top", systemImage: "pin", isOn: $keepOnTop)
                 .help("Keep this window above other windows")
+        }
 
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+
+        ToolbarItem(placement: .primaryAction) {
             Button("Clear Requests", systemImage: "trash") { showingClearConfirm = true }
                 .disabled(isEmpty)
                 .help("Clear the queue and the WolfWave Requests playlist")
@@ -228,16 +253,20 @@ struct RequestQueueWindowView: View {
 
     // MARK: - Text
 
-    /// "Up Next (4) · about 14 min" when the queue has a known length.
+    /// "Up Next (4) · about 14 min" when the queue has a known length, and
+    /// "Up Next (4) · on hold" while held (no wait estimate then: nothing plays).
     private var upNextTitle: String {
-        guard let waitText else { return "Up Next (\(items.count))" }
-        return "Up Next (\(items.count)) · \(waitText)"
+        let base = "\(SongRequestStrings.upNext) (\(items.count))"
+        if isHeld { return "\(base) · on hold" }
+        guard let waitText else { return base }
+        return "\(base) · \(waitText)"
     }
 
-    /// Window subtitle: hold state, or how many requests are waiting.
+    /// Window subtitle: how many requests are waiting, and the hold state.
+    /// "On hold · 3 waiting" keeps the count visible while held.
     private var subtitle: String {
-        if isHeld { return "On hold" }
         let waiting = items.count + pending.count
+        if isHeld { return waiting > 0 ? "On hold · \(waiting) waiting" : "On hold" }
         return waiting == 0 ? "Empty" : "\(waiting) waiting"
     }
 

@@ -12,6 +12,10 @@ import SwiftUI
 /// other `.bordered .small` neighbors. Use this instead of hand-rolling
 /// `Button { Image(...) } .buttonStyle(.bordered) .controlSize(.small)` so
 /// every icon-only button shares the same width/height baseline.
+///
+/// Hovering shows a tooltip by default: `helpText` when set, otherwise the
+/// `accessibilityLabel`, so an icon-only button never leaves a pointer user
+/// guessing. Pass `helpText` for wording that differs from the VoiceOver label.
 struct DSIconButton: View {
 
     // MARK: - Properties
@@ -26,6 +30,8 @@ struct DSIconButton: View {
     var accessibilityLabel: String
     /// Optional UI-test identifier; applied only when non-nil.
     var accessibilityIdentifier: String?
+    /// Hover tooltip. `nil` falls back to `accessibilityLabel`.
+    var helpText: String?
 
     // MARK: - Body
 
@@ -43,6 +49,7 @@ struct DSIconButton: View {
         .buttonStyle(.bordered)
         .controlSize(.small)
         .disabled(isDisabled)
+        .help(helpText ?? accessibilityLabel)
         .accessibilityLabel(accessibilityLabel)
 
         button.accessibilityIdentifier(optional: accessibilityIdentifier)

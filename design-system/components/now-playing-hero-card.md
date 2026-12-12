@@ -26,13 +26,13 @@ NowPlayingHeroCard(
 | `elapsed` | `TimeInterval` | Seconds. Shown as `M:SS` in monospaced caption. |
 | `duration` | `TimeInterval` | Seconds. Scrubber + total time hidden when 0. |
 | `trackingEnabled` | `Bool` | Drives the empty-state copy when `track == nil`. |
-| `isPaused` | `Bool` | Paused affordance: dims and desaturates the artwork, overlays a pause glyph, freezes the scrubber, and changes the eyebrow to "Paused". Title and subtitle stay at full opacity. The VoiceOver label starts with "Paused:". |
+| `isPaused` | `Bool` | Paused affordance: dims and desaturates the artwork, overlays a pause glyph, freezes the scrubber, and changes the eyebrow heading to "Paused". Title and subtitle stay at full opacity. |
 | `musicNotRunning` | `Bool` | Music.app has no running process. With tracking on and `track == nil`, shows "Apple Music isn't open", a separate empty state from "nothing playing". |
 | `onOpenMusic` | `(() -> Void)?` | Open Music button action. The button shows only when `track == nil`, tracking is on, and `musicNotRunning` is true. Leave it nil to hide the button. |
 
 ## Tokens used
 - `DSDimension.Settings.cardCornerRadius` (14): card corner radius via `.cardStyleUnpadded()` (opaque `controlBackgroundColor` surface)
-- `.sectionEyebrow()` (`DSFont.Size.sm` 11, semibold, `.secondary`, sentence case): "Now playing" / "Paused" eyebrow label
+- `.sectionEyebrow()` (`DSFont.Size.sm` 11, semibold, `.secondary`, sentence case): "Now playing" / "Paused" eyebrow, which carries the `.isHeader` trait
 - `DSFont.Size.lg` (17) `.semibold`: track title, up to two lines in compact panes
 - `DSFont.Size.base` (13) `.secondary`: artist · album subtitle, up to two lines
 - `DSFont.Size.sm` (11) monospaced: scrubber timestamps
@@ -56,9 +56,9 @@ NowPlayingHeroCard(
 graph LR
   Card[HStack spacing 16 padding 18 .cardStyleUnpadded] --> Art[AlbumArtView 92pt or fallback music.note tile, hidden from VoiceOver]
   Card --> Column[VStack alignment leading spacing 4]
+  Column --> Eyebrow[Text, Now playing or Paused, .sectionEyebrow, .isHeader]
   Column --> Text[VStack, combined VoiceOver element]
   Column --> Open[Button Open Music, only when Music is closed]
-  Text --> Eyebrow[Text, Now playing or Paused, .sectionEyebrow]
   Text --> Title[Text, lg semibold .contentTransition .opacity id track]
   Text --> Subtitle[Text, base secondary .contentTransition .opacity id subtitle]
   Text --> Progress[Input-driven progress]
@@ -67,15 +67,16 @@ graph LR
 ```
 
 ## Accessibility
-- `accessibilityElement(children: .combine)` is applied to the information group only (eyebrow, title, subtitle, scrubber). The artwork is hidden from VoiceOver because the compound label already says paused or playing.
+- The "Now playing" / "Paused" eyebrow is the card's heading (`.accessibilityAddTraits(.isHeader)`). It sits outside the combined group, so VoiceOver's heading rotor lands on the state word, not on the whole track summary. The General pane has no other label above the card.
+- `accessibilityElement(children: .combine)` is applied to the information group only (title, subtitle, scrubber). The artwork is hidden from VoiceOver because the heading already says paused or playing.
 - The `Open Music` button sits outside the combined group, so it stays its own VoiceOver and Voice Control target in the empty state.
-- Compound label: `"Now playing: <track>, by <artist>, on <album>"`; falls back to permission-state copy when no track.
+- Compound label: `"<track>, by <artist>, on <album>"`. It does not repeat "Now playing" or "Paused", which the heading just before it says. With no track it reads the empty-state headline.
 - When `duration > 0` the label appends the scrubber clock: `"…, <elapsed> elapsed, <remaining> remaining"` (formatted via `HistoryFormat.clock`), so VoiceOver announces playback position that the visual scrubber otherwise conveys only graphically.
 - `monospacedDigit()` keeps timestamps stable as the seconds tick.
 - Reduce Motion: track swaps are instant; scrubber updates still follow the supplied playback position.
 
 ## Do / Don't
-- ✅ Place under the Music Monitor pane's "Live from Apple Music" eyebrow, single instance per pane.
+- ✅ Place once per pane, with no extra label above it: the card's own "Now playing" eyebrow is its heading.
 - ✅ Pass nil `track` rather than empty strings so the empty state copy renders.
 - ❌ Don't use elsewhere as a "song chip"; use a `Compact` widget layout or a custom row instead.
 - ❌ Don't override the card padding/radius; they're tuned to the standard card surface.

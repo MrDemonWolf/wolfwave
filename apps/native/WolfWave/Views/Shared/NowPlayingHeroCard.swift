@@ -57,22 +57,24 @@ struct NowPlayingHeroCard: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: DSSpace.s6) {
-            // The card label already says "Paused" / "Now playing", so the
-            // artwork adds nothing for VoiceOver.
+            // The heading already says "Paused" / "Now playing" and the label
+            // names the track, so the artwork adds nothing for VoiceOver.
             artworkView
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: DSSpace.s1) {
+                // The card's heading. It sits outside the combined element
+                // below so VoiceOver's heading rotor lands on "Now playing" /
+                // "Paused" rather than on the whole track summary.
+                Text(isPaused && track != nil ? "Paused" : "Now playing")
+                    .sectionEyebrow()
+                    .accessibilityAddTraits(.isHeader)
+                    .contentTransition(.opacity)
+                    .id(isPaused)
+
                 // Information only: one combined VoiceOver element. The Open
                 // Music button stays outside it so it remains its own control.
                 VStack(alignment: .leading, spacing: DSSpace.s1) {
-                    HStack(spacing: DSSpace.s2) {
-                        Text(isPaused && track != nil ? "Paused" : "Now playing")
-                            .sectionEyebrow()
-                            .contentTransition(.opacity)
-                            .id(isPaused)
-                    }
-
                     Text(track ?? emptyStateTitle)
                         .font(.system(size: DSFont.Size.lg, weight: .semibold))
                         .lineLimit(2)
@@ -211,11 +213,13 @@ struct NowPlayingHeroCard: View {
         }
     }
 
-    /// One spoken sentence for the combined text element: state, title,
-    /// artist, album, then elapsed and remaining time when the length is known.
+    /// One spoken sentence for the combined text element: title, artist,
+    /// album, then elapsed and remaining time when the length is known. The
+    /// state ("Now playing" / "Paused") is the heading VoiceOver reads just
+    /// before it, so the sentence does not repeat it.
     private var accessibilityLabel: String {
         guard let track else { return emptyStateTitle }
-        var label = isPaused ? "Paused: \(track)" : "Now playing: \(track)"
+        var label = track
         if let artist { label += ", by \(artist)" }
         if let album { label += ", on \(album)" }
         if duration > 0 {

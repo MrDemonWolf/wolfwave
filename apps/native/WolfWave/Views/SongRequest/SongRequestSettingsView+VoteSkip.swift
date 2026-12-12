@@ -110,7 +110,7 @@ struct VoteSkipCard: View {
     /// Section header for the card.
     private var voteSkipHeader: some View {
         SectionHeaderWithStatus(
-            title: "Chat Vote-Skip",
+            title: "Chat vote-skip",
             subtitle: "Let your Twitch chat vote to skip the current song. Skips the request queue when one is playing, otherwise it skips the current Apple Music track.",
             prominence: .section
         )
@@ -124,7 +124,6 @@ struct VoteSkipCard: View {
                 title: "Enable Vote-Skip",
                 subtitle: "Viewers vote with !voteskip in Twitch chat",
                 isOn: $voteSkipEnabled,
-                accessibilityLabel: "Enable vote-skip",
                 accessibilityIdentifier: "voteSkip.enableToggle"
             )
             .onChange(of: voteSkipEnabled) { _, enabled in
@@ -168,7 +167,6 @@ struct VoteSkipCard: View {
                     title: "Subscriber-Only Voting",
                     subtitle: "Only subscribers can cast skip votes",
                     isOn: $subscriberOnly,
-                    accessibilityLabel: "Subscriber-only voting",
                     accessibilityIdentifier: "voteSkip.subscriberOnly"
                 )
 
@@ -176,7 +174,6 @@ struct VoteSkipCard: View {
                     title: "Use Twitch Polls",
                     subtitle: "Affiliate/Partner only. Shows a native poll on stream instead of a chat tally",
                     isOn: $usePolls,
-                    accessibilityLabel: "Use Twitch polls for vote-skip",
                     accessibilityIdentifier: "voteSkip.usePolls",
                     hint: "Turning this on may ask you to sign in to Twitch again to grant poll permission."
                 )
@@ -217,7 +214,6 @@ struct VoteSkipCard: View {
                     title: "!voteskip Command",
                     subtitle: "!voteskip  ·  !vs",
                     isOn: $commandEnabled,
-                    accessibilityLabel: "Enable vote-skip command",
                     accessibilityIdentifier: "voteSkip.commandToggle"
                 )
 

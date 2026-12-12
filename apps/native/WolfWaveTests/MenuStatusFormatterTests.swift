@@ -10,7 +10,7 @@ import XCTest
 @testable import WolfWave
 
 /// Pure formatting behind the tray menu: `MenuStatusFormatter` rows, queue collapsing,
-/// `MenuTitleFormatting` clamping, and `TwitchMenuState`.
+/// `MenuTitleFormatting` clamping, `TwitchMenuState`, and the shared `SongRequestStrings`.
 @MainActor
 final class MenuStatusFormatterTests: XCTestCase {
 
@@ -25,8 +25,8 @@ final class MenuStatusFormatterTests: XCTestCase {
         XCTAssertEqual(MenuStatusFormatter.musicStatus(trackingEnabled: true), "Tracking")
     }
 
-    func testMusicStatusPaused() {
-        XCTAssertEqual(MenuStatusFormatter.musicStatus(trackingEnabled: false), "Paused")
+    func testMusicStatusOffWhenTrackingIsOff() {
+        XCTAssertEqual(MenuStatusFormatter.musicStatus(trackingEnabled: false), "Off")
     }
 
     // MARK: - Twitch
@@ -53,6 +53,24 @@ final class MenuStatusFormatterTests: XCTestCase {
         XCTAssertEqual(
             MenuStatusFormatter.twitchStatus(isConnected: false, channelName: ""),
             "No channel set"
+        )
+    }
+
+    func testTwitchStatusMutedWhileConnected() {
+        XCTAssertEqual(
+            MenuStatusFormatter.twitchStatus(isConnected: true, channelName: "wolf", isMuted: true),
+            "Muted"
+        )
+    }
+
+    func testTwitchStatusMutedWhileDisconnectedKeepsConnectionState() {
+        XCTAssertEqual(
+            MenuStatusFormatter.twitchStatus(isConnected: false, channelName: "wolf", isMuted: true),
+            "Not connected · Muted"
+        )
+        XCTAssertEqual(
+            MenuStatusFormatter.twitchStatus(isConnected: false, channelName: nil, isMuted: true),
+            "No channel set · Muted"
         )
     }
 
@@ -90,30 +108,69 @@ final class MenuStatusFormatterTests: XCTestCase {
 
     func testWidgetsStatusOff() {
         XCTAssertEqual(
-            MenuStatusFormatter.widgetsStatus(enabled: false, widgetPort: 8766, clientCount: 5),
+            MenuStatusFormatter.widgetsStatus(enabled: false, clientCount: 5),
             "Off"
         )
     }
 
-    func testWidgetsStatusZeroViewers() {
+    func testWidgetsStatusNoConnections() {
         XCTAssertEqual(
-            MenuStatusFormatter.widgetsStatus(enabled: true, widgetPort: 8766, clientCount: 0),
-            ":8766 · 0 viewers"
+            MenuStatusFormatter.widgetsStatus(enabled: true, clientCount: 0),
+            "No connections"
         )
     }
 
-    func testWidgetsStatusOneViewer() {
+    func testWidgetsStatusOneConnection() {
         XCTAssertEqual(
-            MenuStatusFormatter.widgetsStatus(enabled: true, widgetPort: 8766, clientCount: 1),
-            ":8766 · 1 viewer"
+            MenuStatusFormatter.widgetsStatus(enabled: true, clientCount: 1),
+            "1 connection"
         )
     }
 
-    func testWidgetsStatusManyViewers() {
+    func testWidgetsStatusManyConnections() {
         XCTAssertEqual(
-            MenuStatusFormatter.widgetsStatus(enabled: true, widgetPort: 9000, clientCount: 42),
-            ":9000 · 42 viewers"
+            MenuStatusFormatter.widgetsStatus(enabled: true, clientCount: 42),
+            "42 connections"
         )
+    }
+
+    func testWidgetsStatusNeverNamesViewersOrPort() {
+        for count in [0, 1, 3] {
+            let status = MenuStatusFormatter.widgetsStatus(enabled: true, clientCount: count)
+            XCTAssertFalse(status.contains("viewer"), status)
+            XCTAssertFalse(status.contains(":"), status)
+        }
+    }
+
+    // MARK: - Request Queue Title
+
+    func testRequestQueueTitleWithoutPending() {
+        XCTAssertEqual(MenuStatusFormatter.requestQueueTitle(pendingCount: 0), "Show Request Queue\u{2026}")
+    }
+
+    func testRequestQueueTitleCarriesPendingCount() {
+        XCTAssertEqual(
+            MenuStatusFormatter.requestQueueTitle(pendingCount: 2),
+            "Show Request Queue (2 to approve)\u{2026}"
+        )
+    }
+
+    // MARK: - Shared Song Request Strings
+
+    func testNeedsApprovalTitleIncludesCount() {
+        XCTAssertEqual(SongRequestStrings.needsApprovalTitle(count: 3), "Needs Approval (3)")
+    }
+
+    func testClearConfirmationMentionsStoppingMusicOnlyWhenThereIsSomethingToClear() {
+        let populated = SongRequestStrings.clearConfirmationMessage(isQueueEmpty: false)
+        let empty = SongRequestStrings.clearConfirmationMessage(isQueueEmpty: true)
+        XCTAssertTrue(populated.contains("stops Music playback"))
+        XCTAssertTrue(populated.contains("refunded"))
+        XCTAssertFalse(empty.contains("stops Music playback"))
+        XCTAssertTrue(empty.contains("Music keeps playing"))
+        for message in [populated, empty] {
+            XCTAssertTrue(message.lowercased().contains("songs stay in your apple music library"), message)
+        }
     }
 
     // MARK: - Song Request Collapse Threshold

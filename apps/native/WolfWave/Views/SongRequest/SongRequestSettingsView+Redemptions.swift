@@ -75,12 +75,14 @@ struct SongRequestRedemptionsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            Text("Channel Points & Bits")
-                .font(.system(size: DSFont.Size.base, weight: .semibold))
-
-            Text("Let viewers redeem a song with channel points or a bit cheer.")
-                .font(.system(size: DSFont.Size.sm))
-                .foregroundStyle(.secondary)
+            // "Channel Points" and "Bits" are Twitch's names, so they keep
+            // their capitals in the sentence-case title.
+            VStack(alignment: .leading, spacing: DSSpace.s0) {
+                Text("Channel Points & Bits")
+                    .cardTitle()
+                Text("Let viewers redeem a song with channel points or a bit cheer.")
+                    .cardCaption()
+            }
 
             if let banner = redemptionStatus.bannerMessage {
                 CalloutBanner(banner)
@@ -92,15 +94,18 @@ struct SongRequestRedemptionsCard: View {
                 title: "Channel Point Requests",
                 subtitle: "WolfWave adds a \u{201C}Request a Song\u{201D} reward to your channel",
                 isOn: $channelPointsEnabled,
-                accessibilityLabel: "Enable channel point song requests",
                 accessibilityIdentifier: "songRequests.channelPointsEnabled",
                 onChange: { _ in refresh() }
             )
 
             if channelPointsEnabled {
-                HStack {
-                    Text("Reward cost").font(.system(size: DSFont.Size.body))
-                    Spacer()
+                // The refund rule is the reward cost's subtitle, so it reads as
+                // part of the row instead of a 10pt footnote under it.
+                PickerSettingRow(
+                    title: "Reward cost",
+                    subtitle: "Points are spent only when the song plays. "
+                        + "Failed requests and songs removed before they play are refunded."
+                ) {
                     Picker(
                         "Reward cost",
                         selection: $channelPointsCost.snapped(
@@ -118,17 +123,11 @@ struct SongRequestRedemptionsCard: View {
                 }
                 .onChange(of: channelPointsCost) { _, _ in refresh() }
 
-                Text("Points are spent only when the song plays. "
-                    + "Failed requests and songs removed before they play are refunded.")
-                    .font(.system(size: DSFont.Size.xs))
-                    .foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-
                 HStack(spacing: DSSpace.s2) {
                     VStack(alignment: .leading, spacing: DSSpace.s0) {
                         Text("Managed reward ID")
                             .font(.system(size: DSFont.Size.xs))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                         Text(rewardID.isEmpty
                             ? "Not created yet"
                             : StreamerMode.mask(rewardID, style: .channel, isOn: streamerMode))
@@ -157,15 +156,12 @@ struct SongRequestRedemptionsCard: View {
                 title: "Bit Requests",
                 subtitle: "Viewers cheer with a song name to request it",
                 isOn: $bitsEnabled,
-                accessibilityLabel: "Enable bit song requests",
                 accessibilityIdentifier: "songRequests.bitsEnabled",
                 onChange: { _ in refresh() }
             )
 
             if bitsEnabled {
-                HStack {
-                    Text("Minimum bits").font(.system(size: DSFont.Size.body))
-                    Spacer()
+                PickerSettingRow(title: "Minimum bits") {
                     Picker(
                         "Minimum bits",
                         selection: $bitsMinimum.snapped(
@@ -186,7 +182,6 @@ struct SongRequestRedemptionsCard: View {
                     title: "Boost With Bits",
                     subtitle: "A cheer bumps the cheerer's queued song to the front instead of adding a new one",
                     isOn: $bitsBoostEnabled,
-                    accessibilityLabel: "Boost queued song with bits",
                     accessibilityIdentifier: "songRequests.bitsBoost"
                 )
             }

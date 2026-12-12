@@ -129,12 +129,12 @@ The first time a 2.2.0 build launches, macOS moves the older folder and preferen
 | App preferences | UserDefaults | **Settings → Advanced → Erase All Data & Reset** |
 | Settings sync (opt-in) | Apple iCloud Key-Value Storage | Sync updated settings to replace it, or turn sync off on every Mac and delete WolfWave's stored data from your Apple Account's iCloud storage settings |
 | Settings recovery copy (only if you turn on iCloud sync) | `<data folder>/Backups/wolfwave-settings-before-icloud.json`. A plain JSON file of your settings from before the first cloud sync, kept until you remove it. Never uploaded. | **Settings → Advanced → Erase All Data & Reset**, or delete the file yourself in Finder (**Restore Pre-Sync Backup** disappears once it's gone). Turning sync off doesn't remove it. |
-| Application logs | `<data folder>/Logs/` | **Settings → Advanced → Clear Logs** |
+| Application logs | `<data folder>/Logs/` | **Settings → Advanced → Clear Logs…** |
 | Artwork and track links | `<data folder>/Cache/artwork-links.json` | **Settings → Advanced → Clear Artwork Cache**; **Erase All Data & Reset** also removes the data folder |
 | Listening history (opt-in) | `<data folder>/History/` (`plays.ndjson` and `lifetime-tally.json`) | **Settings → History & Stats → Clear History** (retention window is also enforced on its own) |
 | Song request blocklist | UserDefaults | **Settings → Song Requests → Blocklist → Clear All** (or per-entry remove) |
 | Song request queue / vote-skip sessions | In-memory only | Quitting the app discards these immediately |
-| Custom bot commands | UserDefaults | Delete them in **Settings → Twitch → Custom Commands** |
+| Custom bot commands | UserDefaults | Delete them in **Settings → Twitch → Custom commands** |
 | Settings backups | Wherever you saved the export | Delete the JSON file yourself |
 | MetricKit diagnostics (opt-in) | `<data folder>/Diagnostics/` | Turn off **Collect on-device diagnostics** in **Settings → Advanced** (this deletes the saved reports) |
 | Crash note | `<data folder>/State/last-crash.marker` | Deleted automatically on the next launch (a copy stays in the application logs) |

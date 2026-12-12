@@ -49,9 +49,15 @@ enum AboutCopy {
 
     // MARK: - Legal Copy
 
-    /// Non-affiliation statement shown in the About pane footer.
+    /// Non-affiliation statement shown in the About pane footer. The last
+    /// sentence restates History & Stats' privacy promise: history is opt-in,
+    /// stays on this Mac, and is never uploaded. Keep it true to that pane.
     static let independenceNotice =
-        "WolfWave is an independent, open-source project. It is not affiliated with, endorsed by, or sponsored by Apple, Twitch, Discord, or Odesli. WolfWave connects to Twitch and Discord via their official public APIs, and reads Apple Music playback locally on your Mac via macOS ScriptingBridge. No listening history is collected or sent to any external service."
+        "WolfWave is an independent, open-source project. It is not affiliated with, endorsed by, "
+        + "or sponsored by Apple, Twitch, Discord, or Odesli. WolfWave connects to Twitch and Discord "
+        + "via their official public APIs, and reads Apple Music playback locally on your Mac via "
+        + "macOS ScriptingBridge. Listening history is off by default; if you turn it on, it stays "
+        + "on this Mac and is never uploaded."
 
     /// Third-party trademark attributions. Shown in the About pane footer and
     /// as the credits of the standard About panel. Add a line here whenever a

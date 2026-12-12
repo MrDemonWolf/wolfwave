@@ -52,6 +52,8 @@ struct SongRequestQueueView: View {
     @State private var isMusicAppClosed = false
     /// Hold mode: requests queue but nothing plays.
     @State private var isHeld = false
+    /// Light/Dark, for the glyph drawn on the now-playing row's success wash.
+    @Environment(\.colorScheme) private var colorScheme
 
     /// Nothing playing, queued, or waiting for approval.
     private var isQueueEmpty: Bool {
@@ -64,9 +66,10 @@ struct SongRequestQueueView: View {
         VStack(alignment: .leading, spacing: DSSpace.s6) {
             // Header
             HStack {
-                Text("Song Request Queue")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
+                // `.cardTitle()` is 13pt semibold with the header trait, the
+                // same size as before, so the card's height holds.
+                Text("Song request queue")
+                    .cardTitle()
 
                 Spacer()
 
@@ -108,10 +111,14 @@ struct SongRequestQueueView: View {
             }
 
             // Upcoming excludes the playing request and requests awaiting approval.
-            Text("Up next · \(items.count)")
-                .sectionEyebrow()
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("songRequestQueue.upNext")
+            // Hidden when the queue is empty: the empty state already says so,
+            // and "Up next · 0" above it only repeated the point.
+            if !isQueueEmpty {
+                Text("Up next · \(items.count)")
+                    .sectionEyebrow()
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("songRequestQueue.upNext")
+            }
 
             if isQueueEmpty {
                 emptyState
@@ -169,12 +176,14 @@ struct SongRequestQueueView: View {
 
             VStack(alignment: .leading, spacing: DSSpace.s0) {
                 HStack(spacing: DSSpace.s1h) {
+                    // Glyph on its own success wash: the Light-mode glyph
+                    // variant keeps it at contrast.
                     Image(systemName: "waveform")
                         .font(.system(size: DSFont.Size.xs))
-                        .foregroundStyle(DSColor.success)
+                        .foregroundStyle(DSColor.glyph(for: DSColor.success, in: colorScheme))
                     // Primary, not the success tint: green text on the green
                     // wash is too faint to read. The glyph carries the accent.
-                    Text("Now Playing")
+                    Text(SongRequestStrings.nowPlaying)
                         .font(.system(size: DSFont.Size.xs, weight: .semibold))
                         .foregroundStyle(.primary)
                 }
@@ -204,9 +213,13 @@ struct SongRequestQueueView: View {
     /// green Approve and a plain Decline. Only shown in approval mode.
     private var pendingSection: some View {
         VStack(alignment: .leading, spacing: DSSpace.s1) {
-            Text("Waiting for approval (\(pending.count))")
+            // Same words as the Request Queue window and the tray menu. Kept at
+            // the xs size so the card doesn't grow; secondary rather than the
+            // warning tint, because the rows' wash already marks the state.
+            Text(SongRequestStrings.needsApprovalTitle(count: pending.count))
                 .font(.system(size: DSFont.Size.xs, weight: .semibold))
-                .foregroundStyle(DSColor.warning)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
 
             ForEach(pending, id: \.id) { item in
                 ViewThatFits(in: .horizontal) {
@@ -271,9 +284,9 @@ struct SongRequestQueueView: View {
                     refreshState()
                 },
                 accessibilityLabel: "Decline \(item.title)",
-                accessibilityIdentifier: "songRequestQueue.decline"
+                accessibilityIdentifier: "songRequestQueue.decline",
+                helpText: "Decline request"
             )
-            .help("Decline request")
         }
         .fixedSize(horizontal: true, vertical: false)
     }
@@ -314,9 +327,9 @@ struct SongRequestQueueView: View {
                         systemImage: "xmark",
                         action: { remove(item) },
                         accessibilityLabel: "Remove \(item.title) from queue",
-                        accessibilityIdentifier: "songRequestQueue.remove"
+                        accessibilityIdentifier: "songRequestQueue.remove",
+                        helpText: "Remove from queue"
                     )
-                    .help("Remove from queue")
                 }
                 .padding(.vertical, DSSpace.s1)
                 .padding(.horizontal, DSSpace.s2)
@@ -349,7 +362,7 @@ struct SongRequestQueueView: View {
                 .font(.system(size: DSFont.Size.x2xl))
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
-            Text("No song requests yet")
+            Text(SongRequestStrings.emptyTitle)
                 .font(.system(size: DSFont.Size.body))
                 .foregroundStyle(.secondary)
             // `LocalizedStringKey`, not `String`, so the `!sr` code span renders.
@@ -374,7 +387,7 @@ struct SongRequestQueueView: View {
             if nowPlaying != nil {
                 AsyncActionButton(
                     title: "Skip",
-                    systemImage: "forward.fill",
+                    systemImage: "forward.end.fill",
                     size: .regular,
                     labelSize: DSFont.Size.sm,
                     showsSuccess: false,
@@ -410,11 +423,11 @@ struct SongRequestQueueView: View {
             .help("Clear the queue and WolfWave Requests playlist. Songs stay in your Apple Music library.")
             .accessibilityIdentifier("songRequestQueue.clearRequests")
             .confirmationDialog(
-                "Clear the queue and request playlist?",
+                SongRequestStrings.clearConfirmationTitle,
                 isPresented: $showingClearConfirm,
                 titleVisibility: .visible
             ) {
-                Button("Clear Requests", role: .destructive) {
+                Button(SongRequestStrings.clearConfirmationAction, role: .destructive) {
                     Task {
                         guard let service else { return }
                         isClearingRequests = true
@@ -428,25 +441,21 @@ struct SongRequestQueueView: View {
                 Button("Cancel", role: .cancel) {}
                     .accessibilityIdentifier("songRequestQueue.cancelClear")
             } message: {
-                Text(isQueueEmpty
-                    ? "This empties WolfWave Requests, including its shared playlist link. "
-                        + "Music keeps playing, and songs stay in your Apple Music library."
-                    : "This clears queued, pending, and playing requests, stops Music playback, "
-                        + "and empties WolfWave Requests, including its shared playlist link. "
-                        + "Songs stay in your Apple Music library.")
+                Text(SongRequestStrings.clearConfirmationMessage(isQueueEmpty: isQueueEmpty))
             }
 
             Spacer()
 
             // Icon-only and in this existing row, so the card's height (and
-            // everything below it) doesn't move.
+            // everything below it) doesn't move. The pop-out glyph (two stacked
+            // windows) says "opens elsewhere"; the tooltip names the window.
             DSIconButton(
-                systemImage: "macwindow",
+                systemImage: "rectangle.on.rectangle",
                 action: { appDelegate?.openRequestQueue() },
                 accessibilityLabel: "Open the Request Queue window",
-                accessibilityIdentifier: "songRequestQueue.openWindow"
+                accessibilityIdentifier: "songRequestQueue.openWindow",
+                helpText: "Open the Request Queue in its own window you can keep on top while you stream"
             )
-            .help("Open in a window you can keep on top while you stream")
         }
         .disabled(isClearingRequests)
     }

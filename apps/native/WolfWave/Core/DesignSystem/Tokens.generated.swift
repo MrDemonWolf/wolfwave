@@ -64,6 +64,8 @@ nonisolated enum DSColor {
     static let partnerDiscordControl = Color(red: 0.306, green: 0.314, blue: 0.345)
     static let partnerAppleMusicStart = Color(red: 1.000, green: 0.365, blue: 0.545)
     static let partnerAppleMusicEnd = Color(red: 0.980, green: 0.137, blue: 0.231)
+    static let partnerAppleMusicCtaStart = Color(red: 0.878, green: 0.082, blue: 0.227)
+    static let partnerAppleMusicCtaEnd = Color(red: 0.769, green: 0.063, blue: 0.184)
     static let partnerAppleMusicSurfaceStart = Color(red: 0.980, green: 0.361, blue: 0.459)
     static let partnerAppleMusicSurfaceEnd = Color(red: 0.980, green: 0.141, blue: 0.231)
     static let partnerAppleMusicPulseStart = Color(red: 0.988, green: 0.278, blue: 0.451)
@@ -130,6 +132,8 @@ nonisolated enum DSColor {
             (name: "partnerDiscordControl", hex: "#4E5058", color: partnerDiscordControl),
             (name: "partnerAppleMusicStart", hex: "#FF5D8B", color: partnerAppleMusicStart),
             (name: "partnerAppleMusicEnd", hex: "#FA233B", color: partnerAppleMusicEnd),
+            (name: "partnerAppleMusicCtaStart", hex: "#E0153A", color: partnerAppleMusicCtaStart),
+            (name: "partnerAppleMusicCtaEnd", hex: "#C4102F", color: partnerAppleMusicCtaEnd),
             (name: "partnerAppleMusicSurfaceStart", hex: "#FA5C75", color: partnerAppleMusicSurfaceStart),
             (name: "partnerAppleMusicSurfaceEnd", hex: "#FA243B", color: partnerAppleMusicSurfaceEnd),
             (name: "partnerAppleMusicPulseStart", hex: "#FC4773", color: partnerAppleMusicPulseStart),

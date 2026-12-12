@@ -41,7 +41,8 @@ CopyableURLRow(
 |---|---|---|
 | `label` | `String?` | Leading label (e.g. "Local Address"). `nil` leads straight into the URL. |
 | `url` | `String` | Real URL - copied + handed to `trailing` verbatim; the displayed text is masked first. |
-| `subtitle` | `String?` | Helper line under the URL (e.g. "Use this for two-PC setups."). |
+| `subtitle` | `String?` | Helper line under the URL (e.g. "Use this for two-PC setups."). Rendered as a `HintRow`: 11pt `.secondary`, wraps. |
+| `subtitleSymbol` | `String?` | SF Symbol leading the subtitle. `nil` keeps `HintRow`'s `info.circle.fill`; pass `exclamationmark.triangle.fill` for a security caveat (the network rows' unencrypted-token note). |
 | `isStreamerMode` | `Bool` | Drives the mask, the badge, and the disabled state. Pass `@AppStorage` streamer-mode flag. |
 | `actionsDisabled` | `Bool` | Extra disable gate beyond Streamer Mode (e.g. server stopped). Default `false`. |
 | `actionsDisabledReason` | `String?` | Why `actionsDisabled` is on (e.g. "Turn on Stream Widgets to copy."). Becomes the tooltip and VoiceOver hint. Streamer Mode always shows its own fixed "Turn off Streamer Mode to copy." instead. |
@@ -52,9 +53,11 @@ CopyableURLRow(
 | `trailing` | `@ViewBuilder () -> Trailing` | Optional accessory after the copy button (e.g. `OpenInBrowserButton`). Defaults to `EmptyView`. |
 
 ## Tokens used
-- `DSFont.Size.sm` (11) - label / `DSFont.Size.body` (12) monospaced URL / `DSFont.Size.xs` (10) subtitle
+- `DSFont.Size.sm` (11) - label / `DSFont.Size.body` (12) monospaced URL / subtitle via `HintRow` (`DSFont.Size.sm`, `.secondary`)
 - `DSSpace.s2` (8) - row + label + trailing-button gaps
 - `DSSpace.s0` (2) - vertical rhythm inside the text column
+- `DSSpace.s1` (4) - extra gap above the subtitle hint
+- `DSSpace.s3` (10) - gap between the text column and the actions when stacked
 - `DSDimension.Settings.inlineActionsMinWidth` (480) - minimum width for inline actions; narrower rows stack through `ViewThatFits`
 - Delegates the copy affordance to `CopyButton` and masking to `StreamerMode.mask(_:style:.url:)`
 
@@ -64,10 +67,19 @@ graph LR
   Row[HStack] --> Col[VStack - leading]
   Col --> LabelRow[Label + StreamerModeBadge - when masked]
   Col --> URL[Text - masked monospaced, textSelection]
-  Col --> Sub[Subtitle - xs tertiary, optional]
+  Col --> Sub[HintRow - sm secondary + symbol, optional]
   Row --> Spacer
   Row --> Trail[HStack: CopyButton + trailing accessory]
 ```
+
+Below `inlineActionsMinWidth` the `ViewThatFits` falls back to a `VStack`
+(text column over actions) framed `maxWidth: .infinity, alignment: .leading`,
+so the stacked row keeps the card's left edge instead of centring.
+
+While `actionsDisabled` is on, the URL text drops from `.primary` to
+`.secondary`, so the row reads as inactive before the pointer reaches the
+tooltip. Streamer Mode alone does not dim the URL: the mask and the badge
+already say why.
 
 ## Accessibility
 - The copy button carries its own VoiceOver label + value (via `CopyButton`); the URL `Text` is selectable.
@@ -75,6 +87,7 @@ graph LR
 - Copy + trailing actions are disabled together when `actionsDisabled || isStreamerMode`, so a masked URL can never be copied.
 - The disabled copy / trailing group carries `.help` with the reason ("Turn off Streamer Mode to copy." or `actionsDisabledReason`), and the same text goes to `CopyButton(disabledHint:)` so VoiceOver reads it on the button itself. A greyed-out button explains itself.
 - Color is not the sole signal - the badge text and mask placeholder ("hidden (streamer mode)") both spell out the state.
+- The subtitle is never fainter than `.secondary`, so a security caveat reads at the same contrast as the rest of the helper text. Its leading symbol is decorative (`HintRow` hides it from VoiceOver).
 
 ## Do / Don't
 - ✅ Use for any URL/endpoint a streamer might copy (WebSocket, widget webpage, network address).
@@ -82,13 +95,15 @@ graph LR
 - ✅ Put extra trailing controls (open-in-browser) in the `trailing` slot, passing them the same `actionsDisabled || isStreamerMode` disabled state.
 - ❌ Don't use it for secret tokens that should stay in a `SecureField` - this row always renders the value (masked) as selectable text.
 - ❌ Don't wrap the URL in your own `StreamerMode.mask` before passing it - the row masks internally.
+- ❌ Don't restyle the subtitle smaller or `.tertiary`. Use `subtitleSymbol` to mark a caveat instead.
 
 ## Example
 ```swift
 CopyableURLRow(
     label: "Network Address",
     url: networkConnectionURL,
-    subtitle: "Use this for two-PC setups.",
+    subtitle: "For an overlay on a second PC, on the same network.",
+    subtitleSymbol: "exclamationmark.triangle.fill",
     isStreamerMode: streamerMode,
     actionsDisabled: !websocketEnabled,
     actionsDisabledReason: "Turn on Stream Widgets to copy.",

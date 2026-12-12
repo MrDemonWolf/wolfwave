@@ -70,19 +70,25 @@ extension DebugComponentGalleryCard {
 
         GalleryEntry(typeName: "ViewModifiers", width: GalleryWidth.wide) {
             VStack(alignment: .leading, spacing: DSSpace.s5) {
-                // The type ramp, top to bottom: 22 → 17 → 11 headings + body + caption.
+                // The type ramp, top to bottom: 22 → 17 → 13 → 11 headings + body + caption.
                 Text("Standalone Title (H1)")
                     .paneTitle()
                 Text("Section Header (H2)")
                     .sectionHeader()
+                VStack(alignment: .leading, spacing: DSSpace.s0) {
+                    Text("Card title")
+                        .cardTitle()
+                    Text("Card caption: one line on what the card controls.")
+                        .cardCaption()
+                }
                 Text("In-card eyebrow (H3)")
                     .sectionEyebrow()
 
                 VStack(alignment: .leading, spacing: DSSpace.s2) {
                     Text("Card with .cardStyle()")
-                        .sectionHeader()
+                        .cardTitle()
                     Text("Opaque surface, internal padding, rounded corners.")
-                        .fieldSubtitle()
+                        .cardCaption()
                     Text("Caption / footnote level.")
                         .captionText()
                 }

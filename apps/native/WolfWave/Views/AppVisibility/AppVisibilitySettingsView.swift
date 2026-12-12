@@ -179,7 +179,8 @@ struct AppVisibilitySettingsView: View {
     }
 
     /// Native radio group for where WolfWave lives. "Dock Only" disables itself
-    /// while Launch at Login is on so the app is always reachable.
+    /// while Launch at Login is on so the app is always reachable, with a
+    /// persistent secondary caption under the radios saying why.
     private var displayModeGroup: some View {
         VStack(alignment: .leading, spacing: DSSpace.s2) {
             Text("Display mode")
@@ -213,12 +214,15 @@ struct AppVisibilitySettingsView: View {
             .accessibilityLabel("Display Mode")
             .accessibilityIdentifier("dockVisibilityPicker")
 
+            // A standing explanation for the disabled radio, not an alert, so it
+            // is a plain caption. Callouts stay for the login-item error and
+            // approval states, which ask the user to act.
             if launchAtLogin && dockVisibility != AppConstants.DockVisibility.dockOnly {
-                CalloutBanner(
+                Text(
                     "\"Dock Only\" is unavailable while Launch at Login is on. "
-                        + "The menu bar icon must always be reachable.",
-                    style: .info
+                        + "The menu bar icon must always be reachable."
                 )
+                .fieldSubtitle()
             }
         }
     }

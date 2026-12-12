@@ -54,8 +54,8 @@ struct StreamDeckPaneStatusTests {
             controlEnabled: false, serverEnabled: true, serverState: .listening)
 
         #expect(status.text == "Commands off")
-        #expect(status.color == DSColor.warning)
-        #expect(status.symbol == StatusChip.StateGlyph.starting)
+        #expect(status.color == DSColor.neutral)
+        #expect(status.symbol == StatusChip.StateGlyph.off)
     }
 
     @Test("Listening with commands on reads Ready")

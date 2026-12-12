@@ -25,7 +25,7 @@ CalloutBanner("The connection is off.", title: "Stream Deck", style: .warning) {
 | `style` | `Style` | `.warning` | `.info` / `.success` / `.warning` / `.error` / `.neutral`. Drives the tint and default icon. |
 | `systemImage` | `String?` | `nil` | Overrides the style's default SF Symbol (e.g. `"hammer.fill"`). |
 | `strokeVisible` | `Bool` | `false` | Overlays a 1pt stroke at 25% tint. Reserved for high-attention areas (Debug tab). |
-| `actions` | `@ViewBuilder () -> some View` | none | Trailing builder (second init). The buttons that fix or act on the callout, drawn **inside** the box under the message, on its text column, in an `HStack` at `.small` control size. Callers pick each button's style; use `.borderedProminent` for the one obvious fix. Stored type-erased so `CalloutBanner` stays non-generic and `CalloutBanner.Style` keeps working. |
+| `actions` | `@ViewBuilder () -> some View` | none | Trailing builder (second init). The buttons that fix or act on the callout, drawn **inside** the box under the message, on its text column, in an `HStack` at `.small` control size. Callers pick each button's style within the house rule in [Action buttons](#action-buttons): one accent `.borderedProminent` for the single fix, everything else `.bordered`. Stored type-erased so `CalloutBanner` stays non-generic and `CalloutBanner.Style` keeps working. |
 
 ### Style maps to tint plus icon
 
@@ -76,11 +76,26 @@ graph LR
 - Icon contrast: in light appearance the icon uses the darker `glyph…Light` token so it stays above 3:1 on the wash. The message is `.secondary`, never `.tertiary`.
 - Dynamic Type: the message uses `.fixedSize(horizontal: false, vertical: true)` so it wraps cleanly.
 
+## Action buttons
+
+House rule for the `actions` slot, so every callout's buttons read the same:
+
+| Button | Style | Tint |
+|---|---|---|
+| The single fix (Reconnect, Open System Settings, Retry) | `.borderedProminent` | none: the system accent |
+| Everything else (Learn More, Dismiss, a second option) | `.bordered` | none |
+
+- At most **one** `.borderedProminent` per callout, and only when there is one obvious fix. With no single fix, every button is `.bordered`.
+- Never `.tint(...)` an action with a semantic colour (`DSColor.warning`, `.orange`, `DSColor.error`). The box's wash and icon already carry the state; a semantic fill makes the button read as a second status, and a white label on a bright amber or green fill fails contrast. Semantic colour marks state, never action emphasis.
+- A destructive action stays `.bordered` with `role: .destructive` (or `DestructiveButton`), so the red lives on the label, not as a fill.
+
 ## Do / Don't
 - ✅ Pick the `style` that matches the meaning: `.info` for tips, `.warning` for caution, `.error` for destructive, `.success` for confirmation, `.neutral` for a muted note.
 - ✅ Use `title:` for a short bold lead line; keep the body to one idea.
 - ✅ Reach for `CalloutBanner` before drawing your own tinted callout chrome.
 - ✅ Put the button that fixes the callout in its `actions` slot. It sits inside the box on the text column (see `MusicPermissionBanner`, the Stream Deck "connection is off" callout).
+- ✅ Give the single fix the accent `.borderedProminent`; keep the rest `.bordered`.
+- ❌ Don't fill an action with a semantic tint (an orange prominent "Reconnect" on a warning callout). See [Action buttons](#action-buttons).
 - ❌ Don't render a fix button as a loose sibling under the banner. It floats on its own left edge and gap and reads as unrelated (the rule was reversed on 2026-10-26).
 - ❌ Don't use it when no tint or background is needed. Use `HintRow` for a plain footnote tip.
 - ❌ Don't set `strokeVisible: true` for routine callouts. Reserve the stroke for high-attention surfaces.

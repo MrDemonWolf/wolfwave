@@ -73,9 +73,6 @@ struct ErrorCallout: View {
         }
     }
 
-    /// Tint for the primary button, matching the banner's severity.
-    private var tint: Color { style.tint }
-
     /// Resolves the primary action against the live countdown.
     ///
     /// Pure and static so the expiry behavior is testable without waiting on a
@@ -192,13 +189,14 @@ struct ErrorCallout: View {
 
     /// Primary action reads as the filled button; the rest stay bordered, which
     /// is the macOS convention for "one obvious next step, other ways out".
+    /// The fill is the system accent, never the banner's semantic tint (the
+    /// callout-banner house rule), so a fix never reads as another alarm.
     /// Laid out by the banner's own action row (spacing, small control size).
     @ViewBuilder
     private var actionRow: some View {
         if let primary = primaryAction {
             Button(primary.label) { onAction(primary) }
                 .buttonStyle(.borderedProminent)
-                .tint(tint)
                 .disabled(primary.isWaiting)
                 .pointerCursor()
                 .accessibilityIdentifier("\(error.accessibilityIdentifier).action.\(primary.id)")

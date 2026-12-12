@@ -12,7 +12,8 @@ import AppKit
 @testable import WolfWave
 
 /// `AsyncActionButton` renders (title, icon, destructive role, disabled), never runs its action at
-/// construction, and pins its width via `stableWidth`.
+/// construction, pins its width via `stableWidth`, and draws tinted `.bordered` labels with the
+/// contrast-safe glyph colour.
 @MainActor
 final class AsyncActionButtonTests: XCTestCase {
 
@@ -92,6 +93,45 @@ final class AsyncActionButtonTests: XCTestCase {
             AsyncActionButton.completionPhase(threw: false, cancelled: false, showsSuccess: false), .idle)
         XCTAssertEqual(
             AsyncActionButton.completionPhase(threw: true, cancelled: false, showsSuccess: true), .idle)
+    }
+
+    // MARK: - Tinted label contrast
+
+    func testBorderedTintedLabelsUseDarkerGlyphInLight() {
+        // A tinted `.bordered` label sits on a wash of its own tint, so in Light
+        // it must use the darker glyph token, not the raw semantic tint.
+        XCTAssertEqual(
+            AsyncActionButton.tintedLabelColor(for: DSColor.warning, style: .bordered, in: .light),
+            DSColor.glyphWarningLight)
+        XCTAssertEqual(
+            AsyncActionButton.tintedLabelColor(for: DSColor.success, style: .bordered, in: .light),
+            DSColor.glyphSuccessLight)
+    }
+
+    func testBorderedTintedLabelsKeepTintInDark() {
+        XCTAssertEqual(
+            AsyncActionButton.tintedLabelColor(for: DSColor.warning, style: .bordered, in: .dark),
+            DSColor.warning)
+        XCTAssertEqual(
+            AsyncActionButton.tintedLabelColor(for: DSColor.success, style: .bordered, in: .dark),
+            DSColor.success)
+    }
+
+    func testProminentAndBorderlessTintedLabelsKeepButtonStyleColour() {
+        // `.borderedProminent` draws on a solid fill and `.borderless` has no
+        // wash, so neither overrides the style's own label colour.
+        XCTAssertNil(
+            AsyncActionButton.tintedLabelColor(for: DSColor.warning, style: .borderedProminent, in: .light))
+        XCTAssertNil(
+            AsyncActionButton.tintedLabelColor(for: DSColor.success, style: .borderless, in: .light))
+    }
+
+    func testRendersTintedBordered() {
+        let view = AsyncActionButton(title: "Hold", systemImage: "pause.fill", tint: DSColor.warning) {}
+            .environment(\.colorScheme, .light)
+        let host = NSHostingView(rootView: view)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(host.fittingSize.width, 0)
     }
 
     // MARK: - Helpers

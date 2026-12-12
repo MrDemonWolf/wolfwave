@@ -110,8 +110,10 @@ struct SoftwareUpdateSettingsView: View {
         if latestVersion != nil {
             return .init(text: "Up to date", color: DSColor.success, symbol: StatusChip.StateGlyph.on)
         }
+        // Neutral, not success: "Auto on" restates the switch below, and green
+        // is reserved for "Up to date" so the two never read alike.
         return updateCheckEnabled
-            ? .init(text: "Auto on", color: DSColor.success, symbol: StatusChip.StateGlyph.on)
+            ? .init(text: "Auto on", color: DSColor.neutral, symbol: StatusChip.StateGlyph.on)
             : .init(text: "Auto off", color: DSColor.neutral, symbol: StatusChip.StateGlyph.off)
     }
 
@@ -163,7 +165,7 @@ struct SoftwareUpdateSettingsView: View {
             updateStatus
 
             Text("Version \(currentVersion)")
-                .font(.system(size: DSFont.Size.base, weight: .semibold))
+                .cardTitle()
 
             CalloutBanner(
                 "Use Homebrew to check for and install updates.",
@@ -205,7 +207,7 @@ struct SoftwareUpdateSettingsView: View {
             HStack(alignment: .center, spacing: DSSpace.s4) {
                 VStack(alignment: .leading, spacing: DSSpace.s1) {
                     Text("Version \(currentVersion)")
-                        .font(.system(size: DSFont.Size.base, weight: .semibold))
+                        .cardTitle()
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
 
@@ -233,11 +235,12 @@ struct SoftwareUpdateSettingsView: View {
                             .frame(width: 14, height: 14)
                     } else {
                         Text("Check Now")
-                            .font(.system(size: DSFont.Size.body, weight: .medium))
                     }
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                // Regular, like the pane's other buttons; the system font
+                // for the control size is the label's size.
+                .controlSize(.regular)
                 .disabled(isCheckingForUpdates)
                 .pointerCursor()
                 .accessibilityLabel("Check for updates now")
@@ -266,10 +269,11 @@ struct SoftwareUpdateSettingsView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: DSSpace.s2) {
-                Text("Update Channel")
-                    .font(.system(size: DSFont.Size.body, weight: .medium))
+                // Same 13pt medium as the "Check automatically" row title below.
+                Text("Update channel")
+                    .font(.system(size: DSFont.Size.base, weight: .medium))
 
-                Picker("Update Channel", selection: channelBinding) {
+                Picker("Update channel", selection: channelBinding) {
                     Text("Stable").tag(UpdateChannel.stable)
                     Text("Nightly (dev)").tag(UpdateChannel.nightly)
                 }
@@ -301,7 +305,6 @@ struct SoftwareUpdateSettingsView: View {
                         appDelegate?.sparkleUpdater?.automaticCheckEnabled = newValue
                     }
                 ),
-                accessibilityLabel: "Check for updates automatically",
                 accessibilityIdentifier: "updateCheckToggle",
                 accessibilityHint: "Enables periodic background checks for new versions"
             )

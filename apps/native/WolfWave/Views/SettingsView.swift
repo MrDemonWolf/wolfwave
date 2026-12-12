@@ -90,20 +90,23 @@ struct SettingsView: View {
         }
 
         /// SF Symbol name for the sidebar icon (used as fallback when no brand icon exists).
+        ///
+        /// Outline symbols only, so no row reads heavier than its neighbors, and
+        /// one gear (General): Advanced uses sliders so the two never look alike.
         var systemIcon: String {
             switch self {
             case .general: return "gear"
             case .songRequests: return "music.note.list"
             case .websocket: return "tv.badge.wifi"
-            case .streamDeck: return "square.grid.3x3.fill"
+            case .streamDeck: return "square.grid.3x3"
             case .historyStats: return "chart.bar.xaxis"
             case .twitchIntegration: return "message.badge.waveform"
             case .discord: return "headphones"
             case .softwareUpdate: return "arrow.down.circle"
-            case .advanced: return "gearshape.2"
+            case .advanced: return "slider.horizontal.3"
             case .about: return "info.circle"
             #if DEBUG
-            case .debug: return "ladybug.fill"
+            case .debug: return "ladybug"
             #endif
             }
         }

@@ -78,8 +78,11 @@ struct AsyncActionButton: View {
     /// a view-model teardown flag). Combined with the in-flight disable.
     var isDisabled: Bool = false
 
-    /// Semantic tint for the control (green "approve", orange "hold"). Left nil
-    /// for the neutral bordered look most settings rows use.
+    /// Semantic tint for the control (`DSColor.success` "approve",
+    /// `DSColor.warning` "hold"). Left nil for the neutral bordered look most
+    /// settings rows use. On a `.bordered` button the tint colours the bezel
+    /// wash, and the label is drawn with `DSColor.glyph(for:in:)` so it keeps
+    /// its contrast on that wash in Light appearance.
     var tint: Color?
 
     /// Label point size. `DSFont.Size.body` matches the settings panes;
@@ -116,6 +119,8 @@ struct AsyncActionButton: View {
 
     /// Gates the label cross-fade; under Reduce Motion the swap is instant.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Picks the darker Light-appearance glyph for a tinted `.bordered` label.
+    @Environment(\.colorScheme) private var colorScheme
 
     // MARK: - Body
 
@@ -197,16 +202,18 @@ struct AsyncActionButton: View {
             .accessibilityHidden(true)
     }
 
-    /// Destructive labels carry the red themselves. A tinted control lets the
-    /// button style colour its own label, so we stay out of the way there.
+    /// Destructive labels carry the red themselves. A tinted `.bordered` label
+    /// sits on a wash of its own tint, so it takes the contrast-safe glyph
+    /// colour; other tinted styles let the button style colour the label.
     private var labelStyle: AnyShapeStyle {
         if role == .destructive {
-            AnyShapeStyle(DSColor.error)
-        } else if tint != nil {
-            AnyShapeStyle(.tint)
-        } else {
-            AnyShapeStyle(.primary)
+            return AnyShapeStyle(DSColor.error)
         }
+        guard let tint else { return AnyShapeStyle(.primary) }
+        if let glyph = Self.tintedLabelColor(for: tint, style: style, in: colorScheme) {
+            return AnyShapeStyle(glyph)
+        }
+        return AnyShapeStyle(.tint)
     }
 
     /// VoiceOver value for the phase. The label stays `title` throughout, so
@@ -251,6 +258,25 @@ struct AsyncActionButton: View {
             guard runID == id else { return }
             phase = .idle
         }
+    }
+
+    /// The label colour for a tinted button, or `nil` to let the button style
+    /// colour the label with `.tint`.
+    ///
+    /// A `.bordered` button fills its bezel with a light wash of `tint`, so the
+    /// label is a glyph on its own wash: in Light appearance the bright semantic
+    /// tints read near 2:1 there, and `DSColor.glyph(for:in:)` swaps in the
+    /// darker `glyph…Light` token. `.borderedProminent` draws white on a solid
+    /// fill and `.borderless` has no wash, so both keep `.tint` (`nil`).
+    ///
+    /// - Parameters:
+    ///   - tint: The caller's semantic tint.
+    ///   - style: The button's visual treatment.
+    ///   - colorScheme: The current appearance.
+    /// - Returns: The glyph colour for `.bordered`, otherwise `nil`.
+    static func tintedLabelColor(for tint: Color, style: Style, in colorScheme: ColorScheme) -> Color? {
+        guard style == .bordered else { return nil }
+        return DSColor.glyph(for: tint, in: colorScheme)
     }
 
     /// The phase a finished action lands in. Only an uncancelled, non-throwing
@@ -316,6 +342,12 @@ private struct AsyncActionButtonStyleModifier: ViewModifier {
             throw CocoaError(.fileNoSuchFile)
         }
         AsyncActionButton(title: "Blocked", isDisabled: true) {}
+        AsyncActionButton(title: "Hold", systemImage: "pause.fill", tint: DSColor.warning) {
+            try await Task.sleep(for: .seconds(1))
+        }
+        AsyncActionButton(title: "Approve", systemImage: "checkmark", tint: DSColor.success) {
+            try await Task.sleep(for: .seconds(1))
+        }
     }
     .padding()
     .frame(width: 320)

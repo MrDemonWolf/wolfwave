@@ -27,7 +27,8 @@ Severity maps to the banner style in one place: `.error` → `.error`, `.warning
 
 ## Tokens used
 - Action-row placement, gap, and `.small` control size come from `CalloutBanner`'s `actions` slot (`DSSpace.s2` above the row and between buttons)
-- Tint comes from `CalloutBanner.Style` → `DSColor.error` / `.warning` / `.info`
+- Banner tint comes from `CalloutBanner.Style` → `DSColor.error` / `.warning` / `.info`
+- The primary button fills with the system accent, not the severity tint (the `callout-banner.md` action-button house rule)
 - Corner radius and padding are inherited from `CalloutBanner`
 
 ## Anatomy
@@ -35,7 +36,7 @@ Severity maps to the banner style in one place: `.error` → `.error`, `.warning
 graph TD
   Root[ErrorCallout] --> Banner[CalloutBanner: title + message, severity tint]
   Banner --> Actions[actions slot: HStack s2, small controls, inside the box]
-  Actions --> Primary[Button .borderedProminent, tinted to severity]
+  Actions --> Primary[Button .borderedProminent, system accent fill]
   Actions --> Secondary[Button .bordered, repeated]
 ```
 

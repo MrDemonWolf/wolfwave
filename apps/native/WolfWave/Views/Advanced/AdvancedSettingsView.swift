@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 ///
 /// Cards, top to bottom: rerun the setup wizard, log diagnostics (export /
 /// copy / reveal / clear), artwork cache (size + clear), opt-in MetricKit
-/// "Share Diagnostics" card, settings backup (export / import), and the Danger
+/// "On-device diagnostics" card, settings backup (export / import), and the Danger
 /// Zone, which holds only the full erase-and-reset. Clearing logs and the
 /// artwork cache are routine upkeep, so they live in their own cards.
 ///
@@ -206,18 +206,17 @@ struct AdvancedSettingsView: View {
             VStack(alignment: .leading, spacing: DSSpace.s1) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Diagnostics")
-                        .font(.system(size: DSFont.Size.base, weight: .semibold))
+                        .cardTitle()
                     Spacer()
                     Text("\(logSizeText) · \(logLineCountText)")
-                        .font(.system(size: DSFont.Size.sm, design: .monospaced))
+                        .font(.system(size: DSFont.Size.sm))
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("Log file size \(logSizeText), \(logLineCountText)")
                 }
 
                 Text("Export logs, copy them, reveal the file in Finder, or clear it.")
-                    .font(.system(size: DSFont.Size.body))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .cardCaption()
             }
 
             // Uniform 2-up action grid keeps the read actions visually quiet
@@ -248,8 +247,9 @@ struct AdvancedSettingsView: View {
                     // Routine upkeep that asks before it acts, so it sits with
                     // the other log actions. The Danger Zone is reserved for
                     // the full wipe.
+                    // The ellipsis says a confirmation follows (HIG).
                     ActionGridButton(
-                        title: "Clear Logs",
+                        title: "Clear Logs…",
                         systemImage: "trash",
                         action: { showingClearLogsAlert = true },
                         accessibilityIdentifier: "clearLogsButton"
@@ -282,13 +282,11 @@ struct AdvancedSettingsView: View {
         // height for a single rarely-used action.
         HStack(alignment: .center, spacing: DSSpace.s4) {
             VStack(alignment: .leading, spacing: DSSpace.s1) {
-                Text("Setup Wizard")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+                Text("Setup wizard")
+                    .cardTitle()
 
                 Text("Walk through the setup steps again to review your connections.")
-                    .font(.system(size: DSFont.Size.body))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .cardCaption()
             }
 
             Spacer(minLength: DSSpace.s2)
@@ -312,17 +310,18 @@ struct AdvancedSettingsView: View {
         // Same one-row shape as Setup Wizard: description left, action right.
         HStack(alignment: .center, spacing: DSSpace.s4) {
             VStack(alignment: .leading, spacing: DSSpace.s1) {
-                Text("Artwork Cache")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+                Text("Artwork cache")
+                    .cardTitle()
 
                 Text("Saved album art links so tracks don't reload every launch.")
-                    .font(.system(size: DSFont.Size.body))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .cardCaption()
 
+                // `.secondary`, not `.tertiary`: these numbers are information,
+                // and tertiary at 11pt fails contrast on the card surface.
                 Text(artworkStatsText)
-                    .font(.system(size: DSFont.Size.sm, design: .monospaced))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: DSFont.Size.sm))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
                     .accessibilityLabel("Artwork cache: \(artworkStatsText)")
             }
 
@@ -382,20 +381,17 @@ struct AdvancedSettingsView: View {
     private var backupCard: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
             VStack(alignment: .leading, spacing: DSSpace.s1) {
-                Text("Back Up Settings")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+                Text("Back up settings")
+                    .cardTitle()
 
                 Text("Save your preferences to a file, or restore them on another Mac. Accounts and permissions aren't included, so after importing you'll reconnect Twitch and re-grant access like Apple Music control.")
-                    .font(.system(size: DSFont.Size.body))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .cardCaption()
             }
 
             ToggleSettingRow(
                 title: "Sync with iCloud",
                 subtitle: iCloudSyncSubtitle,
                 isOn: $iCloudSettingsSyncEnabled,
-                accessibilityLabel: "Sync settings with iCloud",
                 accessibilityIdentifier: "iCloudSettingsSyncToggle",
                 onChange: { enabled in
                     NotificationCenter.default.postEnabled(

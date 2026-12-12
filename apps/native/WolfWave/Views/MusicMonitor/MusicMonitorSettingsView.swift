@@ -75,6 +75,9 @@ struct MusicMonitorSettingsView: View {
     @State private var twitchConnected = false
     @State private var twitchChannel: String?
     @State private var discordState: DiscordRPCService.ConnectionState = .disconnected
+    /// Why the last Discord connect attempt failed; the dashboard row names it
+    /// the way the Discord pane does.
+    @State private var discordFailure: DiscordRPCService.ConnectionFailure = .none
     @State private var serverState: WebSocketServerService.ServerState = .stopped
 
     // MARK: - Inputs
@@ -87,75 +90,83 @@ struct MusicMonitorSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppConstants.SettingsUI.sectionSpacing) {
-
-            if permissionState == .denied || showPermissionRecovery {
-                PermissionDeniedBanner(
-                    onOpenSystemSettings: { MusicPermissionChecker.openAutomationSettings() },
-                    onTryAgain: refreshPermission,
-                    onShowInstructions: { showInstructionSheet = true }
+            // Header, permission banner, and Sync Music card sit at the same
+            // header-to-card gap as "Integrations" below.
+            VStack(alignment: .leading, spacing: DSSpace.s3) {
+                // The music block's H2, a peer of "Integrations" below, so General
+                // reads as sibling sections instead of opening on an unlabeled card.
+                SectionHeaderWithStatus(
+                    title: "Music",
+                    subtitle: "Sync Apple Music and see what's playing.",
+                    prominence: .section
                 )
-            }
 
-            // Master toggle + permission row
-            VStack(alignment: .leading, spacing: 0) {
-                ToggleSettingRow(
-                    title: "Sync Music",
-                    subtitle: "When this is on, your Apple Music shows up in chat, on Discord, and in your stream.",
-                    isOn: $trackingEnabled,
-                    accessibilityLabel: "Toggle Sync Music",
-                    accessibilityIdentifier: "musicTrackingToggle",
-                    onChange: { newValue in
-                        notifyTrackingSettingChanged(enabled: newValue)
-                    }
-                )
-                .padding(AppConstants.SettingsUI.cardPadding)
-
-                // When access is denied the recovery card above already owns the
-                // explanation + CTA, so hide this row to avoid repeating it.
-                // Granted/unknown keep it inline (status + in-context Allow).
-                if permissionState != .denied {
-                    Divider().padding(.horizontal, AppConstants.SettingsUI.cardPadding)
-
-                    permissionStatusRow
-                        .padding(AppConstants.SettingsUI.cardPadding)
-                }
-            }
-            .cardStyleUnpadded()
-
-            // Hero now-playing
-            VStack(alignment: .leading, spacing: DSSpace.s2) {
-                Text("Live from Apple Music")
-                    .sectionEyebrow()
-                    .accessibilityAddTraits(.isHeader)
-
-                if permissionState == .denied {
-                    PermissionPausedNowPlayingCard()
-                } else {
-                    NowPlayingHeroCard(
-                        track: currentTrack,
-                        artist: currentArtist,
-                        album: currentAlbum,
-                        artworkURL: currentArtworkURL,
-                        trackingEnabled: trackingEnabled,
-                        isPaused: currentIsPaused,
-                        // Read at render time. The card only re-renders when the
-                        // track changes, and Music quitting drives the track to
-                        // nil, so the flag is evaluated exactly when it matters.
-                        musicNotRunning: currentTrack == nil && !MusicProcess.isRunning,
-                        onOpenMusic: { Task { await MusicPermissionChecker.ensureMusicRunning() } }
+                if permissionState == .denied || showPermissionRecovery {
+                    PermissionDeniedBanner(
+                        onOpenSystemSettings: { MusicPermissionChecker.openAutomationSettings() },
+                        onTryAgain: refreshPermission,
+                        onShowInstructions: { showInstructionSheet = true }
                     )
                 }
+
+                // Master toggle + permission row
+                VStack(alignment: .leading, spacing: 0) {
+                    ToggleSettingRow(
+                        title: "Sync Music",
+                        subtitle: "When this is on, your Apple Music shows up in chat, on Discord, and in your stream.",
+                        isOn: $trackingEnabled,
+                        accessibilityIdentifier: "musicTrackingToggle",
+                        onChange: { newValue in
+                            notifyTrackingSettingChanged(enabled: newValue)
+                        }
+                    )
+                    .padding(AppConstants.SettingsUI.cardPadding)
+
+                    // When access is denied the recovery card above already owns the
+                    // explanation + CTA, so hide this row to avoid repeating it.
+                    // Granted/unknown keep it inline (status + in-context Allow).
+                    if permissionState != .denied {
+                        Divider().padding(.horizontal, AppConstants.SettingsUI.cardPadding)
+
+                        permissionStatusRow
+                            .padding(AppConstants.SettingsUI.cardPadding)
+                    }
+                }
+                .cardStyleUnpadded()
             }
 
-            // Integration dashboard
+            // Hero now-playing, under the Music header. Its "Now playing" /
+            // "Paused" eyebrow is the heading, so the card isn't titled twice.
+            if permissionState == .denied {
+                PermissionPausedNowPlayingCard()
+            } else {
+                NowPlayingHeroCard(
+                    track: currentTrack,
+                    artist: currentArtist,
+                    album: currentAlbum,
+                    artworkURL: currentArtworkURL,
+                    trackingEnabled: trackingEnabled,
+                    isPaused: currentIsPaused,
+                    // Read at render time. The card only re-renders when the
+                    // track changes, and Music quitting drives the track to
+                    // nil, so the flag is evaluated exactly when it matters.
+                    musicNotRunning: currentTrack == nil && !MusicProcess.isRunning,
+                    onOpenMusic: { Task { await MusicPermissionChecker.ensureMusicRunning() } }
+                )
+            }
+
+            // Integration dashboard. Sync Music off pauses the Discord and
+            // widget rows, so the dashboard never shows output that isn't sent.
             IntegrationDashboardView(
                 twitchConnected: twitchConnected,
                 twitchChannel: twitchChannel,
                 discordEnabled: discordPresenceEnabled,
                 discordState: discordState,
+                discordFailure: discordFailure,
                 serverState: serverState,
                 widgetURL: WidgetLink.loopback,
                 permissionPaused: permissionState == .denied,
+                trackingEnabled: trackingEnabled,
                 configure: configure
             )
         }
@@ -210,6 +221,8 @@ struct MusicMonitorSettingsView: View {
             withMotionSafeAnimation(.easeInOut(duration: DSMotion.Duration.base), reduceMotion: reduceMotion) {
                 discordState = notification.stateString
                     .flatMap(DiscordRPCService.ConnectionState.init(rawValue:)) ?? .disconnected
+                discordFailure = notification.errorMessage
+                    .flatMap(DiscordRPCService.ConnectionFailure.init(rawValue:)) ?? .none
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .websocketServerStateChanged)) { notification in
@@ -243,46 +256,60 @@ struct MusicMonitorSettingsView: View {
     // MARK: - Permission status row
 
     /// Keep action labels intact; explanatory text and actions stack in narrow panes.
+    ///
+    /// The stacked branch keeps the actions inside the text column (beside the
+    /// icon, under the subtitle), so they share the title's left edge instead
+    /// of sitting under the icon. Mirrors `IntegrationDashboardView`'s rows.
     private var permissionStatusRow: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: DSSpace.s4) {
-                permissionSummary
+                permissionIcon
+                permissionText
                 Spacer(minLength: DSSpace.s2)
                 permissionTrailingControl
                     .fixedSize(horizontal: true, vertical: false)
             }
             .frame(minWidth: permissionSubtitle == nil ? nil : DSDimension.Settings.inlineActionsMinWidth)
 
-            VStack(alignment: .leading, spacing: DSSpace.s3) {
-                permissionSummary
-                permissionTrailingControl
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-        }
-    }
-
-    private var permissionSummary: some View {
-        HStack(spacing: DSSpace.s4) {
-            Image(systemName: permissionIconName)
-                .font(.system(size: DSFont.Size.md, weight: .semibold))
-                .foregroundStyle(permissionIconColor)
-                .frame(width: 20)
-
-            VStack(alignment: .leading, spacing: DSSpace.s0) {
-                Text(permissionTitle)
-                    .font(.system(size: DSFont.Size.base, weight: .medium))
-                if let subtitle = permissionSubtitle {
-                    Text(subtitle)
-                        .font(.system(size: DSFont.Size.sm))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: DSSpace.s4) {
+                permissionIcon
+                VStack(alignment: .leading, spacing: DSSpace.s3) {
+                    permissionText
+                    permissionTrailingControl
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
         }
     }
 
+    /// State glyph for the permission row (music note, or a lock when denied).
+    /// Decorative: the title beside it states the same thing in words.
+    private var permissionIcon: some View {
+        Image(systemName: permissionIconName)
+            .font(.system(size: DSFont.Size.md, weight: .semibold))
+            .foregroundStyle(permissionIconColor)
+            .frame(width: 20)
+            .accessibilityHidden(true)
+    }
+
+    /// Title over the optional subtitle, in `ToggleSettingRow`'s row anatomy.
+    private var permissionText: some View {
+        VStack(alignment: .leading, spacing: DSSpace.s0) {
+            Text(permissionTitle)
+                .font(.system(size: DSFont.Size.base, weight: .medium))
+            if let subtitle = permissionSubtitle {
+                Text(subtitle)
+                    .font(.system(size: DSFont.Size.sm))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     /// Granted: a quiet Recheck. Denied: Open System Settings. Unknown: Allow
-    /// (triggers the system prompt) plus a manual Open Settings fallback.
+    /// (triggers the system prompt) plus a manual Open System Settings link.
+    /// The link is borderless in the accent color, so it reads as clickable
+    /// without competing with the prominent Allow.
     @ViewBuilder
     private var permissionTrailingControl: some View {
         switch permissionState {
@@ -318,13 +345,14 @@ struct MusicMonitorSettingsView: View {
                 .accessibilityHint("Prompts macOS for automation permission so the current track can be read")
                 .accessibilityIdentifier("musicMonitor.allowButton")
 
-                Button("Open Settings") {
+                // The visible title is the accessible name (Label in Name), and
+                // it says the target leaves WolfWave for macOS System Settings.
+                Button("Open System Settings") {
                     MusicPermissionChecker.openAutomationSettings()
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.small)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Open System Settings")
+                .pointerCursor()
                 .accessibilityHint("Opens Privacy and Security to grant Apple Music access manually")
                 .accessibilityIdentifier("musicMonitor.openSettingsButton")
             }
@@ -461,6 +489,7 @@ struct MusicMonitorSettingsView: View {
         twitchConnected = appDelegate.twitchService?.currentlyConnected ?? false
         serverState = appDelegate.websocketServer?.state ?? .stopped
         discordState = appDelegate.discordService?.stateSnapshot ?? .disconnected
+        discordFailure = appDelegate.discordService?.failureSnapshot ?? .none
         let snapshot = await TwitchCredentialStore.shared.loadConnectionSnapshot()
         guard !Task.isCancelled else { return }
         twitchChannel = snapshot?.channelID

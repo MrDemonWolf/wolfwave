@@ -36,13 +36,12 @@ struct DiagnosticsShareCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
             VStack(alignment: .leading, spacing: DSSpace.s1) {
-                Text("Share Diagnostics")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+                // Not "Share": nothing leaves the Mac, as the switch below says.
+                Text("On-device diagnostics")
+                    .cardTitle()
 
                 Text("WolfWave can collect crash and performance diagnostics using Apple's on-device MetricKit.")
-                    .font(.system(size: DSFont.Size.body))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .cardCaption()
             }
 
             ToggleSettingRow(
@@ -66,10 +65,9 @@ struct DiagnosticsShareCardView: View {
                 revealPayloadFolder()
             } label: {
                 Label("Reveal Diagnostics Folder", systemImage: "folder")
-                    .font(.system(size: DSFont.Size.body, weight: .medium))
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .controlSize(.regular)
             .pointerCursor()
             .accessibilityHint("Opens the on-device folder where diagnostic reports are stored")
         }

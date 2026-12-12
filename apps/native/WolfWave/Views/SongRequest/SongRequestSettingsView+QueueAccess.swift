@@ -75,7 +75,8 @@ struct SongRequestQueueConfigCard: View {
         return { SongRequestLimits.rolePickerLabel($0, mode: mode) }
     }
 
-    /// One labelled per-role limit picker row.
+    /// One labelled per-role limit picker row, laid out by `PickerSettingRow`
+    /// so it shares the card's type sizes and left edge.
     ///
     /// `selection` must already resolve to one of `options` (see
     /// `everyoneSelection` / `roleSelection(_:)`).
@@ -87,9 +88,7 @@ struct SongRequestQueueConfigCard: View {
         label: @escaping (Int) -> String = { "\($0)" },
         id: String
     ) -> some View {
-        HStack {
-            Text(title).font(.system(size: DSFont.Size.body))
-            Spacer()
+        PickerSettingRow(title: title) {
             Picker("\(title) queue limit", selection: selection) {
                 ForEach(options, id: \.self) { limit in
                     Text(label(limit)).tag(limit)
@@ -104,28 +103,18 @@ struct SongRequestQueueConfigCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            Text("Queue Settings")
-                .font(.system(size: DSFont.Size.base, weight: .semibold))
+            Text("Queue settings")
+                .cardTitle()
 
             ToggleSettingRow(
                 title: "Fair-Share Ordering",
                 subtitle: "Round-robin so everyone's first request plays before anyone's second. Off = classic first-in, first-out.",
                 isOn: $fairShare,
-                accessibilityLabel: "Fair-share round-robin ordering",
                 accessibilityIdentifier: "songRequests.fairShare"
             )
 
-            HStack {
-                VStack(alignment: .leading, spacing: DSSpace.s0) {
-                    Text("Sub / VIP priority")
-                        .font(.system(size: DSFont.Size.body))
-                    Text(priorityMode.summary)
-                        .font(.system(size: DSFont.Size.xs))
-                        .foregroundStyle(.tertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Picker("Sub and VIP request priority", selection: $priorityMode) {
+            PickerSettingRow(title: "Sub / VIP priority", subtitle: priorityMode.summary) {
+                Picker("Sub / VIP priority", selection: $priorityMode) {
                     ForEach(SongRequestPriorityMode.allCases) { mode in
                         Text(mode.displayName).tag(mode)
                     }
@@ -138,9 +127,7 @@ struct SongRequestQueueConfigCard: View {
 
             Divider()
 
-            HStack {
-                Text("Max queue size").font(.system(size: DSFont.Size.body))
-                Spacer()
+            PickerSettingRow(title: "Max queue size") {
                 Picker(
                     "Max queue size",
                     selection: $maxQueueSize.snapped(
@@ -154,20 +141,18 @@ struct SongRequestQueueConfigCard: View {
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .frame(width: 80)
+                .accessibilityIdentifier("songRequests.maxQueueSize")
             }
 
             Divider()
 
-            VStack(alignment: .leading, spacing: DSSpace.s1h) {
-                Text("Per-user limits")
-                    .font(.system(size: DSFont.Size.body, weight: .medium))
-                Text(stackMode == .stacked
+            // A label for the limit rows below; same type as a row title.
+            SettingRowLabel(
+                title: "Per-user limits",
+                subtitle: stackMode == .stacked
                     ? "How many songs each viewer can have queued at once. Roles add extra slots."
-                    : "How many songs each viewer can have queued at once, by role.")
-                    .font(.system(size: DSFont.Size.xs))
-                    .foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+                    : "How many songs each viewer can have queued at once, by role."
+            )
 
             limitRow(
                 "Everyone",
@@ -188,17 +173,11 @@ struct SongRequestQueueConfigCard: View {
 
                     Divider()
 
-                    HStack {
-                        VStack(alignment: .leading, spacing: DSSpace.s0) {
-                            Text("When a viewer has more than one role")
-                                .font(.system(size: DSFont.Size.body))
-                            Text(stackMode.summary)
-                                .font(.system(size: DSFont.Size.xs))
-                                .foregroundStyle(.tertiary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer()
-                        Picker("How role limits combine", selection: $stackMode) {
+                    PickerSettingRow(
+                        title: "When a viewer has more than one role",
+                        subtitle: stackMode.summary
+                    ) {
+                        Picker("When a viewer has more than one role", selection: $stackMode) {
                             ForEach(QueueLimitMode.allCases) { mode in
                                 Text(mode.displayName).tag(mode)
                             }
@@ -272,13 +251,15 @@ struct SongRequestAccessCard: View {
     }
 
     /// One preset chip. Filled when it's the active policy, outlined otherwise.
+    ///
+    /// Two to a row (see `presetGrid`), so a label never needs shrinking to
+    /// fit; the tooltip names the preset in case a long label truncates.
     @ViewBuilder
     private func presetButton(_ preset: SongRequestPreset) -> some View {
         let isActive = activePreset == preset
         let label = Text(preset.displayName)
             .font(.system(size: DSFont.Size.sm, weight: isActive ? .semibold : .medium))
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity)
 
         Group {
@@ -291,28 +272,44 @@ struct SongRequestAccessCard: View {
             }
         }
         .controlSize(.small)
+        .help(preset.displayName)
         .accessibilityIdentifier("songRequests.preset.\(preset.rawValue)")
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
+    }
+
+    /// The preset chips in a fixed two-column grid. Four in one row squeezed
+    /// their labels at the minimum window width; two per row keeps every
+    /// label full size at any pane width.
+    private var presetGrid: some View {
+        let presets = SongRequestPreset.allCases
+        let rows = stride(from: 0, to: presets.count, by: 2).map { start in
+            Array(presets[start..<min(start + 2, presets.count)])
+        }
+        return Grid(horizontalSpacing: DSSpace.s1h, verticalSpacing: DSSpace.s1h) {
+            ForEach(rows.indices, id: \.self) { index in
+                GridRow {
+                    ForEach(rows[index]) { preset in
+                        presetButton(preset)
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Body
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            Text("Who Can Request")
-                .font(.system(size: DSFont.Size.base, weight: .semibold))
-
-            Text("Pick a preset, or choose Custom to fine-tune who can use the !sr command.")
-                .font(.system(size: DSFont.Size.sm))
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: DSSpace.s0) {
+                Text("Who can request")
+                    .cardTitle()
+                Text("Pick a preset, or choose Custom to fine-tune who can use the !sr command.")
+                    .cardCaption()
+            }
 
             // Preset chips. The active one is filled (borderedProminent) so the
             // current request policy reads at a glance; the rest stay outlined.
-            HStack(spacing: DSSpace.s1h) {
-                ForEach(SongRequestPreset.allCases) { preset in
-                    presetButton(preset)
-                }
-            }
+            presetGrid
 
             HStack(alignment: .top, spacing: DSSpace.s1h) {
                 Image(systemName: activePreset == .custom ? "slider.horizontal.3" : "checkmark.circle.fill")
@@ -334,7 +331,6 @@ struct SongRequestAccessCard: View {
                 title: "Require My Approval",
                 subtitle: "New requests wait in the queue above until you approve or decline them.",
                 isOn: $approvalRequired,
-                accessibilityLabel: "Require approval before requests queue",
                 accessibilityIdentifier: "songRequests.access.requireApproval"
             )
 
@@ -344,14 +340,7 @@ struct SongRequestAccessCard: View {
             if activePreset == .custom {
                 Divider()
 
-                HStack {
-                    VStack(alignment: .leading, spacing: DSSpace.s0) {
-                        Text("!sr command audience").font(.system(size: DSFont.Size.body))
-                        Text("Mods and you can always request.")
-                            .font(.system(size: DSFont.Size.xs))
-                            .foregroundStyle(.tertiary)
-                    }
-                    Spacer()
+                PickerSettingRow(title: "!sr command audience", subtitle: "Mods and you can always request.") {
                     Picker("!sr command audience", selection: $audience) {
                         ForEach(RequestAudience.allCases) { option in
                             Text(option.displayName).tag(option)
@@ -369,13 +358,8 @@ struct SongRequestAccessCard: View {
             // Read-only summary. The toggles live only in Channel Points & Bits,
             // so there is one place to switch them and no two cards to keep in sync.
             HStack(spacing: DSSpace.s2) {
-                VStack(alignment: .leading, spacing: DSSpace.s0) {
-                    Text("Paid requests").font(.system(size: DSFont.Size.body))
-                    Text(redemptionSummary)
-                        .font(.system(size: DSFont.Size.xs))
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
+                SettingRowLabel(title: "Paid requests", subtitle: redemptionSummary)
+                    .accessibilityElement(children: .combine)
                 Spacer()
                 Button("Channel Points & Bits") { showRedemptions() }
                     .buttonStyle(.bordered)

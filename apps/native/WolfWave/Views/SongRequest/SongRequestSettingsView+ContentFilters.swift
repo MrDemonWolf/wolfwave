@@ -26,29 +26,22 @@ struct SongRequestContentFilterCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            Text("Content Filters")
-                .font(.system(size: DSFont.Size.base, weight: .semibold))
+            Text("Content filters")
+                .cardTitle()
 
             ToggleSettingRow(
                 title: "Block Explicit Songs",
                 subtitle: "Refuses songs Apple Music marks explicit. Viewers are told to try the clean version.",
                 isOn: $blockExplicit,
-                accessibilityLabel: "Block explicit songs",
                 accessibilityIdentifier: "songRequests.blockExplicit"
             )
 
             Divider()
 
-            HStack {
-                VStack(alignment: .leading, spacing: DSSpace.s0) {
-                    Text("Max song length")
-                        .font(.system(size: DSFont.Size.body))
-                    Text("Longer songs are refused, and channel points are refunded.")
-                        .font(.system(size: DSFont.Size.xs))
-                        .foregroundStyle(.tertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
+            PickerSettingRow(
+                title: "Max song length",
+                subtitle: "Longer songs are refused, and channel points are refunded."
+            ) {
                 Picker(
                     "Max song length",
                     selection: $maxSongSeconds.snapped(

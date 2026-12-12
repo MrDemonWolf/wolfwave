@@ -8,7 +8,7 @@
 
 import SwiftUI
 
-/// Custom Commands card for the Twitch settings pane.
+/// Custom commands card for the Twitch settings pane.
 ///
 /// Lists the user's own chat commands and hosts the add/edit sheet. Backed by
 /// the shared ``CustomCommandStore`` singleton (the same instance the dispatcher
@@ -63,7 +63,7 @@ struct CustomCommandsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s6) {
             SectionHeaderWithStatus(
-                title: "Custom Commands",
+                title: "Custom commands",
                 subtitle: "Make your own chat commands with a fixed reply.",
                 prominence: .section
             )
@@ -137,7 +137,9 @@ struct CustomCommandsCard: View {
 
     /// One command: trigger, reply preview, and delivery/permission metadata,
     /// an enable switch, and an edit button. Rows are separated by a divider
-    /// except after the last.
+    /// except after the last. The text steps down primary trigger, secondary
+    /// reply, caption metadata; the switch is regular size like every other
+    /// settings row.
     private func row(for command: CustomCommand) -> some View {
         HStack(spacing: DSSpace.s3) {
             VStack(alignment: .leading, spacing: DSSpace.s0) {
@@ -147,15 +149,14 @@ struct CustomCommandsCard: View {
 
                 Text(command.response.isEmpty ? "No reply set" : command.response)
                     .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
                 Text(command.delivery == .reply
                     ? command.permission.label
                     : "\(command.delivery.label) · \(command.permission.label)")
-                    .font(.system(size: DSFont.Size.sm))
-                    .foregroundStyle(.secondary)
+                    .captionText()
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -164,10 +165,9 @@ struct CustomCommandsCard: View {
             Toggle("", isOn: enabledBinding(for: command))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.small)
                 .accessibilityLabel("Enable \(command.normalizedTrigger)")
                 .accessibilityIdentifier("customCommandToggle.\(command.normalizedTrigger)")
-                .accessibilityValue(command.enabled ? "Enabled" : "Disabled")
+                .accessibilityValue(ToggleSettingRow.accessibilityValue(isOn: command.enabled, statusText: nil))
 
             DSIconButton(
                 systemImage: "pencil",
@@ -223,10 +223,16 @@ private struct CustomCommandEditor: View {
     let store: CustomCommandStore
     /// Receives the normalized draft; the parent decides whether to close.
     let onSave: (CustomCommand) -> Void
-    /// Deletes the command being edited (shown only when not new).
+    /// Deletes the command being edited (shown only when not new). Runs only
+    /// after the confirmation dialog, because a delete can't be undone.
     let onDelete: () -> Void
     /// Closes the sheet without saving.
     let onCancel: () -> Void
+    /// The trigger as stored when the sheet opened, so the delete dialog names
+    /// the command being removed even after the draft's trigger is edited.
+    private let savedTrigger: String
+    /// Presents the delete confirmation.
+    @State private var showDeleteConfirm = false
 
     /// Seeds `draft` from `command`; the rest are stored as given.
     init(
@@ -238,6 +244,7 @@ private struct CustomCommandEditor: View {
         onCancel: @escaping () -> Void
     ) {
         _draft = State(initialValue: command)
+        self.savedTrigger = command.normalizedTrigger
         self.isNew = isNew
         self.store = store
         self.onSave = onSave
@@ -352,7 +359,7 @@ private struct CustomCommandEditor: View {
 
             HStack {
                 if !isNew {
-                    Button("Delete", role: .destructive, action: onDelete)
+                    Button("Delete", role: .destructive) { showDeleteConfirm = true }
                         .accessibilityIdentifier("deleteCustomCommand")
                 }
                 Spacer()
@@ -368,6 +375,17 @@ private struct CustomCommandEditor: View {
         .padding(DSSpace.s7)
         .frame(width: 460)
         .frame(minHeight: 580)
+        .confirmationDialog(
+            "Delete \(savedTrigger.isEmpty ? "this command" : savedTrigger)?",
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Command", role: .destructive, action: onDelete)
+                .accessibilityIdentifier("confirmDeleteCustomCommand")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This can't be undone.")
+        }
         .onChange(of: draft.trigger) { dirtyFields.insert(.trigger) }
         .onChange(of: draft.aliases) { dirtyFields.insert(.aliases) }
         .onChange(of: draft.response) { dirtyFields.insert(.reply) }

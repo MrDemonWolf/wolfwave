@@ -29,21 +29,30 @@ OnboardingToggleCard(
 | `accessibilityIdentifier` | `String` | UI-test handle for the switch. |
 | `showsCardBackground` | `Bool` (default `true`) | `true` draws the card's own `subtleCardShell`. Set `false` for chrome-free rows stacked inside one shared grouped container (the Notifications step's alert group). |
 
+| Static | Value | Notes |
+|---|---|---|
+| `OnboardingToggleCard.contentPadding` | `DSSpace.s5` (14) | The one inner padding for every onboarding toggle card. This row and `.onboardingTintedToggleShell` both use it, and content laid under a shell (the Discord step's Listen-buttons row and status line) aligns to it. |
+
+### Disabled state
+Put the row inside a `.disabled(true)` container (the Notifications step does until the user allows alerts). The row reads `@Environment(\.isEnabled)` and dims only the icon tile (to 0.5); the switch draws the system disabled look. The title and subtitle are never dimmed, so a user who has not allowed notifications can still read what each alert does. Don't add an `.opacity` over the whole group: secondary text at 50% falls near 2:1 and the off switches vanish in Dark.
+
 ## Tokens used
-- `DSSpace.s4` (12): outer padding + row spacing
+- `DSSpace.s5` (14): outer padding, via `OnboardingToggleCard.contentPadding` (shared with the tinted shell)
+- `DSSpace.s4` (12): tile ↔ text ↔ switch spacing
 - `DSSpace.s0` (2): title ↔ subtitle gap
 - `DSFont.Size.base` (13): title; icon glyph
 - `DSFont.Size.sm` (11): subtitle
 - `DSRadius.lg2` (12): card corner (via `subtleCardShell`)
 - `AppConstants.OnboardingUI.iconTileSize` (28): icon tile side
 - `AppConstants.OnboardingUI.iconTileRadius` (7): icon tile corner (mirrors the brand tile's 25% ratio)
+- `DSMotion.Duration.base`: the enabled/disabled fade of the icon tile, via `.motionSafe`
 
 The card chrome comes from the shared `.subtleCardShell(cornerRadius: DSRadius.lg2)` modifier (see [`view-modifiers.md`](view-modifiers.md)): opaque `controlBackgroundColor` fill with a `Color.primary.opacity(0.06)` 0.5pt stroke.
 
 ## Anatomy
 ```mermaid
 graph LR
-  Card[HStack spacing s4] --> Tile[ZStack iconTileSize, tinted tile iconTileRadius + glyph]
+  Card[HStack spacing s4, padding contentPadding s5] --> Tile[ZStack iconTileSize, tinted tile iconTileRadius + glyph, 0.5 opacity when disabled]
   Card --> Text[VStack spacing s0, title base / subtitle sm secondary]
   Card --> Spacer
   Card --> Switch[Toggle .switch labelsHidden]
@@ -51,7 +60,8 @@ graph LR
 
 ## Accessibility
 - The switch carries the caller's `accessibilityLabel` + `accessibilityIdentifier`.
-- The icon tile is decorative; the title/subtitle convey meaning.
+- The icon tile is decorative and hidden from VoiceOver; the title/subtitle convey meaning.
+- Disabled rows keep full-contrast title and subtitle text (only the tile and the switch dim).
 
 ## Do / Don't
 - ✅ Use for the boolean opt-ins on the Preferences and Notifications onboarding steps.
@@ -74,7 +84,7 @@ OnboardingToggleCard(
 
 ## `.onboardingTintedToggleShell(...)` (same file)
 
-Card chrome for the onboarding "smart toggle" cards (Discord presence, OBS Stream Widgets): a neutral opaque card with a 1pt `Color.primary.opacity(0.14)` edge when off (the 0.06 hairline vanished in dark appearance), that brightens with a brand-tinted fill, stroke, and glow when on. Wraps a `ToggleSettingRow`; includes `DSSpace.s5` (14) padding and the on/off ease animation (`DSMotion.Duration.base`), applied through `.motionSafe` so it snaps instead of fading under Reduce Motion. The Discord and OBS steps used to carry byte-identical copies of this chrome.
+Card chrome for the onboarding "smart toggle" cards (Discord presence, OBS Stream Widgets): a neutral opaque card with a 1pt `Color.primary.opacity(0.14)` edge when off (the 0.06 hairline vanished in dark appearance), that brightens with a brand-tinted fill, stroke, and glow when on. Wraps a `ToggleSettingRow`; includes `OnboardingToggleCard.contentPadding` (`DSSpace.s5`, 14) padding and the on/off ease animation (`DSMotion.Duration.base`), applied through `.motionSafe` so it snaps instead of fading under Reduce Motion. The Discord and OBS steps used to carry byte-identical copies of this chrome.
 
 ```swift
 ToggleSettingRow(...)

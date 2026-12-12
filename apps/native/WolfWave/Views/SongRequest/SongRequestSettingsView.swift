@@ -158,8 +158,9 @@ struct SongRequestSettingsView: View {
     }
 
     /// Shown when Twitch isn't ready. An expired sign-in gets the orange warning
-    /// (matching the Twitch pane); a never-connected state gets the calm info
-    /// note. Hidden once connected (the master toggle stays disabled until then
+    /// (matching the Twitch pane); a never-connected state gets the calm note
+    /// plus an "Open Twitch Settings" button, so the notice is never a dead
+    /// end. Hidden once connected (the master toggle stays disabled until then
     /// via `SongRequestMasterToggleCard`).
     private var twitchNotice: some View {
         TwitchConnectionNotice(
@@ -167,7 +168,9 @@ struct SongRequestSettingsView: View {
             reauthNeeded: twitchReauthNeeded,
             expiredMessage: "Song requests are paused until you reconnect.",
             disconnectedMessage: "Connect with Twitch to enable song requests.",
-            onReconnect: reconnectTwitch
+            onReconnect: reconnectTwitch,
+            onConnect: { openTwitchSettings() },
+            connectAccessibilityIdentifier: "songRequestOpenTwitchSettingsButton"
         )
     }
 
@@ -282,10 +285,11 @@ fileprivate struct SongRequestHealthBanner: View {
 fileprivate struct SongRequestHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s1h) {
+            // No `title:` on the callout: the disclosure already says
+            // "How it works", so repeating it inside read as a stutter.
             DisclosureGroup("How it works") {
                 CalloutBanner(
                 "Viewers type **!sr song name** in your Twitch chat. WolfWave finds the song on Apple Music and adds it to the queue. Songs play one by one in your Music.app. No window pops up, it just plays quietly in the background. You stay in control: use **!skip** to jump to the next song, or **!clearqueue** to wipe the queue. Only you and your mods can skip or clear.",
-                    title: "How it works",
                     style: .info
                 )
             }
@@ -320,6 +324,23 @@ fileprivate struct SongRequestMasterToggleCard: View {
     /// Launches the guided setup sheet.
     let onSetUp: () -> Void
 
+    /// The one status the master switch can carry: Twitch is offline, so a
+    /// switch that reads On isn't taking requests yet.
+    static let waitingForTwitchLabel = "Waiting for Twitch"
+
+    /// Whether the master switch reads On while Twitch is offline, the only
+    /// state where requests are actually waiting on Twitch.
+    private var isWaitingForTwitch: Bool { songRequestEnabled && !isTwitchConnected }
+
+    /// Chip beside the switch while it is On and Twitch is offline; `nil`
+    /// otherwise. With the switch Off nothing is waiting, and the notice above
+    /// already covers connecting. Neutral `.off`: an expected absence, not a
+    /// failure.
+    private var twitchStatus: StatusChip.Descriptor? {
+        guard isWaitingForTwitch else { return nil }
+        return .init(text: Self.waitingForTwitchLabel, color: DSColor.neutral, symbol: StatusChip.StateGlyph.off)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
             if setupComplete {
@@ -328,8 +349,9 @@ fileprivate struct SongRequestMasterToggleCard: View {
                     subtitle: "Viewers can request songs with !sr in Twitch chat",
                     isOn: $songRequestEnabled,
                     isDisabled: !isTwitchConnected,
-                    accessibilityLabel: "Enable song requests",
                     accessibilityIdentifier: "songRequests.enableToggle",
+                    status: twitchStatus,
+                    statusLabels: isWaitingForTwitch ? [Self.waitingForTwitchLabel] : [],
                     onChange: { enabled in
                         NotificationCenter.default.postEnabled(.songRequestSettingChanged, enabled: enabled)
                     }
@@ -352,10 +374,9 @@ fileprivate struct SongRequestMasterToggleCard: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: DSSpace.s0) {
                             Text("Set up Song Requests")
-                                .font(.system(size: DSFont.Size.base, weight: .semibold))
+                                .cardTitle()
                             Text("A quick guided setup. About a minute.")
-                                .font(.system(size: DSFont.Size.sm))
-                                .foregroundStyle(.secondary)
+                                .cardCaption()
                         }
                     }
 
@@ -380,7 +401,6 @@ fileprivate struct SongRequestMasterToggleCard: View {
                 title: "Reply When Off",
                 subtitle: "Tell chat \u{201C}Song requests are off right now.\u{201D} when someone uses !sr while the feature is off. Default: stay silent.",
                 isOn: $disabledReplyEnabled,
-                accessibilityLabel: "Reply when song requests are off",
                 accessibilityIdentifier: "songRequests.disabledReply"
             )
         }

@@ -19,8 +19,8 @@ struct DiscordButtonConfigRow: View {
     let title: String
 
     /// URL that the service would send for this button, or nil if unavailable.
-    /// Displayed in small monospaced tertiary text below the toggle; a
-    /// "(no track playing…)" placeholder when nil or empty.
+    /// Displayed in small monospaced secondary text below the toggle; a
+    /// plain-language placeholder when nil or empty.
     let resolvedURL: String?
 
     /// Accessibility identifier prefix (e.g. "discordButton1"); the toggle and
@@ -40,7 +40,6 @@ struct DiscordButtonConfigRow: View {
                     ? "Shown on your Discord profile."
                     : "Hidden from your Discord profile.",
                 isOn: $isEnabled,
-                accessibilityLabel: "\(title) enabled",
                 accessibilityIdentifier: "\(accessibilityPrefix)Toggle"
             )
 
@@ -50,33 +49,49 @@ struct DiscordButtonConfigRow: View {
 
     // MARK: - Helpers
 
+    /// Opacity of the URL line while this button is off: dimmed enough to
+    /// read as inactive, still legible.
+    private static let disabledOpacity = 0.6
+
     /// The URL line under the toggle. When a real URL is resolved it renders as a
     /// clickable ``Link`` so the user can open and preview it; otherwise it falls
-    /// back to a plain placeholder string.
+    /// back to a plain-language placeholder.
     @ViewBuilder
     private var urlPreview: some View {
-        if let url = resolvedURL, !url.isEmpty, let destination = URL(string: url) {
-            Link(destination: destination) {
-                urlText(url)
+        Group {
+            if let url = resolvedURL, !url.isEmpty, let destination = URL(string: url) {
+                Link(destination: destination) {
+                    urlText(url)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open \(title): \(url)")
+                .accessibilityIdentifier("\(accessibilityPrefix)Link")
+            } else {
+                placeholderText
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open \(title): \(url)")
-            .accessibilityIdentifier("\(accessibilityPrefix)Link")
-        } else {
-            urlText("(no track playing, URL fills in once a song starts)")
         }
+        .opacity(isEnabled ? 1.0 : Self.disabledOpacity)
     }
 
-    /// Single-line, middle-truncated URL text; the full URL is in the tooltip.
-    /// Dimmed while the button is disabled.
-    private func urlText(_ text: String) -> some View {
-        Text(text)
+    /// Single-line, middle-truncated monospaced URL; the full URL is in the
+    /// tooltip. Monospace stays because this is a literal address.
+    private func urlText(_ url: String) -> some View {
+        Text(url)
             .font(.system(size: DSFont.Size.xs, design: .monospaced))
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.middle)
-            .help(resolvedURL ?? "")
-            .opacity(isEnabled ? 1.0 : 0.5)
+            .help(url)
+    }
+
+    /// What shows before a song has resolved a link: a sentence, so it reads
+    /// in the proportional face and wraps instead of truncating mid-word.
+    private var placeholderText: some View {
+        Text("Link fills in once a song starts.")
+            .font(.system(size: DSFont.Size.sm))
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

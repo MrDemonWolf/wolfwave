@@ -285,6 +285,7 @@ struct PermissionPausedNowPlayingCard: View {
             VStack(alignment: .leading, spacing: DSSpace.s0) {
                 Text("Paused until Music access is on")
                     .font(.system(size: DSFont.Size.md, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
                 Text("Your current track lands here the moment you turn it on above.")
                     .font(.system(size: DSFont.Size.body))
                     .foregroundStyle(.secondary)

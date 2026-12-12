@@ -37,14 +37,14 @@ How WolfWave tracks your music and where it shows up.
 
 - **Sync Music.** The main switch. On by default. A row under it shows your Music access: **Music access on** (with **Recheck**), or **Allow** the first time macOS asks.
   - Access off? A banner appears. Click **Open System Settings**, turn on Music under WolfWave in Automation, then click **Try again**. **Show me how** walks you through it.
-- **Live from Apple Music.** The song, artist, album, and art WolfWave sees right now.
-- **Integrations.** One row each for Twitch chat, Discord profile, and Stream Widgets. **Configure** jumps to that pane. Chips read **Paused** while Music access is missing, except a connected muted Twitch bot still shows **Muted**.
+- **Now playing.** The song, artist, album, and art WolfWave sees right now. The card's label reads **Now playing** or **Paused**.
+- **Integrations.** One row each for Twitch chat, Discord profile, and Stream Widgets. **Configure** jumps to that pane. Chips read **Paused** while Music access is missing, except a connected muted Twitch bot still shows **Muted**. Discord profile and Stream Widgets also read **Paused** while **Sync Music** is off.
 
   | Row | Chips |
   |---|---|
   | Twitch chat | **Connected**, **Disconnected**, **Muted** |
-  | Discord profile | **Connected**, **Connecting**, **Disconnected**, **Off** |
-  | Stream Widgets | **Running**, **Starting**, **Couldn't start**, **Off** |
+  | Discord profile | **Connected**, **Connecting**, **Disconnected**, **Paused**, **Off** |
+  | Stream Widgets | **Running**, **Starting**, **Paused**, **Couldn't start**, **Off** |
 
   The chips show connections, not what viewers see. **Connected** on Discord means WolfWave reached Discord; the song shows while music plays. **Running** means the widget server is up; it can't tell whether OBS loaded the browser source.
 - **App Visibility.**
@@ -86,12 +86,12 @@ Want to change something later? Click **Run Setup Again** under **Enable Song Re
 
 **After setup**, the pane lists the live queue first, then the switch, then the rest grouped by task, with vote-skip last:
 
-- **Song Request Queue.** The live queue, with its controls above the song list. The window button next to **Clear Requests** opens it in the [Request Queue window](/docs/features#request-queue-window), which you can keep on top while you stream. **Hold** (or **Resume**) keeps requests coming in but stops them playing. You can hold before the first request arrives. **Skip** shows while a request is playing. **Clear Requests** asks first, then empties the queue and **WolfWave Requests** together. If any requests are queued, waiting, or playing, it stops Music too. If there are none, Music keeps playing. Songs stay in your library. With **Require My Approval** on, waiting requests show here with **Approve** and a decline button.
+- **Song request queue.** The live queue, with its controls above the song list. The window button next to **Clear Requests** opens it in the [Request Queue window](/docs/features#request-queue-window), which you can keep on top while you stream. **Hold** (or **Resume**) keeps requests coming in but stops them playing. You can hold before the first request arrives. **Skip** shows while a request is playing. **Clear Requests** asks first, then empties the queue and **WolfWave Requests** together. If any requests are queued, waiting, or playing, it stops Music too. If there are none, Music keeps playing. Songs stay in your library. With **Require My Approval** on, waiting requests show here with **Approve** and a decline button.
 - **Enable Song Requests.** The master switch, **Run Setup Again**, and **Reply When Off**, which makes `!sr` answer "Song requests are off right now." while requests are off.
-- **Request setup:** **Who Can Request** sets a preset and approval; **Song Request Commands** manages `!sr`, `!queue`, `!myqueue`, `!wrongsong`, `!skip`, `!removesong`, `!clearqueue`, and `!playlist`; **Channel Points & Bits** configures paid requests.
-- **Queue behavior:** **Queue Settings** controls ordering, priority, capacity, and per-user limits. Per-role limits sit under **Limits by role**. **Playback** controls **Auto-Advance Queue**, **Show Up Next on Overlay** (the next 3 requests on your OBS overlay, live, no new link needed), and **When the queue empties**: **Apple Music AutoPlay** (turn on AutoPlay in Music's Playing Next panel), **Play a Playlist** (type its name exactly as it appears in Music), or **Stop**. Hold is on the queue itself, in the Request Queue window, and in the menu bar.
-- **Moderation:** **Content Filters** has **Block Explicit Songs** and **Max song length** (No limit, 4, 5, 6, 8, or 10 min). They apply to `!sr`, channel points, and Bits, and refused channel points are refunded. **Blocklist** blocks a **Song**, **Artist**, or **Person**. Press Return to add.
-- **Chat Vote-Skip.** **Enable Vote-Skip**, **Minimum votes to skip**, **Subscriber-Only Voting**, and **Use Twitch Polls** (then pick a **Poll duration**). With a chat tally you also set the vote window and a **Cooldown between votes**. The `!voteskip` command has its own switch and aliases. Works even with requests off.
+- **Request setup:** **Who can request** sets a preset and approval; **Song request commands** manages `!sr`, `!queue`, `!myqueue`, `!wrongsong`, `!skip`, `!removesong`, `!clearqueue`, and `!playlist`; **Channel Points & Bits** configures paid requests.
+- **Queue behavior:** **Queue settings** controls ordering, priority, capacity, and per-user limits. Per-role limits sit under **Limits by role**. **Playback** controls **Auto-Advance Queue**, **Show Up Next on Overlay** (the next 3 requests on your OBS overlay, live, no new link needed), and **When the queue empties**: **Apple Music AutoPlay** (turn on AutoPlay in Music's Playing Next panel), **Play a Playlist** (type its name exactly as it appears in Music), or **Stop**. Hold is on the queue itself, in the Request Queue window, and in the menu bar.
+- **Moderation:** **Content filters** has **Block Explicit Songs** and **Max song length** (No limit, 4, 5, 6, 8, or 10 min). They apply to `!sr`, channel points, and Bits, and refused channel points are refunded. **Blocklist** blocks a **Song**, **Artist**, or **Person**. Press Return to add.
+- **Chat vote-skip.** **Enable Vote-Skip**, **Minimum votes to skip**, **Subscriber-Only Voting**, and **Use Twitch Polls** (then pick a **Poll duration**). With a chat tally you also set the vote window and a **Cooldown between votes**. The `!voteskip` command has its own switch and aliases. Works even with requests off.
 
 **Per-user limits, explained:**
 
@@ -109,8 +109,8 @@ Chat commands: [Bot Commands](/docs/bot-commands).
 Your OBS overlay. Cards are in the order you need them:
 
 1. **Enable Stream Widgets.** Starts the connection the overlay uses.
-2. **Widget Setup.** Turn on **Enable Widget Webpage**, then **Copy Link**. The OBS steps are in [OBS Overlay](/docs/obs-overlay). **Widget Port (Advanced)** is here too. **Network Address** is for two-PC setups on a network you trust.
-3. **Widget Appearance.** Theme, layout, colors, and font, with a live preview. Your edits wait until you click **Apply**. The pane says "Unsaved changes" until then, and **Revert** drops them.
+2. **Widget setup.** Turn on **Enable Widget Webpage**, then **Copy Link**. The OBS steps are in [OBS Overlay](/docs/obs-overlay). **Widget Port (Advanced)** is here too. **Network Address** is for two-PC setups on a network you trust.
+3. **Widget appearance.** Theme, layout, colors, and font, with a live preview. Your edits wait until you click **Apply**. The pane says "Unsaved changes" until then, and **Revert** drops them.
 4. **Build your own overlay.** The raw feed: port, read-only **Overlay Token**, and the local and network addresses. Only needed for a hand-made overlay. Edit the token by hand and click **Save**, or **Regenerate** it. Regenerate asks first, and active overlays disconnect until you copy the new link back into OBS.
 
 **The status chip on the first card shows the server state:**
@@ -181,8 +181,8 @@ Connect your Twitch account and set up the chat bot. The setup wizard and this p
 **Below the sign-in card:**
 
 - **Chat commands.** **Only reply while live** keeps every command quiet until you go live. Off by default. This one works even before you sign in.
-- **Bot Commands.** Greyed out until Twitch is connected. `!song` and `!last` are on for new installs. **Add a song.link** shows up once `!song` or `!last` is on. Turn on `!wolfwave`, add aliases, and set cooldowns.
-- **Custom Commands.** Make your own commands. Each one can reply, post a plain message, or post an announcement. You can set these up before you connect; they reply once Twitch is connected.
+- **Bot commands.** Greyed out until Twitch is connected. `!song` and `!last` are on for new installs. **Add a song.link to !song and !last** shows up once `!song` or `!last` is on. Turn on `!wolfwave`, add aliases, and set cooldowns.
+- **Custom commands.** Make your own commands. Each one can reply, post a plain message, or post an announcement. You can set these up before you connect; they reply once Twitch is connected.
 
 Every command: [Bot Commands](/docs/bot-commands).
 
@@ -193,12 +193,12 @@ Every command: [Bot Commands](/docs/bot-commands).
 Show what you're listening to on your Discord profile.
 
 - **Show on Discord.** The main switch. Off by default. The cards below it show up once it's on.
-- **Profile Buttons.** **Show buttons** is on by default. While it's on, pick up to two: **Apple Music link** and **Any-app link (song.link)**. Both are on by default, and each row shows the link it will send.
+- **Profile buttons.** **Show buttons** is on by default. While it's on, pick up to two: **Apple Music link** and **Any-app link (song.link)**. Both are on by default, and each row shows the link it will send.
 - **Playlist.** **Show playlist** is off by default. When it's on, pick a **Display style**: **Artist + playlist line** (next to the artist) or **Playlist tooltip** (shown when someone hovers the app icon on Discord). Turn **Show playlist name** off and friends see a generic label. The name stays private.
 - **When the music isn't playing.** Two choices, one per case:
   - **When you pause:** **Keep the song** (default) or **Hide the song**. A hidden song shows your "When music stops" choice.
   - **When music stops:** **Listening to WolfWave** (default) or **Nothing**.
-- **Preview.** How your profile will look. Its chip reads **Live**, **Paused**, **Idle**, or **Offline**.
+- **Preview.** How your profile will look. Its chip reads **Live**, **Paused**, or **Idle**. While Discord isn't connected it shows the same status as the connection chip, such as **Connecting** or **Off**.
 
 **If it won't connect, the pane tells you why:**
 
@@ -219,7 +219,7 @@ More fixes: [Troubleshooting → Discord](/docs/troubleshooting#discord-not-conn
 
 - **Check Now** looks for a new version.
 - **Check automatically** looks in the background.
-- **Update Channel:** **Stable** (recommended) or **Nightly (dev)**. See [Nightly Builds](/docs/nightly).
+- **Update channel:** **Stable** (recommended) or **Nightly (dev)**. See [Nightly Builds](/docs/nightly).
 - Installed with Homebrew? Updates come from Homebrew instead.
 
 **Check for Updates…** is also in the menu bar's Help menu.
@@ -228,14 +228,14 @@ More fixes: [Troubleshooting → Discord](/docs/troubleshooting#discord-not-conn
 
 <small>Open in WolfWave: [`wolfwave://settings/advanced`](wolfwave://settings/advanced)</small>
 
-- **Setup Wizard.** **Rerun Setup…** opens the wizard again. Your settings don't change.
+- **Setup wizard.** **Rerun Setup…** opens the wizard again. Your settings don't change.
 - **Diagnostics** (your logs).
   - **Export Logs** saves one file: your setup (version, macOS, install method), the last crash, and every log.
   - **Copy to Clipboard** and **Reveal in Finder**.
-  - **Clear Logs** erases the logs and starts fresh.
-- **Artwork Cache.** **Clear Cache…** forgets saved album art links. They're fetched again as songs play.
-- **Share Diagnostics.** Turn on **Collect on-device diagnostics** (off by default). Crash and performance reports stay on your Mac, and nothing is uploaded. WolfWave keeps the newest 50 from the last 30 days, and turning it off deletes them. The card also shows an **App launches** count (launches while it's on). **Reveal Diagnostics Folder** opens the reports in Finder.
-- **Back Up Settings.** **Sync with iCloud**, **Export Settings**, and **Import Settings**. **Restore Pre-Sync Backup** appears once this Mac has saved a recovery copy. See [Back Up & Restore](/docs/backup).
+  - **Clear Logs…** erases the logs and starts fresh.
+- **Artwork cache.** **Clear Cache…** forgets saved album art links. They're fetched again as songs play.
+- **On-device diagnostics.** Turn on **Collect on-device diagnostics** (off by default). Crash and performance reports stay on your Mac, and nothing is uploaded. WolfWave keeps the newest 50 from the last 30 days, and turning it off deletes them. The card also shows an **App launches** count (launches while it's on). **Reveal Diagnostics Folder** opens the reports in Finder.
+- **Back up settings.** **Sync with iCloud**, **Export Settings**, and **Import Settings**. **Restore Pre-Sync Backup** appears once this Mac has saved a recovery copy. See [Back Up & Restore](/docs/backup).
 - **Danger Zone.** **Erase All Data & Reset** wipes every setting, sign-in, log, and cache, then restarts. Can't be undone.
 
 If WolfWave crashed last time, a **Recovered from a crash** note appears here once, with **Report a Bug…**.

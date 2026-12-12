@@ -25,7 +25,6 @@ extension HistoryStatsSettingsView {
                     : "Keep a private log of the tracks you play.",
                 isOn: $historyEnabled,
                 isDisabled: musicPermission == .denied,
-                accessibilityLabel: "Toggle Listening History",
                 accessibilityIdentifier: "listeningHistoryToggle",
                 onChange: { handleHistoryChange($0) }
             )
@@ -40,7 +39,6 @@ extension HistoryStatsSettingsView {
                     : "Turn on Listening History first.",
                 isOn: $statsEnabled,
                 isDisabled: !historyEnabled || musicPermission == .denied,
-                accessibilityLabel: "Toggle Show Stats and Charts",
                 accessibilityIdentifier: "statsEnabledToggle",
                 onChange: { handleStatsChange($0) }
             )
@@ -96,6 +94,7 @@ extension HistoryStatsSettingsView {
                             .font(.system(size: DSFont.Size.lg))
                             .foregroundStyle(.secondary)
                             .frame(width: DSFont.Size.x2xl)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: DSSpace.s0) {
                             Text(top.name)
                                 .font(.system(size: DSFont.Size.base, weight: .medium))
@@ -112,6 +111,9 @@ extension HistoryStatsSettingsView {
                             .font(.system(size: DSFont.Size.sm))
                             .foregroundStyle(.secondary)
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Self.rowAccessibilityLabel(
+                        parts: [top.name, top.detail, HistoryFormat.playCount(top.count)]))
                 } else {
                     Text("Nothing played yet today.")
                         .font(.system(size: DSFont.Size.sm))
@@ -207,6 +209,11 @@ extension HistoryStatsSettingsView {
                             .font(.system(size: DSFont.Size.body))
                             .foregroundStyle(.secondary)
                     }
+                    // One element per row, so rank and play count stay with
+                    // the item instead of being read as loose numbers.
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Self.rowAccessibilityLabel(
+                        parts: ["\(index + 1)", item.name, item.detail, HistoryFormat.playCount(item.count)]))
                 }
             }
         }
@@ -215,19 +222,15 @@ extension HistoryStatsSettingsView {
     // MARK: - Recent
 
     /// Single recently-played card whose outer frame stays a consistent size
-    /// across off / empty / populated states. Prevents the settings window
-    /// from resizing when the user flips Listening History on or off.
+    /// across its empty and populated states, so the first recorded play never
+    /// resizes the window. Shown only while Listening History is on; with it
+    /// off, the first-run explainer is the pane's call to action instead.
     var unifiedRecentCard: some View {
         VStack(alignment: .leading, spacing: DSSpace.s3) {
             CardEyebrowHeader("Recently played", systemImage: "clock.arrow.circlepath")
 
             Group {
-                if !historyEnabled {
-                    emptyStateContent(
-                        title: "Nothing is being recorded",
-                        subtitle: "Turn on Listening History to start tracking your plays."
-                    )
-                } else if service?.records.isEmpty ?? true {
+                if service?.records.isEmpty ?? true {
                     emptyStateContent(
                         title: "Nothing recorded yet",
                         subtitle: "Play something in Apple Music and it'll show up here."
@@ -283,6 +286,7 @@ extension HistoryStatsSettingsView {
                             .font(.system(size: DSFont.Size.sm))
                             .foregroundStyle(.secondary)
                             .frame(width: DSSpace.s6)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(play.track)
                                 .font(.system(size: DSFont.Size.base))
@@ -295,8 +299,11 @@ extension HistoryStatsSettingsView {
                         Spacer()
                         Text(HistoryFormat.relative(play.timestamp))
                             .font(.system(size: DSFont.Size.sm))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(
+                        "\(play.track) by \(play.artist), \(HistoryFormat.relative(play.timestamp))")
                 }
                 if hasMore {
                     Button {
@@ -314,5 +321,17 @@ extension HistoryStatsSettingsView {
             .padding(.trailing, DSSpace.s2)
         }
         .frame(height: DSDimension.HistoryStats.recentCardMinHeight)
+    }
+
+    // MARK: - Accessibility
+
+    /// Joins a list row's visible parts into one VoiceOver label, skipping
+    /// missing or empty parts (an artist row has no detail line).
+    ///
+    /// - Parameter parts: The row's texts in reading order, e.g. rank, name,
+    ///   detail, and play count.
+    /// - Returns: The non-empty parts joined with ", ".
+    nonisolated static func rowAccessibilityLabel(parts: [String?]) -> String {
+        parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }

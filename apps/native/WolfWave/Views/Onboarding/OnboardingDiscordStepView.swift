@@ -90,14 +90,18 @@ struct OnboardingDiscordStepView: View {
             accessibilityLabel: "Listen buttons on your Discord profile",
             accessibilityIdentifier: "onboardingDiscordButtonsToggle"
         )
-        .padding(.horizontal, DSSpace.s5)
+        .padding(.horizontal, OnboardingToggleCard.contentPadding)
     }
 
     /// Whether Discord is open, so "nothing shows up" has an obvious reason.
+    ///
+    /// While the switch is off nothing is wrong yet, so the line carries a
+    /// neutral info glyph. Once on, it turns green (Discord open) or amber
+    /// (on, but Discord closed). The text is the same either way.
     private var discordStatus: some View {
         HStack(spacing: DSSpace.s1h) {
-            Image(systemName: discordRunning ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .foregroundStyle(discordRunning ? DSColor.success : DSColor.warning)
+            Image(systemName: statusGlyph.symbol)
+                .foregroundStyle(statusGlyph.tint)
                 .accessibilityHidden(true)
             Text(discordRunning ? "Discord is open." : "Open the Discord app on this Mac. WolfWave finds it.")
                 .foregroundStyle(.secondary)
@@ -105,12 +109,21 @@ struct OnboardingDiscordStepView: View {
         }
         .font(.system(size: DSFont.Size.sm))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, DSSpace.s5)
+        .padding(.horizontal, OnboardingToggleCard.contentPadding)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("onboardingDiscordStatus")
     }
 
     // MARK: - Helpers
+
+    /// The status line's glyph and tint: neutral info while presence is off,
+    /// then success or warning by whether Discord is running.
+    private var statusGlyph: (symbol: String, tint: Color) {
+        guard presenceEnabled else { return ("info.circle.fill", DSColor.neutral) }
+        return discordRunning
+            ? ("checkmark.circle.fill", DSColor.success)
+            : ("exclamationmark.circle.fill", DSColor.warning)
+    }
 
     /// `true` when any Discord build is running. Reads the running-apps list
     /// only, so it never launches Discord.

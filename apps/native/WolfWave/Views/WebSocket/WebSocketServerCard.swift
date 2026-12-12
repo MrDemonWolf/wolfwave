@@ -53,7 +53,6 @@ struct WebSocketServerCard: View {
                 title: "Enable Stream Widgets",
                 subtitle: "Show live song updates in your overlay.",
                 isOn: $websocketEnabled,
-                accessibilityLabel: "Toggle Stream Widgets",
                 accessibilityIdentifier: "websocketEnabledToggle",
                 status: serverStatus,
                 statusLabels: Self.serverStatusLabels,
@@ -68,14 +67,22 @@ struct WebSocketServerCard: View {
 
             // The switch is on but the listener is not: usually the port is
             // taken. Say so here, next to the switch, instead of leaving a
-            // green-looking toggle over a dead overlay.
+            // green-looking toggle over a dead overlay. The port to change is
+            // in the last card, so the copy names it and the button goes there;
+            // the Widget Setup port above belongs to a different server.
             if websocketEnabled && serverState == .error {
                 CalloutBanner(
-                    "Port \(storedPort) may be in use. Turn this off, pick another port, then turn it back on.",
+                    "Port \(storedPort) may be in use. Turn this off, change Port under"
+                        + " Build your own overlay below, then turn it back on.",
                     title: "Couldn't start",
                     style: .error,
                     systemImage: "exclamationmark.octagon"
-                )
+                ) {
+                    Button("Go to Port", action: goToPort)
+                        .buttonStyle(.bordered)
+                        .pointerCursor()
+                        .accessibilityIdentifier("websocketGoToPortButton")
+                }
                 .transition(.opacity)
             }
         }
@@ -125,6 +132,12 @@ struct WebSocketServerCard: View {
             return "Serving on this Mac and on your local network, port \(storedPort)."
         }
         return "Serving on this Mac and to \(ip) on your local network, port \(storedPort)."
+    }
+
+    /// Scrolls the pane to Build your own overlay, which holds this server's
+    /// Port field, and flashes it, through the shared deep-link path.
+    private func goToPort() {
+        SettingsNavigation.shared.pending = SettingsDeepLink(pane: .websocket, section: "custom-overlay")
     }
 
     /// Posts a `websocketServerChanged` notification without altering settings.

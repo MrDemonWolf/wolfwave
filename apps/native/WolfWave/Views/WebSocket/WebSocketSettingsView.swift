@@ -124,10 +124,11 @@ struct WebSocketSettingsView: View {
 
 // MARK: - Browser Source Card
 
-/// "Widget Setup": the widget HTTP server switch, its port, the OBS
-/// browser-source links (local and LAN), and the recommended OBS size for the
-/// current layout. The widget page needs the WebSocket server on to work, so
-/// its switch is locked until Stream Widgets is on.
+/// "Widget setup": the widget HTTP server switch, the OBS browser-source
+/// links (local and LAN) it enables, the recommended OBS size for the current
+/// layout, and last the advanced widget port. The widget page needs the
+/// WebSocket server on to work, so its switch is locked until Stream Widgets
+/// is on.
 fileprivate struct WebSocketBrowserSourceCard: View {
     /// The LAN row slides in unless Reduce Motion is on.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -215,6 +216,18 @@ fileprivate struct WebSocketBrowserSourceCard: View {
     private static let widgetToggleDisabledHint =
         "Turn on Stream Widgets above first. The widget page runs on that server."
 
+    /// Shown under Enable Widget Webpage while the server is on but the page is
+    /// off, so the disabled Copy and Open buttons below are explained on
+    /// screen and not only in a tooltip.
+    private static let widgetLinksLockedHint = "Turn this on to copy or open the links below."
+
+    /// The lock note under the Enable Widget Webpage switch: why the switch is
+    /// locked, or why the links below it are, or `nil` when nothing is locked.
+    private var widgetToggleHint: String? {
+        guard websocketEnabled else { return Self.widgetToggleDisabledHint }
+        return widgetHTTPEnabled ? nil : Self.widgetLinksLockedHint
+    }
+
     /// Why the widget links are not copyable right now, for the disabled-button
     /// tooltip. Names the switch the user actually needs to flip.
     private var widgetLinkDisabledReason: String {
@@ -255,7 +268,7 @@ fileprivate struct WebSocketBrowserSourceCard: View {
     /// Section header for the card.
     private var widgetSetupHeader: some View {
         SectionHeaderWithStatus(
-            title: "Widget Setup",
+            title: "Widget setup",
             subtitle: "Use this link in OBS (Browser Source) or open it in any browser.",
             prominence: .section
         )
@@ -265,7 +278,8 @@ fileprivate struct WebSocketBrowserSourceCard: View {
     ///
     /// Same shape as the overlay port in ``WebSocketCustomOverlayCard``: the
     /// lock note sits *above* the field it explains, validation feedback sits
-    /// under it, and the whole group shares one row inset.
+    /// under it, and the whole group shares one row inset. It is the card's
+    /// last row, so the switch sits directly over the links it enables.
     private var widgetPortRow: some View {
         VStack(alignment: .leading, spacing: DSSpace.s2) {
             if widgetHTTPEnabled {
@@ -279,7 +293,7 @@ fileprivate struct WebSocketBrowserSourceCard: View {
                     Text("Widget Port (Advanced)").font(.system(size: DSFont.Size.base, weight: .medium))
                     Text(verbatim: "Default: \(AppConstants.WebSocketServer.widgetDefaultPort)")
                         .font(.system(size: DSFont.Size.sm))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
                 TextField("Port", text: $widgetPortText)
@@ -324,7 +338,7 @@ fileprivate struct WebSocketBrowserSourceCard: View {
         .padding(.vertical, DSSpace.s4)
     }
 
-    /// Switch, port, links, and the OBS sizing callout.
+    /// Switch, links, the OBS sizing callout, then the advanced port.
     private var widgetSetupCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             ToggleSettingRow(
@@ -332,7 +346,6 @@ fileprivate struct WebSocketBrowserSourceCard: View {
                 subtitle: "Hosts the page you'll add to OBS",
                 isOn: $widgetHTTPEnabled,
                 isDisabled: !websocketEnabled,
-                accessibilityLabel: "Toggle Widget Webpage",
                 accessibilityIdentifier: "widgetHTTPEnabledToggle",
                 accessibilityHint: websocketEnabled ? nil : Self.widgetToggleDisabledHint,
                 onChange: { _ in
@@ -341,16 +354,12 @@ fileprivate struct WebSocketBrowserSourceCard: View {
                         object: nil
                     )
                 },
-                hint: websocketEnabled ? nil : Self.widgetToggleDisabledHint,
+                hint: widgetToggleHint,
                 hintSystemImage: "lock.fill"
             )
             .padding(.horizontal, cardPadding)
             .padding(.vertical, DSSpace.s4)
             .help(websocketEnabled ? "" : Self.widgetToggleDisabledHint)
-
-            Divider().padding(.leading, cardPadding)
-
-            widgetPortRow
 
             Divider().padding(.leading, cardPadding)
 
@@ -384,6 +393,7 @@ fileprivate struct WebSocketBrowserSourceCard: View {
                             label: "Network Address",
                             url: networkWidget,
                             subtitle: "Use this for two-PC setups. The localhost link above is safer. This one sends your token over the network unencrypted, so only share it on a network you trust.",
+                            subtitleSymbol: "exclamationmark.triangle.fill",
                             isStreamerMode: streamerMode,
                             actionsDisabled: !websocketEnabled || !widgetHTTPEnabled,
                             actionsDisabledReason: widgetLinkDisabledReason,
@@ -419,8 +429,13 @@ fileprivate struct WebSocketBrowserSourceCard: View {
                 style: .info
             )
             .padding(.horizontal, cardPadding)
-            .padding(.top, DSSpace.s4)
-            .padding(.bottom, cardPadding)
+            .padding(.vertical, DSSpace.s4)
+
+            // Advanced, and rarely touched, so it comes after everything a
+            // first-time setup needs.
+            Divider().padding(.leading, cardPadding)
+
+            widgetPortRow
         }
         .cardStyleUnpadded()
     }
@@ -581,7 +596,7 @@ fileprivate struct WebSocketWidgetAppearanceCard: View {
     /// Section header for the card.
     private var widgetAppearanceHeader: some View {
         SectionHeaderWithStatus(
-            title: "Widget Appearance",
+            title: "Widget appearance",
             subtitle: "Tweak colors, fonts, and layout for your widget.",
             prominence: .section
         )

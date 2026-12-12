@@ -11,9 +11,14 @@ import SwiftUI
 /// A capsule-shaped status indicator with a leading glyph and label text.
 ///
 /// Used across settings views (Discord, WebSocket, Twitch, etc.) to show
-/// connection or server state. Has a modest minimum width so the pill stays
-/// stable across short state labels ("Off"/"Live"/"On") without crowding the
-/// neighboring Configure affordance in tight rows.
+/// connection or server state. Reserves a modest minimum footprint so short
+/// state labels ("Off"/"Live"/"On") never shift the neighboring Configure
+/// affordance in tight rows; the visible capsule still hugs its label.
+///
+/// With `sizingLabels`, the chip reserves the width of its widest state but
+/// the visible pill hugs the current label and sits at the leading edge of
+/// that space, so a short label ("Off", "Stopped") stays next to its glyph
+/// with even padding on both sides.
 ///
 /// Pass `systemImage` for status chips so the state reads through a shape, not
 /// color alone (WCAG 1.4.1). When omitted, the chip falls back to a plain
@@ -51,43 +56,71 @@ struct StatusChip: View {
     // MARK: - Body
 
     var body: some View {
-        HStack(spacing: DSSpace.s1h) {
-            if let systemImage {
-                Image(systemName: systemImage)
-                    .font(.system(size: DSFont.Size.sm, weight: .semibold))
-                    .foregroundStyle(glyphColor)
-                    .contentTransition(.symbolEffect(.replace))
-                    .accessibilityHidden(true)
-            } else {
-                Circle()
-                    .fill(glyphColor)
-                    .frame(width: DSDimension.StatusChip.dot, height: DSDimension.StatusChip.dot)
-                    .contentTransition(.interpolate)
-                    .accessibilityHidden(true)
+        pill(text)
+            .background(color.opacity(DSOpacity.wash))
+            .clipShape(Capsule())
+            // The visible pill hugs its own label, so the padding after "Off"
+            // matches the padding before the glyph. The reserved footprint is
+            // the widest sizing label's pill, and the pill keeps its leading
+            // edge inside it: a state change never moves what sits beside it.
+            .stableWidth(alignment: .leading) {
+                // The minimum width lives on the ghosts only, so it reserves
+                // the footprint without widening the visible capsule.
+                pill(text, reservesMinWidth: true)
+                ForEach(sizingLabels, id: \.self) { label in
+                    pill(label, reservesMinWidth: true)
+                }
             }
+            .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: text)
+            .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: color)
+            // Label only: a value equal to the label made VoiceOver read the state twice.
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(text)
+            .accessibilityIdentifier("statusChip.\(text)")
+    }
 
-            Text(text)
+    // MARK: - Private Views
+
+    /// Glyph (or dot) beside `label`, padded to the pill's inset, with no
+    /// background. Drawn once for the visible chip and once per sizing label
+    /// as a hidden ghost, so the reserved width is measured from the same
+    /// layout the chip actually draws.
+    ///
+    /// - Parameters:
+    ///   - label: The text to lay out beside the glyph.
+    ///   - reservesMinWidth: Applies `DSDimension.StatusChip.minWidth`. Set for
+    ///     the hidden ghosts that size the footprint; the visible pill leaves
+    ///     it off so the capsule hugs its own label.
+    private func pill(_ label: String, reservesMinWidth: Bool = false) -> some View {
+        HStack(spacing: DSSpace.s1h) {
+            glyph
+            Text(label)
                 .font(.system(size: DSFont.Size.sm, weight: .semibold))
                 .foregroundStyle(.primary)
                 .contentTransition(.opacity)
-                .stableWidth {
-                    ForEach(sizingLabels, id: \.self) { label in
-                        Text(label)
-                            .font(.system(size: DSFont.Size.sm, weight: .semibold))
-                    }
-                }
         }
-        .frame(minWidth: DSDimension.StatusChip.minWidth)
+        .frame(minWidth: reservesMinWidth ? DSDimension.StatusChip.minWidth : nil)
         .padding(.horizontal, DSSpace.s3)
         .padding(.vertical, DSSpace.s1)
-        .background(color.opacity(DSOpacity.wash))
-        .clipShape(Capsule())
-        .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: text)
-        .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: color)
-        // Label only: a value equal to the label made VoiceOver read the state twice.
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(text)
-        .accessibilityIdentifier("statusChip.\(text)")
+    }
+
+    /// The leading SF Symbol when `systemImage` is set, otherwise a colored dot.
+    /// Hidden from VoiceOver: the label already says the state.
+    @ViewBuilder
+    private var glyph: some View {
+        if let systemImage {
+            Image(systemName: systemImage)
+                .font(.system(size: DSFont.Size.sm, weight: .semibold))
+                .foregroundStyle(glyphColor)
+                .contentTransition(.symbolEffect(.replace))
+                .accessibilityHidden(true)
+        } else {
+            Circle()
+                .fill(glyphColor)
+                .frame(width: DSDimension.StatusChip.dot, height: DSDimension.StatusChip.dot)
+                .contentTransition(.interpolate)
+                .accessibilityHidden(true)
+        }
     }
 }
 

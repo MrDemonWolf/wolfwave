@@ -45,6 +45,12 @@ struct DiscordPreviewCard: View {
         case musicClosed
         /// Discord client isn't running, so nothing can be shown on the profile.
         case discordOffline
+        /// Discord may be running, but WolfWave isn't connected to it yet:
+        /// still connecting (`failed == false`), or the last attempt failed in
+        /// a way the pane's error message explains (`failed == true`). Same
+        /// empty layout and height as `.discordOffline`, different copy, so
+        /// the card never tells the user to open an app that's already open.
+        case discordUnavailable(failed: Bool)
         /// Opt-in idle activity: nothing playing, but WolfWave stays on the
         /// profile as "Listening to WolfWave" · idle instead of clearing.
         case idleActivity
@@ -121,7 +127,6 @@ struct DiscordPreviewCard: View {
             RoundedRectangle(cornerRadius: DSRadius.lg2, style: .continuous)
                 .stroke(Color.white.opacity(0.06), lineWidth: 1)
         )
-        .opacity(mode == .discordOffline ? 0.55 : 1)
         .motionSafe(.easeInOut(duration: DSMotion.Duration.base), value: mode)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
@@ -159,6 +164,7 @@ struct DiscordPreviewCard: View {
         case .stopped,
              .musicClosed,
              .discordOffline,
+             .discordUnavailable,
              .idleActivity:   return Color.white.opacity(0.35)
         }
     }
@@ -354,8 +360,10 @@ struct DiscordPreviewCard: View {
 
     // MARK: - Empty content
 
-    /// Shared empty-state layout for `.stopped`, `.musicClosed`, and
-    /// `.discordOffline`. Reuses the WolfMark artwork tile so the card keeps its
+    /// Shared empty-state layout for `.stopped`, `.musicClosed`,
+    /// `.discordOffline`, and `.discordUnavailable`. The tile alone is
+    /// desaturated; the text stays full strength so it reads at 4.5:1 or
+    /// better on `partnerDiscordSurface`. Reuses the WolfMark artwork tile so the card keeps its
     /// shape, then explains why nothing is showing on the profile.
     private var emptyContent: some View {
         HStack(alignment: .center, spacing: DSSpace.s4) {
@@ -371,7 +379,8 @@ struct DiscordPreviewCard: View {
                     .lineLimit(1)
                 Text(emptySubtext)
                     .font(.system(size: DSFont.Size.body))
-                    .foregroundStyle(Color.white.opacity(0.5))
+                    // 0.75 white on #2B2D31 is about 8:1; 0.5 sat near 4:1.
+                    .foregroundStyle(Color.white.opacity(0.75))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -385,6 +394,8 @@ struct DiscordPreviewCard: View {
         case .stopped:        return "Nothing playing"
         case .musicClosed:    return "Apple Music is closed"
         case .discordOffline: return "Discord isn't running"
+        case .discordUnavailable(let failed):
+            return failed ? "Not connected to Discord" : "Connecting to Discord"
         case .playing, .paused, .idleActivity: return ""
         }
     }
@@ -395,6 +406,10 @@ struct DiscordPreviewCard: View {
         case .stopped:        return "Play a song in Apple Music and it shows up here."
         case .musicClosed:    return "Open Apple Music to share what you're listening to."
         case .discordOffline: return "Open Discord, then your music shows on your profile."
+        case .discordUnavailable(let failed):
+            return failed
+                ? "See the message above for how to fix it."
+                : "Your music shows on your profile once it connects."
         case .playing, .paused, .idleActivity: return ""
         }
     }
@@ -445,7 +460,7 @@ struct DiscordPreviewCard: View {
             if let b1 = button1 { parts.append("Button: \(b1.label)") }
             if let b2 = button2 { parts.append("Button: \(b2.label)") }
             return parts.joined(separator: ", ")
-        case .stopped, .musicClosed, .discordOffline:
+        case .stopped, .musicClosed, .discordOffline, .discordUnavailable:
             return "Discord preview, \(emptyHeadline). \(emptySubtext)"
         case .idleActivity:
             return "Discord preview, Listening to WolfWave, \(AppConstants.Discord.idleDetails), \(AppConstants.Discord.idleState)"
@@ -518,6 +533,21 @@ struct DiscordPreviewCard: View {
 #Preview("Idle activity") {
     DiscordPreviewCard(
         mode: .idleActivity,
+        trackTitle: "",
+        artist: "",
+        album: "",
+        artworkURL: nil,
+        button1: nil,
+        button2: nil
+    )
+    .padding()
+    .frame(width: 360)
+    .background(Color.black)
+}
+
+#Preview("Connecting to Discord") {
+    DiscordPreviewCard(
+        mode: .discordUnavailable(failed: false),
         trackTitle: "",
         artist: "",
         album: "",

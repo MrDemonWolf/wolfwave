@@ -28,8 +28,10 @@ struct ToggleSettingRow: View {
     var controlSize: ControlSize = .regular
     /// Disables the switch and dims the whole row.
     var isDisabled: Bool = false
-    /// VoiceOver label for the toggle.
-    var accessibilityLabel: String
+    /// VoiceOver label for the toggle. `nil` (the default) uses `title`, so
+    /// the spoken name always matches what is on screen (WCAG 2.5.3, Voice
+    /// Control "click <title>"). Only pass one that contains the visible title.
+    var accessibilityLabel: String?
     /// UI-test identifier for the switch.
     var accessibilityIdentifier: String
     /// Optional VoiceOver hint; omitted entirely when `nil`.
@@ -71,22 +73,33 @@ struct ToggleSettingRow: View {
 
     /// Title over subtitle, filling the row's leading side.
     private var labelText: some View {
-        VStack(alignment: .leading, spacing: DSSpace.s0) {
-            Text(title)
-                .font(.system(size: DSFont.Size.base, weight: .medium))
-            Text(subtitle)
-                .font(.system(size: DSFont.Size.sm))
-                .foregroundStyle(.secondary)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        SettingRowLabel(title: title, subtitle: subtitle)
     }
 
     /// Switch position, plus the live status when the row carries one.
     private var accessibilityValueText: String {
-        let position = isOn ? "Enabled" : "Disabled"
-        guard let status else { return position }
-        return "\(position), \(status.text)"
+        Self.accessibilityValue(isOn: isOn, statusText: status?.text)
+    }
+
+    /// The switch's spoken value: "On" or "Off", then the chip's state.
+    ///
+    /// "On"/"Off" rather than "Enabled"/"Disabled": "Disabled" is what
+    /// VoiceOver calls an unavailable control, so an off-but-usable switch
+    /// sounded locked. The chip's text is appended unless it only repeats the
+    /// position (a chip that says "Off" beside an off switch reads "Off" once).
+    ///
+    /// `nonisolated` and static so the wording is unit-testable without a view.
+    ///
+    /// - Parameters:
+    ///   - isOn: Whether the switch is on.
+    ///   - statusText: The row's status chip label, or `nil` when it has none.
+    /// - Returns: e.g. `"On"`, `"Off"`, or `"On, Listening"`.
+    nonisolated static func accessibilityValue(isOn: Bool, statusText: String?) -> String {
+        let position = isOn ? "On" : "Off"
+        guard let statusText, !statusText.isEmpty,
+              statusText.caseInsensitiveCompare(position) != .orderedSame
+        else { return position }
+        return "\(position), \(statusText)"
     }
 
     /// Keep the label inside the native control for keyboard and VoiceOver routing.
@@ -116,7 +129,7 @@ struct ToggleSettingRow: View {
             .toggleStyle(.switch)
             .controlSize(controlSize)
             .disabled(isDisabled)
-            .accessibilityLabel(accessibilityLabel)
+            .accessibilityLabel(accessibilityLabel ?? title)
             .accessibilityIdentifier(accessibilityIdentifier)
             .accessibilityValue(accessibilityValueText)
             .onChange(of: isOn) { _, newValue in
@@ -131,6 +144,51 @@ struct ToggleSettingRow: View {
     }
 }
 
+// MARK: - Setting Row Label
+
+/// The label column every setting row shares: a 13pt medium title over an
+/// 11pt secondary subtitle.
+///
+/// One definition for `ToggleSettingRow` and `PickerSettingRow`, so a switch
+/// row and a picker row in the same card line up on the same type sizes.
+/// Fills the row's leading side and wraps vertically, never truncating.
+struct SettingRowLabel: View {
+
+    /// Row title (13pt medium).
+    let title: String
+    /// Description under the title (11pt secondary). `nil` or empty draws the
+    /// title alone, for a row whose title says everything.
+    var subtitle: String?
+    /// Dims the title one hierarchy step (primary to secondary) when an
+    /// ancestor disables the row. The subtitle stays `.secondary` either way:
+    /// it often says why the row is off, so it never drops to `.tertiary`.
+    /// `false` for a label inside a native `Toggle`, which dims its own label;
+    /// `true` for a label beside a control (`PickerSettingRow`), where nothing
+    /// else would show the row is unavailable.
+    var dimsWhenDisabled: Bool = false
+
+    /// Ancestor `.disabled(_:)` state, read only when `dimsWhenDisabled` is set.
+    @Environment(\.isEnabled) private var isEnabled
+
+    /// `false` only when this label should draw its disabled appearance.
+    private var showsEnabled: Bool { isEnabled || !dimsWhenDisabled }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DSSpace.s0) {
+            Text(title)
+                .font(.system(size: DSFont.Size.base, weight: .medium))
+                .foregroundStyle(showsEnabled ? HierarchicalShapeStyle.primary : .secondary)
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: DSFont.Size.sm))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 // MARK: - Preview
 
 #Preview {
@@ -139,7 +197,6 @@ struct ToggleSettingRow: View {
             title: "Enable Feature",
             subtitle: "A short description of what this does",
             isOn: .constant(true),
-            accessibilityLabel: "Enable Feature",
             accessibilityIdentifier: "featureToggle"
         )
         .cardStyle()
@@ -149,7 +206,6 @@ struct ToggleSettingRow: View {
             subtitle: "This one is disabled",
             isOn: .constant(false),
             isDisabled: true,
-            accessibilityLabel: "Disabled Feature",
             accessibilityIdentifier: "disabledToggle"
         )
         .cardStyle()
@@ -158,7 +214,6 @@ struct ToggleSettingRow: View {
             title: "Allow Stream Deck commands",
             subtitle: "Let a Stream Deck key skip songs and hold the queue.",
             isOn: .constant(true),
-            accessibilityLabel: "Toggle Stream Deck commands",
             accessibilityIdentifier: "hintedToggle",
             hint: "Commands are only accepted from this Mac.",
             hintSystemImage: "lock.fill"
@@ -169,7 +224,6 @@ struct ToggleSettingRow: View {
             title: "Enable Stream Widgets",
             subtitle: "Show live song updates in your overlay.",
             isOn: .constant(true),
-            accessibilityLabel: "Toggle Stream Widgets",
             accessibilityIdentifier: "statusToggle",
             status: .init(text: "Listening", color: DSColor.success, symbol: StatusChip.StateGlyph.on)
         )

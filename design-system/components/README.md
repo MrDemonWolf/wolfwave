@@ -19,6 +19,7 @@ blocks declare; the Tokens section next to it renders every token family. When y
 |---|---|
 | StatusChip | [status-chip.md](status-chip.md) |
 | ToggleSettingRow | [toggle-setting-row.md](toggle-setting-row.md) |
+| PickerSettingRow | [picker-setting-row.md](picker-setting-row.md) |
 | CommandSettingRow | [command-setting-row.md](command-setting-row.md) |
 | CommandAliasField | [command-alias-field.md](command-alias-field.md) |
 | LabeledSlider | [labeled-slider.md](labeled-slider.md) |

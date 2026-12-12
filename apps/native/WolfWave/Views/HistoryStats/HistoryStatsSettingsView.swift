@@ -31,8 +31,9 @@ struct HistoryStatsSettingsView: View {
     var openTwitchSettings: () -> Void = {}
 
     /// Starts the Twitch reconnect from the `!stats` expired-sign-in notice.
-    /// Wired by `SettingsView`; `nil` (previews) leaves the notice as a plain
-    /// note, and the "Open Twitch settings" link stays as the way out.
+    /// Wired by `SettingsView`; `nil` (previews) leaves the expired notice as a
+    /// plain note. The never-connected notice always offers "Open Twitch
+    /// Settings" through `openTwitchSettings`.
     var reconnectTwitch: (@MainActor () -> Void)?
 
     // MARK: - User Settings
@@ -77,6 +78,25 @@ struct HistoryStatsSettingsView: View {
     /// Allowed retention values, matching the picker tags. A stored value
     /// outside this list displays as Forever.
     static let retentionOptions = [0, 7, 30, 90, 180, 365]
+
+    /// The retention the picker shows: the stored value snapped to
+    /// `retentionOptions`, with anything else read as `0` (Forever). The picker
+    /// binding and the footnote both read this, so they never disagree.
+    var effectiveRetentionDays: Int {
+        Self.retentionOptions.contains(historyRetentionDays) ? historyRetentionDays : 0
+    }
+
+    /// Footnote under the retention picker, stating what the chosen value does.
+    ///
+    /// - Parameter days: The effective retention (see `effectiveRetentionDays`);
+    ///   `0` or less means plays are kept forever.
+    /// - Returns: "Plays are kept until you clear them." for Forever, otherwise
+    ///   "Plays older than N days clear automatically."
+    nonisolated static func retentionFootnote(days: Int) -> String {
+        days > 0
+            ? "Plays older than \(days) days clear automatically."
+            : "Plays are kept until you clear them."
+    }
 
     // MARK: - State
 
@@ -284,8 +304,12 @@ struct HistoryStatsSettingsView: View {
                     .skeleton(isLoadingHistory)
             }
 
-            unifiedRecentCard
-                .skeleton(isLoadingHistory)
+            // With History off the first-run explainer is the only call to
+            // action; an empty Recently played card would just repeat it.
+            if historyEnabled {
+                unifiedRecentCard
+                    .skeleton(isLoadingHistory)
+            }
 
             if historyEnabled, statsEnabled {
                 statsCommandCard

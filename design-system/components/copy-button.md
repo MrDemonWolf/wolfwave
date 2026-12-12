@@ -22,6 +22,7 @@ CopyButton(text: "ws://localhost:9090", accessibilityLabel: "Copy URL")
 | `feedbackDuration` | `TimeInterval` | Default 2.0s. How long the checkmark stays after the latest press; a new press restarts the window. |
 | `isSensitive` | `Bool` | Default false. When true, `Pasteboard.copy(_:sensitive:)` clears the general pasteboard after 30s, but only if the user has not copied anything else since (change count and string both unchanged). Use for tokens and secrets. |
 | `disabledHint` | `String?` | Default nil. While `isDisabled` is on, VoiceOver reads this as the hint instead of "Copies text to clipboard", so a greyed-out button says why (e.g. "Turn off Streamer Mode to copy."). `CopyableURLRow` passes its disabled reason here. |
+| `helpText` | `String?` | Default nil. Hover tooltip for the icon-only form; `nil` shows `accessibilityLabel`. Ignored by the labelled form and while disabled. |
 | `action` | `(() -> Void)?` | Optional side effect fired right after the copy (e.g. a parent status update). Pasteboard write + checkmark still happen regardless. |
 
 ## Tokens used
@@ -38,11 +39,13 @@ graph LR
   Either -->|no| IconOnly[Image, sm]
   Labelled -.copied.-> SwapText[copiedLabel + checkmark]
   IconOnly -.copied.-> SwapIcon[checkmark glyph]
+  IconOnly -.live.-> Tip[".help(helpText ?? accessibilityLabel)"]
 ```
 
 ## Accessibility
 - `accessibilityLabel` describes the *target* of the copy ("Copy widget URL"), not the action.
-- `accessibilityHint = "Copies text to clipboard"` always.
+- `accessibilityHint = "Copies text to clipboard"` while live; while disabled it reads `disabledHint` when given.
+- The icon-only form shows a hover tooltip by default (`helpText ?? accessibilityLabel`), so a pointer user can tell what the bare glyph copies. It adds none while disabled, so an enclosing disabled-reason `.help` (such as `CopyableURLRow`'s "Turn off Streamer Mode to copy.") is the one that shows. The labelled form adds none: its text already reads.
 - `accessibilityValue` flips to `"Copied"` for `feedbackDuration` seconds; VoiceOver users get confirmation.
 - `accessibilityIdentifier` is only applied when non-nil, so no empty-string identifier is emitted when omitted.
 - Routes through the shared `Pasteboard.copy(_:)` helper (wraps `NSPasteboard.general`, the standard macOS clipboard).
@@ -54,6 +57,7 @@ graph LR
 - ✅ Use `action:` to fire a parent side effect on copy (e.g. a "Code copied" status) instead of hand-rolling a bespoke copy button.
 - ❌ Don't roll your own NSPasteboard call. Use this for the visual confirmation, or `Pasteboard.copy(_:)` when you only need the write.
 - ❌ Don't reduce `feedbackDuration` below 1.5s; the checkmark needs to register.
+- ❌ Don't chain your own `.help(...)` on an icon-only button. Pass `helpText:` so it carries one tooltip.
 
 ## Example
 ```swift

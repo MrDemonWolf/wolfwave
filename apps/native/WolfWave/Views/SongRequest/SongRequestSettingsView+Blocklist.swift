@@ -63,9 +63,13 @@ struct SongRequestBlocklistCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpace.s4) {
-            HStack {
-                Text("Blocklist")
-                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: DSSpace.s0) {
+                    Text("Blocklist")
+                        .cardTitle()
+                    Text("Block specific songs, artists, or people from being requested.")
+                        .cardCaption()
+                }
 
                 Spacer()
 
@@ -80,20 +84,19 @@ struct SongRequestBlocklistCard: View {
                 .accessibilityIdentifier("blocklist.clearAll")
             }
 
-            Text("Block specific songs, artists, or people from being requested.")
-                .font(.system(size: DSFont.Size.sm))
-                .foregroundStyle(.secondary)
+            // The type picker gets its own full-width line, and the field and Add
+            // share the line below, so nothing is squeezed at the minimum window.
+            Picker("Blocklist entry type", selection: $blocklistType) {
+                Text("Song").tag(BlocklistItem.BlockType.song)
+                Text("Artist").tag(BlocklistItem.BlockType.artist)
+                Text("Person").tag(BlocklistItem.BlockType.requester)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("songRequests.blocklist.type")
 
             HStack(spacing: DSSpace.s2) {
-                Picker("Blocklist entry type", selection: $blocklistType) {
-                    Text("Song").tag(BlocklistItem.BlockType.song)
-                    Text("Artist").tag(BlocklistItem.BlockType.artist)
-                    Text("Person").tag(BlocklistItem.BlockType.requester)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 180)
-
                 TextField(blocklistPlaceholder, text: $blocklistText)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: DSFont.Size.body))
@@ -125,7 +128,7 @@ struct SongRequestBlocklistCard: View {
 
                             Text(item.type.displayName)
                                 .font(.system(size: DSFont.Size.xs))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                                 .padding(.horizontal, DSSpace.s2)
                                 .padding(.vertical, DSSpace.s0)
                                 .background(.quaternary)
@@ -143,9 +146,9 @@ struct SongRequestBlocklistCard: View {
                                     }
                                 },
                                 accessibilityLabel: "Remove \(item.value) from blocklist",
-                                accessibilityIdentifier: "songRequests.blocklist.remove"
+                                accessibilityIdentifier: "songRequests.blocklist.remove",
+                                helpText: "Remove from blocklist"
                             )
-                            .help("Remove from blocklist")
                         }
                         .padding(.vertical, DSSpace.s0)
                     }

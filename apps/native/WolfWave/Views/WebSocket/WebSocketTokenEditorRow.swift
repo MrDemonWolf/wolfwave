@@ -116,9 +116,11 @@ struct WebSocketTokenEditorRow: View {
                         Text(title).font(.system(size: DSFont.Size.base, weight: .medium))
                         if streamerMode { StreamerModeBadge() }
                     }
+                    // Secondary, not tertiary: this line says what the token
+                    // can do, which is information, not decoration.
                     Text(subtitle)
                         .font(.system(size: DSFont.Size.sm))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
             }
@@ -149,7 +151,6 @@ struct WebSocketTokenEditorRow: View {
                     accessibilityLabel: isTokenRevealed ? "Hide token" : "Reveal token",
                     accessibilityIdentifier: revealButtonIdentifier
                 )
-                .help(isTokenRevealed ? "Hide token" : "Reveal token")
                 .disabled(streamerMode)
 
                 CopyButton(

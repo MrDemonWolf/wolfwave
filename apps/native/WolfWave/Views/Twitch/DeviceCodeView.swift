@@ -65,9 +65,9 @@ struct DeviceCodeView: View {
                     accessibilityIdentifier: "copyDeviceCodeButton",
                     feedbackDuration: 1.3,
                     isSensitive: true,
+                    helpText: "Copy code",
                     action: onCopy
                 )
-                .help("Copy code")
             }
             .transition(.move(edge: .top).combined(with: .opacity))
             .padding(DSSpace.s4)
