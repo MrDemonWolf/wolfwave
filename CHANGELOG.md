@@ -30,6 +30,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Faster Discord updates.** Skips, seeks and pauses reach Discord sooner. The member list can show the song title while it plays. Friends can click the title to open a link you've enabled, and a paused song now says "Paused" beside the artist.
 - **Clearer Stream Deck actions.** Next Track, Hold / Resume Queue, Show / Hide Overlay, and Request Audience use names that describe what they do. Tooltips explain playback effects, required connections, and hold-to-confirm actions.
 - **A shorter, clearer setup wizard.** Seven steps instead of eight, with Apple Music access right after Welcome because everything builds on it. The top says where you are ("Step 3 of 7 · Discord"), every step keeps its title in the same spot, and there is one button to move on: it reads Skip until you finish a sign-in, Next otherwise. Escape goes back. Shorter, plainer copy throughout.
 - **Setup shows what's on and lets you change it in one tap.** The Discord step tells you whether Discord is open and has a Listen-buttons switch. The Twitch step shows `!song` and `!last` with a switch each. Notifications are a button, not a switch you can't turn off. The last screen points at the wolf in your menu bar, even if you skip setup.

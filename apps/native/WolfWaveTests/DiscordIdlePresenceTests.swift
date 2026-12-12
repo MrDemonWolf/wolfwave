@@ -31,6 +31,9 @@ final class DiscordIdlePresenceTests: XCTestCase {
     func test_idleActivity_hasNoButtonsOrTimestamps() {
         let activity = DiscordPresenceBuilder.buildIdleActivity()
         // Idle is a static marker. No clickable buttons and no live ticker.
+        XCTAssertNil(activity["status_display_type"])
+        XCTAssertNil(activity["details_url"])
+        XCTAssertNil(activity["state_url"])
         XCTAssertNil(activity["buttons"])
         XCTAssertNil(activity["timestamps"])
     }
@@ -47,6 +50,13 @@ final class DiscordIdlePresenceTests: XCTestCase {
     }
 
     // MARK: - Mode helpers
+
+    func testPreviewShowsProgressOnlyWhenPlaying() {
+        XCTAssertTrue(DiscordPreviewCard.Mode.playing.showsProgress)
+        XCTAssertFalse(DiscordPreviewCard.Mode.paused.showsProgress)
+        XCTAssertFalse(DiscordPreviewCard.Mode.idleActivity.showsProgress)
+        XCTAssertFalse(DiscordPreviewCard.Mode.stopped.showsProgress)
+    }
 
     func test_mode_showsTrack_onlyForPlayingAndPaused() {
         XCTAssertTrue(DiscordPreviewCard.Mode.playing.showsTrack)

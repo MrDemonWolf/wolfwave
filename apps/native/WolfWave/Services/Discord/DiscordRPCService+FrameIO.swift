@@ -314,6 +314,10 @@ extension DiscordRPCService {
         let response: IPCFrame?
         let readErrno: Int32
         var rejection: IPCRejection?
+        /// The outbound frame went out in full, but answering a PING while
+        /// waiting for the reply failed. `writeResult` then describes the PONG,
+        /// so it must not be read as the frame never having been sent.
+        var pongWriteFailed = false
     }
 
     /// Response identity used while draining an IPC transaction.
@@ -368,6 +372,19 @@ extension DiscordRPCService {
         return header + payload
     }
 
+    /// How one command sent by ``sendCommand(_:)`` ended.
+    struct CommandOutcome: Equatable, Sendable {
+        /// A matched, non-error reply arrived on the still-current connection.
+        let succeeded: Bool
+        /// The whole frame reached the socket, so Discord may have acted on it
+        /// even if no reply came back.
+        let written: Bool
+
+        static let notWritten = CommandOutcome(succeeded: false, written: false)
+        static let failedAfterWrite = CommandOutcome(succeeded: false, written: true)
+        static let succeeded = CommandOutcome(succeeded: true, written: true)
+    }
+
     /// Sends one command and consumes its matching Discord reply atomically.
     ///
     /// The entire write plus reply-drain loop is a single ``ipcQueue`` block.
@@ -380,21 +397,23 @@ extension DiscordRPCService {
     /// keeps the connection. Only potentially transient rejections get a retry.
     ///
     /// - Parameter payload: Must carry a non-empty `nonce` and `cmd`.
-    /// - Returns: `true` only for a matched, non-error reply on the still-current
-    ///   connection.
+    /// - Returns: Whether Discord accepted the command, and whether the frame
+    ///   reached the socket at all. An invalid payload, a missing socket, or a
+    ///   failed write is ``CommandOutcome/notWritten``; a PONG that fails after
+    ///   the command went out is ``CommandOutcome/failedAfterWrite``.
     @discardableResult
-    func sendCommandFrame(_ payload: [String: Any]) async -> Bool {
+    func sendCommand(_ payload: [String: Any]) async -> CommandOutcome {
         guard let nonce = payload["nonce"] as? String,
               !nonce.isEmpty,
               let command = payload["cmd"] as? String,
               !command.isEmpty,
               let outbound = Self.encodeFrame(opcode: .frame, payload: payload) else {
             Log.error("DiscordRPCService: Invalid command payload", category: .discord)
-            return false
+            return .notWritten
         }
 
         let fd = socketFD
-        guard fd >= 0 else { return false }
+        guard fd >= 0 else { return .notWritten }
         let generation = connectionGeneration
         let readBuffer = ipcReadBuffer
         let timeoutNanoseconds = ipcTransactionTimeoutNanoseconds
@@ -408,17 +427,23 @@ extension DiscordRPCService {
             )
         }
 
-        guard ownsConnection(fd: fd, generation: generation) else { return false }
+        // A failed PONG carries its own write result, but the command had
+        // already gone out in full, so Discord may have acted on it.
+        let commandWritten = result.writeResult.ok || result.pongWriteFailed
+        let unanswered: CommandOutcome = commandWritten ? .failedAfterWrite : .notWritten
+
+        guard ownsConnection(fd: fd, generation: generation) else { return unanswered }
 
         guard result.writeResult.ok else {
             let err = result.writeResult.errno
             let reason = "\(err) (\(String(cString: strerror(err))))"
+            let what = result.pongWriteFailed ? "PONG write" : "Command write"
             Log.error(
-                "DiscordRPCService: Command write failed/timed out: \(reason)",
+                "DiscordRPCService: \(what) failed/timed out: \(reason)",
                 category: .discord
             )
             await handleConnectionLost(fd: fd, generation: generation)
-            return false
+            return unanswered
         }
 
         guard let response = result.response,
@@ -437,7 +462,7 @@ extension DiscordRPCService {
                 Log.warn("DiscordRPCService: Missing or mismatched command reply", category: .discord)
             }
             await handleConnectionLost(fd: fd, generation: generation)
-            return false
+            return .failedAfterWrite
         }
 
         if responsePayload["evt"] as? String == "ERROR" {
@@ -445,14 +470,14 @@ extension DiscordRPCService {
             Log.warn("DiscordRPCService: Discord rejected \(command) (code \(code ?? 0))", category: .discord)
             // Invalid payload, command, permissions, or client ID cannot be
             // fixed by re-sending the same activity on the same connection.
-            if let code, [4000, 4002, 4006, 4007].contains(code) { return false }
+            if let code, [4000, 4002, 4006, 4007].contains(code) { return .failedAfterWrite }
             if command == "SET_ACTIVITY",
                let args = payload["args"] as? [String: Any], let activity = args["activity"] as? [String: Any] {
                 retryRejectedPresence(activity, nonce: nonce)
             }
-            return false
+            return .failedAfterWrite
         }
-        return true
+        return .succeeded
     }
 
     /// A rejected handshake belongs only to the still-enabled socket generation.
@@ -534,7 +559,8 @@ extension DiscordRPCService {
                     return IPCTransactionResult(
                         writeResult: WriteResult(ok: false, errno: EMSGSIZE),
                         response: nil,
-                        readErrno: 0
+                        readErrno: 0,
+                        pongWriteFailed: true
                     )
                 }
                 let pongResult = writeFully(pong, fd: fd, deadline: deadline)
@@ -542,7 +568,8 @@ extension DiscordRPCService {
                     return IPCTransactionResult(
                         writeResult: pongResult,
                         response: nil,
-                        readErrno: 0
+                        readErrno: 0,
+                        pongWriteFailed: true
                     )
                 }
                 continue

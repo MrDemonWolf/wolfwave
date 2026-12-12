@@ -116,6 +116,7 @@ final class DiscordPresenceBuilderTests: WolfWaveTestCase {
             duration: 0, elapsed: 0, appleMusicURL: nil, songLinkURL: nil,
             defaults: defaults, now: Date())
         XCTAssertEqual((activity["details"] as? String)?.count, 128)
+        XCTAssertTrue((activity["details"] as? String)?.hasSuffix("…") == true)
         XCTAssertEqual(((activity["assets"] as? [String: String])?["large_text"])?.count, 128)
     }
 
@@ -465,5 +466,66 @@ final class DiscordPresenceBuilderTests: WolfWaveTestCase {
             artist: "Sade", playlist: .named(longPlaylist), style: .artistLine
         )
         XCTAssertEqual(line.count, AppConstants.Discord.activityTextMaxLength)
+    }
+}
+
+extension DiscordPresenceBuilderTests {
+    func testButtonBoundsIncludeNormalizedURLAndUnicodeLabel() {
+        let prefix = "https://music.apple.com/"
+        let url = prefix + String(repeating: "a", count: 512 - prefix.count)
+        defaults.set("X", forKey: AppConstants.UserDefaults.discordButton1Label)
+        let button = DiscordPresenceBuilder.resolveButton(index: 1, url: url, defaults: defaults)
+        XCTAssertEqual(button?["url"], url)
+        XCTAssertEqual(button?["label"], "X")
+        XCTAssertNil(DiscordPresenceBuilder.resolveButton(index: 1, url: url + "a", defaults: defaults))
+        let encoded = String(url.dropLast()) + "é"
+        XCTAssertNil(DiscordPresenceBuilder.resolveButton(index: 1, url: encoded, defaults: defaults))
+        defaults.set(String(repeating: "🐺", count: 17), forKey: AppConstants.UserDefaults.discordButton1Label)
+        let label = DiscordPresenceBuilder.resolveButton(index: 1, url: url, defaults: defaults)?["label"]
+        XCTAssertEqual(label, String(repeating: "🐺", count: 15) + "…")
+    }
+
+    func testTitleUsesOnlySharedDestinationsAndPlayingStatus() {
+        func card(_ title: String = "Song", paused: Bool = false) -> [String: Any] {
+            DiscordPresenceBuilder.buildActivity(
+                track: title, artist: "Artist", album: "", artworkURL: nil,
+                duration: 120, elapsed: 5, appleMusicURL: "https://music.apple.com/song",
+                songLinkURL: "https://song.link/song", isPaused: paused, defaults: defaults, now: Date())
+        }
+        XCTAssertEqual(card()["status_display_type"] as? Int, 2)
+        XCTAssertEqual(card()["details_url"] as? String, "https://music.apple.com/song")
+        XCTAssertNil(card()["state_url"])
+        XCTAssertNil(card("")["status_display_type"])
+        XCTAssertNil(card("")["details_url"])
+        XCTAssertNil(card(paused: true)["status_display_type"])
+        XCTAssertEqual(card(paused: true)["state"] as? String, "Paused · Artist")
+        defaults.set(false, forKey: AppConstants.UserDefaults.discordButton1Enabled)
+        XCTAssertEqual(card()["details_url"] as? String, "https://song.link/song")
+        defaults.set(false, forKey: AppConstants.UserDefaults.discordButtonsEnabled)
+        XCTAssertNil(card()["details_url"])
+        XCTAssertNil(card(paused: true)["details_url"])
+    }
+
+    func testClippingAndPausedPlaylistKeepWholeCharacters() {
+        let line = DiscordPresenceBuilder.stateLine(
+            artist: "  ", playlist: .anonymous, style: .artistLine, isPaused: true)
+        XCTAssertEqual(line, "Paused · From a playlist")
+        let name = String(repeating: "🐺", count: 100)
+        let tooltip = DiscordPresenceBuilder.smallText(playlist: .named(name), style: .iconTooltip)
+        XCTAssertLessThanOrEqual(tooltip.utf16.count, 128)
+        XCTAssertTrue(tooltip.hasSuffix("🐺…"))
+        XCTAssertEqual(DiscordPresenceBuilder.stateLine(
+            artist: String(repeating: "a", count: 128), playlist: nil, style: .artistLine
+        ), String(repeating: "a", count: 128))
+    }
+
+    func testOutOfRangeSeeksClampToTrack() {
+        for (elapsed, start) in [(-10.0, 200_000), (130.0, 80_000)] {
+            let activity = DiscordPresenceBuilder.buildActivity(
+                track: "Song", artist: "Artist", album: "", artworkURL: nil,
+                duration: 120, elapsed: elapsed, appleMusicURL: nil, songLinkURL: nil,
+                defaults: defaults, now: Date(timeIntervalSince1970: 200))
+            XCTAssertEqual(activity["timestamps"] as? [String: Int], ["start": start, "end": start + 120_000])
+        }
     }
 }

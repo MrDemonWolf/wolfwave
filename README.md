@@ -34,8 +34,10 @@ reach the [stable release](https://github.com/MrDemonWolf/WolfWave/releases/late
 
 ### Discord, OBS and Stream Deck
 
-- **Discord Rich Presence.** Show the song and album art on your
-  profile with Discord Stable, PTB, or Canary on the same Mac.
+- **Discord Rich Presence.** Show the song title in the member list
+  and album art on your profile with Discord Stable, PTB, or Canary on
+  the same Mac. Friends can click the title to open a listening link
+  you enable.
 - **OBS browser source.** A now-playing card with five themes
   (`Default`, `Dark`, `Light`, `Glass`, `Neon`) and five layouts
   (`Horizontal`, `Vertical`, `Compact`, `Vinyl`, `Classic`).
@@ -104,6 +106,8 @@ Discord without connecting Twitch.
    Requests. Add **Require My Approval** if you want to screen them.
 4. **Turn on Discord.** Enable **Show on Discord** in **Settings > Discord**.
    WolfWave connects when you open Discord or right away if it's already open.
+   Use **Show buttons** to control the listening links. Choose whether to
+   keep or hide a paused song.
 5. **Add the overlay.** Copy the link from **Settings > Stream Widgets**
    into an OBS Browser Source. [Pick a size](#overlay-sizes) below.
 

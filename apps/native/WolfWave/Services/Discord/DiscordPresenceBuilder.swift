@@ -65,8 +65,14 @@ nonisolated enum DiscordPresenceBuilder {
         var activity: [String: Any] = [
             "type": AppConstants.Discord.listeningActivityType
         ]
-        if let details = activityText(track) { activity["details"] = details }
-        if let state = activityText(stateLine(artist: artist, playlist: playlistDisplay, style: style)) {
+        if let details = activityText(track) {
+            activity["details"] = details
+            // Details in the member list while playing. Fall back to the app
+            // name when paused, idle or untitled.
+            if !isPaused { activity["status_display_type"] = 2 }
+        }
+        let line = stateLine(artist: artist, playlist: playlistDisplay, style: style, isPaused: isPaused)
+        if let state = activityText(line) {
             activity["state"] = state
         }
 
@@ -91,7 +97,7 @@ nonisolated enum DiscordPresenceBuilder {
         // the timestamps from the next non-paused update.
         if duration > 0, !isPaused, elapsed.isFinite, duration.isFinite {
             let nowEpoch = now.timeIntervalSince1970
-            let start = nowEpoch - elapsed
+            let start = nowEpoch - min(max(elapsed, 0), duration)
             let end = start + duration
             // `isFinite` above is not enough on its own. A finite `Double` runs
             // to ~1.8e308, and `Int(_: Double)` traps past `Int.max`, so a
@@ -114,6 +120,9 @@ nonisolated enum DiscordPresenceBuilder {
         }
         if !buttons.isEmpty {
             activity["buttons"] = buttons
+            // Only link a title to a destination the user already shares.
+            // Neither track URL is an artist or playlist page for state_url.
+            if activity["details"] != nil { activity["details_url"] = buttons.first?["url"] }
         }
 
         return activity
@@ -122,10 +131,21 @@ nonisolated enum DiscordPresenceBuilder {
     /// Discord text fields accept 2–128 characters. Preserve one-character
     /// metadata with a zero-width space, which doesn't change the rendered text.
     private static func activityText(_ value: String) -> String? {
-        let capped = String(value.trimmingCharacters(in: .whitespacesAndNewlines)
-            .prefix(AppConstants.Discord.activityTextMaxLength))
+        let capped = clipped(value.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !capped.isEmpty else { return nil }
         return capped.count == 1 ? capped + "\u{200B}" : capped
+    }
+
+    /// Keep whole grapheme clusters within Discord's text budget, including
+    /// when a client counts UTF-16 units. Reserve the last unit for an ellipsis.
+    private static func clipped(_ text: String, limit: Int = AppConstants.Discord.activityTextMaxLength) -> String {
+        guard text.utf16.count > limit else { return text }
+        var remaining = limit - 1
+        let prefix = text.prefix { character in
+            remaining -= character.utf16.count
+            return remaining >= 0
+        }
+        return prefix + "…"
     }
 
     /// Builds the minimal opt-in "Idle" activity payload (no track, timestamps,
@@ -170,8 +190,8 @@ nonisolated enum DiscordPresenceBuilder {
     ) -> [String: String]? {
         guard (defaults.object(forKey: AppConstants.UserDefaults.discordButtonsEnabled) as? Bool)
                 ?? AppConstants.UserDefaults.Defaults.discordButtonsEnabled,
-              let sourceURL = url, let url = Preferences.normalizedHTTPSURL(sourceURL, maxLength: 2_048),
-              !url.isEmpty else { return nil }
+              let sourceURL = url, let url = Preferences.normalizedHTTPSURL(sourceURL, maxLength: 512),
+              !url.isEmpty, url.count <= 512 else { return nil }
         guard let keys = buttonKeys(for: index) else { return nil }
 
         // A missing key reads as the canonical default (on for both buttons).
@@ -184,7 +204,7 @@ nonisolated enum DiscordPresenceBuilder {
         let stored = (defaults.string(forKey: keys.label) ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let resolved = stored.isEmpty ? keys.defaultLabel : stored
-        let truncated = String(resolved.prefix(AppConstants.Discord.buttonLabelMaxLength))
+        let truncated = clipped(resolved, limit: AppConstants.Discord.buttonLabelMaxLength)
         guard !truncated.isEmpty else { return nil }
 
         return ["label": truncated, "url": url]
@@ -261,21 +281,19 @@ nonisolated enum DiscordPresenceBuilder {
     static func stateLine(
         artist: String,
         playlist: PlaylistDisplay?,
-        style: DiscordPlaylistStyle
+        style: DiscordPlaylistStyle,
+        isPaused: Bool = false
     ) -> String {
-        let cap = AppConstants.Discord.activityTextMaxLength
-        guard style == .artistLine, let playlist else {
-            return String(artist.prefix(cap))
+        var parts = isPaused ? ["Paused"] : []
+        let artist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !artist.isEmpty { parts.append(artist) }
+        if style == .artistLine, let playlist {
+            switch playlist {
+            case .named(let name): parts.append(name)
+            case .anonymous: parts.append(AppConstants.Discord.playlistAnonymousLabel)
+            }
         }
-        let label: String
-        switch playlist {
-        case .named(let name): label = name
-        case .anonymous:       label = AppConstants.Discord.playlistAnonymousLabel
-        }
-        let joined = artist.isEmpty
-            ? label
-            : artist + AppConstants.Discord.playlistSeparator + label
-        return String(joined.prefix(cap))
+        return clipped(parts.joined(separator: AppConstants.Discord.playlistSeparator))
     }
 
     /// Builds the small-icon tooltip text, describing the playlist for `.iconTooltip` style.
@@ -290,7 +308,7 @@ nonisolated enum DiscordPresenceBuilder {
         case .named(let name):
             let text = AppConstants.Discord.playlistTooltipPrefix
                 + AppConstants.Discord.playlistSeparator + name
-            return String(text.prefix(AppConstants.Discord.activityTextMaxLength))
+            return clipped(text)
         case .anonymous:
             return AppConstants.Discord.playlistAnonymousTooltip
         }

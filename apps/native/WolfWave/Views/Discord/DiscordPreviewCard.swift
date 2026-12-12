@@ -37,7 +37,7 @@ struct DiscordPreviewCard: View {
     enum Mode: Equatable {
         /// A track is actively playing. Full card, moving progress, buttons.
         case playing
-        /// A track is loaded but paused. Track stays, frozen bar, "Paused" badge.
+        /// A track is loaded but paused. Track stays, no bar, "Paused" badge.
         case paused
         /// Apple Music is open but nothing is playing. Real presence is cleared.
         case stopped
@@ -57,6 +57,8 @@ struct DiscordPreviewCard: View {
 
         /// Whether this mode renders the track + buttons (vs. an empty state).
         var showsTrack: Bool { self == .playing || self == .paused }
+
+        var showsProgress: Bool { self == .playing }
 
         /// Whether the header reads "LISTENING TO WOLFWAVE" (an activity is on
         /// the profile) vs. just "WOLFWAVE" (no activity).
@@ -231,8 +233,10 @@ struct DiscordPreviewCard: View {
                     .font(.system(size: DSFont.Size.body))
                     .foregroundStyle(Color.white.opacity(0.55))
                     .lineLimit(1)
-                progressBar
-                    .padding(.top, DSSpace.s1)
+                if mode.showsProgress {
+                    progressBar
+                        .padding(.top, DSSpace.s1)
+                }
             }
         }
         // Paused playback is dimmed and desaturated to read as "on hold".

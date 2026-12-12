@@ -113,7 +113,11 @@ nonisolated final class ArtworkService: @unchecked Sendable {
     /// additional callers append their completion and wait instead of issuing
     /// a duplicate request. Single-flight dedupes concurrent misses (e.g.
     /// menu bar + Discord both fetching on the same track change).
-    private var inFlight: [InFlightKey: [@Sendable (TrackLinks) -> Void]] = [:]
+    private struct Waiter {
+        let subscriber: ObjectIdentifier?
+        let completion: @Sendable (TrackLinks) -> Void
+    }
+    private var inFlight: [InFlightKey: [Waiter]] = [:]
 
     /// Serial queue protecting cache mutations.
     private let cacheQueue = DispatchQueue(
@@ -241,7 +245,14 @@ nonisolated final class ArtworkService: @unchecked Sendable {
     ///   - track: Song title.
     ///   - artist: Artist name.
     ///   - completion: Called with a `TrackLinks` value. Called on an arbitrary URLSession queue.
-    func fetchTrackLinks(track: String, artist: String, completion: @escaping @Sendable (TrackLinks) -> Void) {
+    ///   - subscriber: Services that only need one callback per pending track pass
+    ///     their identity. Ordinary callers each receive their own completion.
+    func fetchTrackLinks(
+        track: String,
+        artist: String,
+        subscriber: ObjectIdentifier? = nil,
+        completion: @escaping @Sendable (TrackLinks) -> Void
+    ) {
         let cacheKey = CacheKey(artist: artist, track: track)
 
         // Atomically check cache + register as in-flight waiter under one lock.
@@ -265,11 +276,15 @@ nonisolated final class ArtworkService: @unchecked Sendable {
                 return .hit(cached)
             }
             let inFlightKey = InFlightKey(cacheKey: cacheKey, generation: cacheGeneration)
+            let waiter = Waiter(subscriber: subscriber, completion: completion)
             if inFlight[inFlightKey] != nil {
-                inFlight[inFlightKey]?.append(completion)
+                if let subscriber, inFlight[inFlightKey]?.contains(where: { $0.subscriber == subscriber }) == true {
+                    return .waiter
+                }
+                inFlight[inFlightKey]?.append(waiter)
                 return .waiter
             }
-            inFlight[inFlightKey] = [completion]
+            inFlight[inFlightKey] = [waiter]
             return .leader(inFlightKey)
         }
 
@@ -569,13 +584,13 @@ nonisolated final class ArtworkService: @unchecked Sendable {
     /// Called outside the cache lock to avoid holding it while running arbitrary
     /// caller code.
     private func finishInFlight(inFlightKey: InFlightKey, with links: TrackLinks) {
-        let waiters: [@Sendable (TrackLinks) -> Void] = cacheQueue.sync {
+        let waiters = cacheQueue.sync {
             let pending = inFlight[inFlightKey] ?? []
             inFlight.removeValue(forKey: inFlightKey)
             return pending
         }
         for waiter in waiters {
-            waiter(links)
+            waiter.completion(links)
         }
     }
 
@@ -605,6 +620,9 @@ nonisolated final class ArtworkService: @unchecked Sendable {
     func hasAttemptedTrackLinks(track: String, artist: String) -> Bool {
         let cacheKey = CacheKey(artist: artist, track: track)
         return cacheQueue.sync {
+            // Positive artwork stays hot until eviction, just as in fetchTrackLinks.
+            // Otherwise a week-old hit immediately re-enters the refresh callback.
+            if cache[cacheKey] != nil { return true }
             // Mirror `fetchTrackLinks`' TTL check: an expired miss is treated as
             // not-yet-attempted so callers re-drive resolution instead of
             // showing "No link found" forever past the lookup TTL.
@@ -692,7 +710,7 @@ nonisolated final class ArtworkService: @unchecked Sendable {
         else { return }
 
         let loadTime = now()
-        for entry in snapshot.entries {
+        for entry in snapshot.entries.suffix(cacheMaxEntries) {
             if loadTime.timeIntervalSince(entry.resolvedAt) >= AppConstants.API.artworkLookupTTL { continue }
             let key = entry.key
             if let artworkURL = entry.artworkURL { cache[key] = artworkURL }

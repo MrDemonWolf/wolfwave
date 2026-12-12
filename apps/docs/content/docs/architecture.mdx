@@ -211,8 +211,9 @@ To add a command: implement `BotCommand`, register it in `registerDefaultCommand
 
 ### DiscordRPCService
 
-Shows "Listening to WolfWave" on your Discord profile.
+Sends a Listening activity with the track title as the member-list status during playback. The title links to the first enabled, valid profile button. The artist line has no link because the lookup only returns song destinations.
 
+- **Update timing.** WolfWave coalesces changes within 250 ms and counts retries and clears toward [Discord's five presence updates per 20 seconds](https://docs.discord.com/developers/events/gateway-events#update-presence). A single delayed send keeps the latest change when the window is full. Identical cards and repeated clears use no slots, and a frame that never reaches the socket gives its slot back.
 - **Local IPC socket** at `$TMPDIR/discord-ipc-{0..9}`. No bot token, no server.
 - **Album art** URLs come from the shared `ArtworkService` (iTunes Search API), cached in memory and in `Application Support/WolfWave/Cache/artwork-links.json`. `ArtworkImageLoader` keeps the displayed bitmap while its replacement downloads through the shared URLSession cache. General and Discord previews crossfade resolved replacements, reject stale responses, and use a placeholder for completed misses. Reduce Motion uses an immediate replacement.
 - **Auto-reconnect.** WolfWave checks for Discord Stable, PTB, and Canary when you enable the integration, then listens for macOS launch and quit notifications. If the socket is still starting or drops, WolfWave retries with exponential backoff while a client is open.
@@ -221,12 +222,13 @@ Shows "Listening to WolfWave" on your Discord profile.
 
 #### Paused state
 
-Discord has no "paused" flag, so WolfWave changes two things while Music is paused:
+When a paused song stays visible, WolfWave makes three changes.
 
 1. It drops the `timestamps` block, so Discord stops the progress ticker.
 2. It swaps `assets.small_image` from `play` to `pause`, with `small_text` set to `"Paused"`.
+3. It puts "Paused" before the artist and lets the member list return to the app name.
 
-Track text, the large image, and buttons stay the same. Fork maintainers must upload the art assets; see [Development](/docs/development#rich-presence-art-assets-fork-maintainers).
+The title, large image and buttons stay the same. Fork maintainers can find the required art assets in [Development](/docs/development#rich-presence-art-assets-fork-maintainers).
 
 ### WebSocketServerService
 
