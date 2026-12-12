@@ -638,6 +638,35 @@ extension DiscordRPCServiceTests {
         let delay = await service.presenceBudgetDelay
         XCTAssertGreaterThan(delay, .zero, "a written frame keeps its slot")
     }
+
+    /// A PING that Discord sends after the command and then hangs up on must
+    /// not make the command look unsent. Whether the PONG write fails or the
+    /// reply read hits end-of-file first, the slot stays charged.
+    func testFailedPongAfterWrittenFrameStaysCharged() async throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        guard sockets.allSatisfy({ $0 >= 0 }) else { return }
+        let peerFD = sockets[1]
+        XCTAssertTrue(configureTestSocketTimeouts(sockets[0]))
+        XCTAssertTrue(configureTestSocketTimeouts(peerFD))
+        let service = DiscordRPCService(clientID: "test", discordProcesses: { [] })
+        await service.installTestSocket(sockets[0])
+        await service.chargePresenceBudget(4)
+        let peer = Task.detached { () throws -> String? in
+            let payload = try readRPCPayload(from: peerFD)
+            try writeRPCFrame(opcode: .ping, payload: Data("{}".utf8), to: peerFD)
+            Darwin.close(peerFD)
+            let args = payload["args"] as? [String: Any]
+            return (args?["activity"] as? [String: Any])?["details"] as? String
+        }
+
+        await service.sendActivityFrame(["details": "Pinged"])
+
+        let received = try await peer.value
+        XCTAssertEqual(received, "Pinged")
+        let delay = await service.presenceBudgetDelay
+        XCTAssertGreaterThan(delay, .zero, "the command went out before the PONG failed")
+    }
 }
 
 // MARK: - Presence clock and queue probes
