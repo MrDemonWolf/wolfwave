@@ -180,6 +180,37 @@ extension ListeningHistoryServiceTests {
         #expect(!HistoryClearMarkerStore(directory: dir).isPending)
     }
 
+    /// The detached loader outlives `shutdown()`'s cancel, so a delete there
+    /// could erase plays flushed at quit. Recovery must run on the main actor.
+    @Test("Launch clear recovery deletes on the main actor, never in the background loader")
+    func testLaunchClearRecoveryStaysOnMainActor() async {
+        let dir = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fixture = seedClearFixture(directory: dir)
+        #expect(HistoryClearMarkerStore(directory: dir).begin())
+        let completedOffMain = ThreadSafeBox(false)
+        let marker = HistoryClearMarkerStore(
+            directory: dir,
+            completeOverride: {
+                if !Thread.isMainThread { completedOffMain.set(true) }
+                return true
+            })
+        let service = ListeningHistoryService(
+            store: fixture.log,
+            tallyStore: fixture.tally,
+            clearMarkerStore: marker,
+            enabled: true)
+
+        await service.loadFromDisk()
+
+        #expect(!completedOffMain.value)
+        #expect(service.records.isEmpty)
+        #expect(!service.clearIsPending)
+        #expect(fixture.log.loadAll().isEmpty)
+        #expect(fixture.tally.load().isEmpty)
+        #expect(!marker.isPending)
+    }
+
     // MARK: - Disk Load
 
     @Test("loadFromDisk restores previously recorded plays")

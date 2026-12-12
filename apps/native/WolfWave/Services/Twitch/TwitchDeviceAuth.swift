@@ -707,7 +707,15 @@ nonisolated final class TwitchDeviceAuth: Sendable {
     ///   refresh token is dead); `http(status:retryAfter:)` for any other
     ///   non-2xx; `invalidResponse` for an empty refresh token or a body without
     ///   a rotated refresh token; `transport` for network failures;
-    ///   `CancellationError` when cancelled.
+    ///   `CancellationError` when cancelled before the request is sent.
+    ///
+    /// Once sent, the exchange is shielded from cancellation: it runs in its own
+    /// unstructured task, so cancelling the caller neither aborts the request nor
+    /// drops its answer. Twitch spends the old refresh token as soon as it handles
+    /// the request, so an aborted exchange would strand the rotated pair. A 2xx
+    /// body is therefore always returned, and the caller (which owns the
+    /// cancellation) decides whether it may still be committed. A cancelled
+    /// caller can wait up to the 15 s request timeout for that answer.
     func refreshAccessToken(refreshToken: String) async throws -> TwitchTokenResponse {
         guard !clientID.isEmpty else { throw TwitchDeviceAuthError.invalidClient }
         guard !refreshToken.isEmpty else { throw TwitchDeviceAuthError.invalidResponse }
@@ -722,9 +730,16 @@ nonisolated final class TwitchDeviceAuth: Sendable {
         ]
         let request = makeFormPOST(url: tokenURL, params: params)
 
+        try Task.checkCancellation()
+        let session = self.session
+        // Shield the exchange: the async URLSession API aborts a request when
+        // the awaiting task is cancelled, after Twitch may already have spent
+        // the refresh token. An unstructured task is not cancelled with its
+        // awaiter, so the rotated pair always reaches the caller.
+        let exchange = Task { try await session.data(for: request) }
+
         do {
-            let (data, response) = try await session.data(for: request)
-            try Task.checkCancellation()
+            let (data, response) = try await exchange.value
             guard let http = response as? HTTPURLResponse else {
                 throw TwitchDeviceAuthError.invalidResponse
             }

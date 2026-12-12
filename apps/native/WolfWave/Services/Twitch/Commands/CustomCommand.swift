@@ -461,11 +461,13 @@ nonisolated enum CustomCommandRenderer {
     /// a chatter typing `$song` as an argument gets the literal text back.
     /// Unknown `$` sequences pass through unchanged.
     ///
-    /// Chat-injection guard: if the output starts with a substituted value
-    /// (every one can come from chat: names, arguments, and song titles, since
-    /// viewers pick requested songs) and that value begins with `!`, `/`, or
-    /// `.`, an invisible separator (U+2063) is prepended so Twitch and other
-    /// bots don't treat the bot's reply as a command.
+    /// Chat-injection guard: if the first visible character of the output
+    /// comes from a substituted value (every one can come from chat: names,
+    /// arguments, and song titles, since viewers pick requested songs) and it
+    /// is `!`, `/`, or `.`, leading whitespace is dropped and an invisible
+    /// separator (U+2063) is prepended so Twitch and other bots don't treat
+    /// the bot's reply as a command. Leading whitespace doesn't hide a command:
+    /// the send path and the EventSub echo both trim it away.
     ///
     /// - Parameters:
     ///   - template: The stored response with `$` tokens.
@@ -499,13 +501,17 @@ nonisolated enum CustomCommandRenderer {
         var index = template.startIndex
         // Every substituted value can come from chat: names and arguments
         // directly, song titles because viewers pick requested songs.
-        var startsWithSubstitution = false
+        /// Whether the first non-whitespace character came from a substituted
+        /// value; nil until one is emitted.
+        var leadIsSubstituted: Bool?
         while index < template.endIndex {
             if template[index] == "$",
                let (token, value) = orderedTokens.first(where: {
                    template[index...].hasPrefix($0.0)
                }) {
-                if output.isEmpty { startsWithSubstitution = true }
+                if leadIsSubstituted == nil, value.contains(where: { !$0.isWhitespace }) {
+                    leadIsSubstituted = true
+                }
                 output += value
                 index = template.index(index, offsetBy: token.count)
                 continue
@@ -516,20 +522,33 @@ nonisolated enum CustomCommandRenderer {
                (1...9).contains(position) {
                 let next = template.index(after: index)
                 let value = position <= args.count ? args[position - 1] : ""
-                if output.isEmpty { startsWithSubstitution = true }
+                if leadIsSubstituted == nil, value.contains(where: { !$0.isWhitespace }) {
+                    leadIsSubstituted = true
+                }
                 output += value
                 index = template.index(after: next)
                 continue
             }
+            if leadIsSubstituted == nil, !template[index].isWhitespace { leadIsSubstituted = false }
             output.append(template[index])
             index = template.index(after: index)
         }
-        // Only the first non-empty emitted piece decides: a command prefix
-        // later in the line is harmless, and literal template text is the
-        // streamer's own choice.
-        if startsWithSubstitution, let first = output.first, "!/.".contains(first) {
-            output.insert("\u{2063}", at: output.startIndex)
-        }
-        return output.truncatedForChat()
+        // Only the first visible character decides: a command prefix later in
+        // the line is harmless, and literal template text is the streamer's
+        // own choice.
+        let guarded = leadIsSubstituted == true ? neutralizingLeadingCommand(output) : output
+        return guarded.truncatedForChat()
+    }
+
+    /// Drops leading whitespace and prepends U+2063 when the first visible
+    /// character is `!`, `/`, or `.`; otherwise returns `output` unchanged.
+    ///
+    /// Dropping the whitespace changes nothing on the wire, since the send path
+    /// trims it anyway. U+2063 is not whitespace, so it survives that trim and
+    /// ``TwitchChatService/isPotentialCommand(_:)`` rejects the echoed reply.
+    private static func neutralizingLeadingCommand(_ output: String) -> String {
+        guard let start = output.firstIndex(where: { !$0.isWhitespace }),
+              "!/.".contains(output[start]) else { return output }
+        return "\u{2063}" + output[start...]
     }
 }

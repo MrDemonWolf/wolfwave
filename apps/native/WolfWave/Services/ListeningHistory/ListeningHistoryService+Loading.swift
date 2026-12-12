@@ -44,8 +44,8 @@ extension ListeningHistoryService {
 
         /// Everything the detached reader decided, applied on the main actor
         /// only if no clear happened meanwhile. `should…` flags are deferred
-        /// writes; the reader itself only reads, except for finishing a
-        /// pending clear.
+        /// writes; the reader itself never writes. `clearRecoveryPending`
+        /// means a clear marker was found and the main actor must finish it.
         struct LoadResult: Sendable {
             let records: [PlayRecord]
             let tally: LifetimeTally
@@ -61,18 +61,15 @@ extension ListeningHistoryService {
         let result = await Task.detached(priority: .utility) { () -> LoadResult in
             let preserveLifetime = retentionDays <= 0
             if clearMarkerStore.isPending {
-                let logCleared = store.clear()
-                let tallyCleared = tallyStore.clear()
-                let completed = logCleared && tallyCleared
-                    && clearMarkerStore.complete()
-                guard completed else {
-                    return LoadResult(
-                        records: [], tally: .empty,
-                        retentionExpiredCount: 0, foldedCount: 0,
-                        shouldRewrite: false, shouldClearTally: false,
-                        shouldSaveTally: false, nextSequence: 1,
-                        clearRecoveryPending: true)
-                }
+                // Finished on the main actor by completePendingClear(). This
+                // task is unstructured and outlives shutdown()'s cancel, so a
+                // delete here could erase plays shutdown() just flushed.
+                return LoadResult(
+                    records: [], tally: .empty,
+                    retentionExpiredCount: 0, foldedCount: 0,
+                    shouldRewrite: false, shouldClearTally: false,
+                    shouldSaveTally: false, nextSequence: 1,
+                    clearRecoveryPending: true)
             }
             var all = store.loadAll()
             var tally = preserveLifetime ? tallyStore.load() : .empty
@@ -194,18 +191,25 @@ extension ListeningHistoryService {
             isLoaded = true
             needsCompaction = false
             needsTallyPersistence = false
+            // The reader saw the marker, so the clear is pending even if the
+            // flag says otherwise. Plays from this load are still buffered in
+            // memory, so deleting the files again here cannot lose any.
+            clearIsPending = true
             if completePendingClear() {
                 finishLoading()
+                Log.info(
+                    "ListeningHistoryService: Completed interrupted history clear",
+                    category: .history)
             } else {
                 // Records captured while deletion is unresolved cannot be
                 // appended behind the tombstone; recovery would erase them.
                 deferredDuringLoad.removeAll()
                 isLoading = false
                 rebuildSnapshot()
+                Log.error(
+                    "ListeningHistoryService: History clear still pending after launch recovery",
+                    category: .history)
             }
-            Log.error(
-                "ListeningHistoryService: History clear still pending after launch recovery",
-                category: .history)
             return
         }
         clearIsPending = false

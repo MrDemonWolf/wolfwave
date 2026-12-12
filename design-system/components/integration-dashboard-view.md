@@ -5,7 +5,7 @@
 ## Purpose
 Connection dashboard on the General pane. One row per integration (Twitch chat, Discord profile, Stream Widgets) with brand glyph, plain-language status subtitle, `StatusChip`, and a "Configure ›" route into the relevant settings pane. Below the row-width token, the status and action move beneath the description, inside the text column, so compact windows keep readable labels and every control shares the row title's left edge.
 
-The Twitch row shows **Muted** while connected and muted. The other rows report **connections, not what an audience sees**. A connected Discord session does not mean a song is showing, and a running widget server does not mean OBS loaded the browser source. Chip and subtitle copy must stay inside that limit.
+The Twitch row shows **Muted** while connected and muted, unless Music permission is missing (Paused outranks Muted, since paid playback needs that permission too). The other rows report **connections, not what an audience sees**. A connected Discord session does not mean a song is showing, and a running widget server does not mean OBS loaded the browser source. Chip and subtitle copy must stay inside that limit.
 
 ## API
 ```swift
@@ -33,13 +33,16 @@ IntegrationDashboardView(
 | `trackingEnabled` | `Bool` | The "Sync Music" setting (default `true`). Off pauses the Discord and Stream Widgets rows, since WolfWave clears the song from both. Twitch is unchanged: chat commands and paid requests still work. |
 | `configure` | `(Section) -> Void` | Routes to `.twitch / .discord / .obs`. |
 
+The view reads one value itself: `WebSocketServerService.widgetHTTPFailed` (the widget page server gave up binding its port), kept in `@State` and re-read on every `.websocketServerStateChanged` notification. `ServerState` covers only the WebSocket listener, so without it the row read **Running** while OBS got no page.
+
 ### Status resolution
 
-`IntegrationDashboardView.Status` is a pure, `nonisolated` value (a `StatusChip.Descriptor` plus the subtitle) with one static resolver per row: `twitch(...)`, `discord(...)`, `widget(...)`. Each reports the first thing in the user's way: Music permission, then the switch, then Sync Music (Discord and Stream Widgets only), then the connection. `discord(...)` and `widget(...)` take `trackingEnabled: Bool = true`, so existing calls compile unchanged. Add or change a state there, not in the view body, and pin it in `IntegrationDashboardViewTests`.
+`IntegrationDashboardView.Status` is a pure, `nonisolated` value (a `StatusChip.Descriptor` plus the subtitle) with one static resolver per row: `twitch(...)`, `discord(...)`, `widget(...)`. Each reports the first thing in the user's way: Music permission, then the switch, then Sync Music (Discord and Stream Widgets only), then the connection. `discord(...)` and `widget(...)` take `trackingEnabled: Bool = true`, and `widget(...)` takes `widgetServerFailed: Bool = false`, so existing calls compile unchanged. Add or change a state there, not in the view body, and pin it in `IntegrationDashboardViewTests`.
 
 | Row | State | Chip | Tint |
 |---|---|---|---|
 | any | Music permission denied | Paused | `warning` |
+| Twitch | connected and muted (permission granted) | Muted | `neutral` |
 | Twitch | connected / not | Connected / Disconnected | `success` / `neutral` |
 | Discord | switch off | Off | `neutral` |
 | Discord | switch on, Sync Music off | Paused ("Paused while Sync Music is off.") | `warning` |
@@ -47,6 +50,7 @@ IntegrationDashboardView(
 | Discord | disconnected with a failure | From `DiscordSettingsView.connectionChip`: Discord not running / Refused / Blocked / Not configured | `neutral` / `error` / `error` / `warning` |
 | Stream Widgets | stopped | Off | `neutral` |
 | Stream Widgets | error | Couldn't start (outranks Sync Music being off) | `error` |
+| Stream Widgets | listening or starting, widget page failed to bind | Couldn't start ("The widget page couldn't start…", outranks Sync Music being off) | `error` |
 | Stream Widgets | listening or starting, Sync Music off | Paused ("Track updates are paused while Sync Music is off.") | `warning` |
 | Stream Widgets | listening / starting | Running / Starting | `success` / `warning` |
 

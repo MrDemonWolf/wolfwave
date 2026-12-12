@@ -33,6 +33,12 @@ export interface WolfWaveState {
   phase: ConnectionPhase;
   /** App version from the `welcome` frame, empty until connected. */
   serverVersion: string;
+  /**
+   * The WolfWave version that rejected our protocol, empty when none has.
+   * Kept across reconnects so the same app does not look healthy again after a
+   * restart or a dropped socket; a `welcome` from any other version clears it.
+   */
+  outdatedVersion: string;
   track: string;
   artist: string;
   album: string;
@@ -50,6 +56,7 @@ export interface WolfWaveState {
 export const initialState: WolfWaveState = {
   phase: "disconnected",
   serverVersion: "",
+  outdatedVersion: "",
   track: "",
   artist: "",
   album: "",
@@ -79,11 +86,17 @@ export function reduce(
   frame: InboundFrame,
 ): WolfWaveState {
   switch (frame.kind) {
-    case "welcome":
+    case "welcome": {
+      // Same version string means the same protocol, so a version that already
+      // rejected us still will. A different version (an update) gets a fresh try.
+      const stillOutdated =
+        state.outdatedVersion !== "" && state.outdatedVersion === frame.version;
       return changed(state, {
-        phase: "connected",
+        phase: stillOutdated ? "outdated" : "connected",
         serverVersion: frame.version,
+        outdatedVersion: stillOutdated ? state.outdatedVersion : "",
       });
+    }
 
     case "now_playing":
       return changed(state, {
@@ -120,7 +133,7 @@ export function reduce(
       // A protocol rejection is the one ack that changes how keys render; every
       // other outcome is per-key feedback the action handles itself.
       return isProtocolMismatch(frame)
-        ? changed(state, { phase: "outdated" })
+        ? changed(state, { phase: "outdated", outdatedVersion: state.serverVersion })
         : state;
 
     case "progress":
@@ -136,9 +149,10 @@ export function withPhase(
 ): WolfWaveState {
   if (state.phase === phase) return state;
   // Dropping the connection invalidates the snapshot: keeping the last track on
-  // screen after WolfWave quits would show stale info as if it were live.
+  // screen after WolfWave quits would show stale info as if it were live. The
+  // protocol verdict survives, so a reconnect to the same version stays outdated.
   if (phase === "disconnected" || phase === "unauthorized") {
-    return { ...initialState, phase };
+    return { ...initialState, phase, outdatedVersion: state.outdatedVersion };
   }
   return { ...state, phase };
 }

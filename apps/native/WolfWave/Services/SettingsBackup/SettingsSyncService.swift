@@ -111,10 +111,18 @@ final class SettingsSyncService {
     /// Set while a pull is writing defaults so the local-change observer
     /// doesn't echo a cloud payload straight back up.
     private var isApplying = false
-    /// During the first startup reconciliation, local defaults changes wait
-    /// for iCloud to deliver its initial payload before scheduling an upload.
-    /// Also set while a newer cloud payload is blocked on the recovery copy.
+    /// During every start-up reconciliation, local defaults changes wait for
+    /// iCloud to deliver its copy before scheduling an upload. A Mac that
+    /// synced before can still hold an old blob in its key-value cache at
+    /// launch, and launch-time defaults writes (the crash flag) must not push
+    /// that stale copy over a newer one in flight. Also set while a newer
+    /// cloud payload is blocked on the recovery copy.
     private var awaitingInitialCloud = false
+    /// Set when a local defaults change arrives while ``awaitingInitialCloud``
+    /// holds pushes. No push is scheduled for it, so `flush()` on quit uses
+    /// this to reconcile once instead of dropping an edit made in the first
+    /// seconds after launch. Cleared by that reconcile and by `start()`/`stop()`.
+    private var hasHeldLocalChange = false
     /// Set when the last pull skipped a newer cloud payload because the recovery
     /// copy could not be saved. While set, a local change retries the pull
     /// (debounced) instead of being dropped, so sync isn't stalled until an
@@ -265,9 +273,13 @@ final class SettingsSyncService {
     /// Only pushes when a local change is actually pending. With nothing
     /// pending there is nothing new to say, and pushing anyway could stamp an
     /// unchanged local copy over a newer cloud payload this launch has not
-    /// pulled yet.
+    /// pulled yet. A change held back by the start-up wait is reconciled
+    /// instead (see ``flushHeldLocalChange(now:)``).
     func flush(now: Date = Date()) {
-        guard let pending = pendingPush else { return }
+        guard let pending = pendingPush else {
+            flushHeldLocalChange(now: now)
+            return
+        }
         pending.cancel()
         pendingPush = nil
         guard isEnabled else { return }
@@ -276,14 +288,43 @@ final class SettingsSyncService {
 
     // MARK: Private Helpers
 
+    /// Quit-time reconcile for a local change made while start-up was still
+    /// waiting for iCloud (``hasHeldLocalChange``), which scheduled no push.
+    ///
+    /// Mirrors the no-pull half of `handleExternalChange()`: when the cached
+    /// cloud copy is newer than what this Mac applied, nothing is pushed (the
+    /// next launch pulls it). Otherwise the cloud copy becomes the baseline and
+    /// `push()` uploads only if a synced setting actually differs, so
+    /// runtime-only writes such as the launch crash flag never upload.
+    ///
+    /// - Parameter now: Clock for the `exportedAt` stamp (injectable for tests).
+    private func flushHeldLocalChange(now: Date) {
+        guard isEnabled, awaitingInitialCloud, hasHeldLocalChange,
+              !isWaitingForRecoveryBackup else { return }
+        hasHeldLocalChange = false
+        var cloudSynced: [String: BackupValue]?
+        if let data = store.data(forKey: Self.payloadKey),
+           let cloud = try? backup.decode(data) {
+            let lastApplied = defaults.double(
+                forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt)
+            guard cloud.exportedAt.timeIntervalSince1970 <= lastApplied else { return }
+            cloudSynced = SettingsBackupCoder.syncedSettings(cloud.settings)
+        }
+        lastPushedSettings = cloudSynced
+        push(now: now)
+    }
+
     /// Installs the iCloud and defaults observers, then pulls. If the first
     /// pull applied nothing, it re-checks once after `initialSyncDelay`, which
     /// may push this Mac's copy when the cloud is empty or older.
+    ///
+    /// Every start-up (launch or re-enable) holds local pushes until that first
+    /// reconcile, even on a Mac that synced before (see ``awaitingInitialCloud``).
     private func start() {
         guard !isEnabled else { return }
         isEnabled = true
-        awaitingInitialCloud = defaults.double(
-            forKey: AppConstants.UserDefaults.iCloudSettingsSyncLastAppliedAt) == 0
+        awaitingInitialCloud = true
+        hasHeldLocalChange = false
         observers.append(center.addObserver(
             forName: store.externalChangeNotificationName,
             object: store,
@@ -327,17 +368,23 @@ final class SettingsSyncService {
         pullTask?.cancel()
         pullTask = nil
         isWaitingForRecoveryBackup = false
+        hasHeldLocalChange = false
     }
 
     /// Restarts the debounce timer for a push. Ignored while a pull is writing
     /// defaults, so an applied cloud payload isn't echoed back. Initial
-    /// reconciliation handles changes made before iCloud delivers its copy.
+    /// reconciliation handles changes made before iCloud delivers its copy
+    /// (and `flush()` on quit, via ``hasHeldLocalChange``, if that never ran).
     /// While a pull is blocked on the recovery copy, the change retries that
     /// pull instead (see ``isWaitingForRecoveryBackup``).
     private func schedulePush() {
         guard isEnabled, !isApplying else { return }
         if awaitingInitialCloud {
-            if isWaitingForRecoveryBackup { scheduleRecoveryRetry() }
+            if isWaitingForRecoveryBackup {
+                scheduleRecoveryRetry()
+            } else {
+                hasHeldLocalChange = true
+            }
             return
         }
         pendingPush?.cancel()
@@ -387,11 +434,15 @@ final class SettingsSyncService {
         }
 
         awaitingInitialCloud = false
+        // The cloud copy is the baseline from here on. Without it the baseline
+        // stays `nil` after a relaunch, and the next runtime-only defaults write
+        // (crash flag, window frames) would re-upload this unchanged copy with
+        // a fresh stamp, outranking a newer one iCloud hasn't delivered yet.
+        let cloudSynced = SettingsBackupCoder.syncedSettings(cloud.settings)
+        lastPushedSettings = cloudSynced
         guard let local = try? backup.makeBackup(),
-              SettingsBackupCoder.syncedSettings(local.settings)
-                != SettingsBackupCoder.syncedSettings(cloud.settings)
+              SettingsBackupCoder.syncedSettings(local.settings) != cloudSynced
         else { return }
-        lastPushedSettings = nil
         push()
     }
 

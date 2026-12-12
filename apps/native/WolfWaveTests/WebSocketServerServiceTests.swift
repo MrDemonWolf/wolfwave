@@ -297,4 +297,54 @@ final class WebSocketServerServiceTests: XCTestCase {
         XCTAssertNil(stillStopped, "a port change while stopped must not start the widget server")
     }
 
+    /// A widget page whose bind keeps failing (another app, or the WebSocket
+    /// listener itself, holds the port) used to leave no trace: the WebSocket
+    /// listener stayed `.listening`, so Settings and the General dashboard
+    /// said "Running" while OBS got no page. The failure must reach
+    /// `widgetHTTPFailed`, and stopping the page or the server must clear it.
+    /// The factory forces `EADDRINUSE` and a 0.01 s backoff, so no real port
+    /// is contended and the ~31 s production retry window shrinks to ~0.3 s.
+    func testWidgetBindFailureIsReportedWhileWebSocketListens() async throws {
+        try await SharedTestStateIsolation.withIsolatedSharedState {
+            let store = DefaultsStore.store
+            let (widgetPort, _) = try await twoFreeWidgetPorts()
+            store.set(Int(widgetPort), forKey: AppConstants.UserDefaults.widgetPort)
+            store.set(true, forKey: AppConstants.UserDefaults.widgetHTTPEnabled)
+
+            let portInUse = ThreadSafeBox(true)
+            let service = WebSocketServerService(port: 0)
+            await service.setWidgetHTTPFactory { port, token in
+                WidgetHTTPService(port: port, overlayToken: token, retryBaseDelay: 0.01) { parameters, nwPort in
+                    if portInUse.value { throw NWError.posix(.EADDRINUSE) }
+                    return try NWListener(using: parameters, on: nwPort)
+                }
+            }
+
+            await service.setEnabled(true)
+            let listening = await waitUntil { service.state == .listening }
+            XCTAssertTrue(listening, "the WebSocket listener must come up on its own port")
+            let reported = await waitUntil(timeout: .seconds(5)) { service.widgetHTTPFailed }
+            XCTAssertTrue(reported, "a widget bind that never succeeds must be reported")
+            XCTAssertEqual(service.state, .listening, "the WebSocket listener itself is fine")
+
+            // Turning the page off clears the failure; a bind that succeeds keeps it clear.
+            portInUse.set(false)
+            await service.setWidgetHTTPEnabled(false)
+            XCTAssertFalse(service.widgetHTTPFailed, "turning the widget page off must clear the failure")
+            await service.setWidgetHTTPEnabled(true)
+            let widget = await service.widgetHTTP
+            try await XCTUnwrap(widget).ready()
+            XCTAssertFalse(service.widgetHTTPFailed, "a widget page that bound must not read as failed")
+
+            // A failure reported again is cleared by stopping the whole server.
+            portInUse.set(true)
+            await service.setWidgetHTTPEnabled(false)
+            await service.setWidgetHTTPEnabled(true)
+            let reportedAgain = await waitUntil(timeout: .seconds(5)) { service.widgetHTTPFailed }
+            XCTAssertTrue(reportedAgain)
+            await service.setEnabled(false)
+            XCTAssertFalse(service.widgetHTTPFailed, "stopping the server must clear the widget failure")
+        }
+    }
+
 }

@@ -36,6 +36,10 @@ struct WebSocketSettingsView: View {
     @State private var clientCount: Int =
         AppDelegate.shared?.websocketServer?.connectionCount ?? 0
     @State private var localNetworkIP: String? = NetworkInfoService.cachedIPv4
+    /// The widget page server gave up binding its port. `serverState` covers
+    /// only the WebSocket listener, so this is read from the service snapshot.
+    @State private var widgetServerFailed: Bool =
+        AppDelegate.shared?.websocketServer?.widgetHTTPFailed ?? false
 
     // MARK: - Body
 
@@ -53,7 +57,7 @@ struct WebSocketSettingsView: View {
             WebSocketServerCard(serverState: serverState, clientCount: clientCount, localNetworkIP: localNetworkIP)
                 .deepLinkSection("server")
 
-            WebSocketBrowserSourceCard(localNetworkIP: localNetworkIP)
+            WebSocketBrowserSourceCard(localNetworkIP: localNetworkIP, widgetServerFailed: widgetServerFailed)
                 .deepLinkSection("browser-source")
                 .transition(.opacity)
 
@@ -85,6 +89,7 @@ struct WebSocketSettingsView: View {
                 if let clients = notification.clientsCount {
                     clientCount = clients
                 }
+                widgetServerFailed = AppDelegate.shared?.websocketServer?.widgetHTTPFailed ?? false
             }
         }
     }
@@ -98,6 +103,7 @@ struct WebSocketSettingsView: View {
         guard let appDelegate = AppDelegate.shared else { return }
         serverState = appDelegate.websocketServer?.state ?? .stopped
         clientCount = appDelegate.websocketServer?.connectionCount ?? 0
+        widgetServerFailed = appDelegate.websocketServer?.widgetHTTPFailed ?? false
     }
 
     /// Re-queries the cached LAN IPv4 address on the main actor and animates
@@ -177,6 +183,11 @@ fileprivate struct WebSocketBrowserSourceCard: View {
 
     /// This Mac's LAN IPv4 address; `nil` hides the Network Address row.
     let localNetworkIP: String?
+
+    /// The widget page server gave up binding its port
+    /// (`WebSocketServerService.widgetHTTPFailed`). Shows the "Couldn't start"
+    /// callout under the switch, since the WebSocket chip still reads Listening.
+    let widgetServerFailed: Bool
 
     /// Shorthand for the standard settings card inset.
     private let cardPadding = AppConstants.SettingsUI.cardPadding
@@ -360,6 +371,24 @@ fileprivate struct WebSocketBrowserSourceCard: View {
             .padding(.horizontal, cardPadding)
             .padding(.vertical, DSSpace.s4)
             .help(websocketEnabled ? "" : Self.widgetToggleDisabledHint)
+
+            // The page server retried and gave up (another app, or the
+            // WebSocket server itself, holds the port). The port field is
+            // locked while the switch is on, so the copy says to turn it off
+            // first.
+            if websocketEnabled && widgetHTTPEnabled && widgetServerFailed {
+                CalloutBanner(
+                    "Widget port \(resolvedWidgetPort) may be in use. Turn off Enable Widget Webpage,"
+                        + " change Widget Port below, then turn it back on.",
+                    title: "Couldn't start",
+                    style: .error,
+                    systemImage: "exclamationmark.octagon"
+                )
+                .accessibilityIdentifier("widgetServerFailedBanner")
+                .padding(.horizontal, cardPadding)
+                .padding(.bottom, DSSpace.s4)
+                .transition(.opacity)
+            }
 
             Divider().padding(.leading, cardPadding)
 

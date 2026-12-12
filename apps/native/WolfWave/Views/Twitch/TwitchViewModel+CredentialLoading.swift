@@ -81,3 +81,45 @@ extension TwitchViewModel {
         try KeychainService.loadTwitchCredentialGrantChecked()
     }
 }
+
+// MARK: - Reauthorization Target
+
+extension TwitchViewModel {
+    /// The saved grant a reauthorization replaces, seen two ways.
+    struct ReauthorizationTarget: Sendable {
+        /// The grant captured when reauthorization began: the token the live
+        /// service still holds (for adoption) and the user the new grant must
+        /// belong to.
+        let snapshot: TwitchCredentialStore.AccessSnapshot
+        /// What the Keychain holds once the refresher was invalidated: the
+        /// compare-and-swap expectation the new grant commits against.
+        let stored: TwitchCredentialStore.AccessExpectation
+    }
+
+    /// Supersedes any refresh owned by the prior session, then captures what a
+    /// reauthorization must commit against.
+    ///
+    /// `TwitchTokenRefresher.invalidateSession()` can commit a held refresh
+    /// rotation for the same account, which swaps the stored access token
+    /// without advancing the revision. Re-reading the store afterwards keeps
+    /// that swap from failing the reauth commit after the user finished the
+    /// whole device flow. A changed revision or user keeps the original
+    /// expectation, so the commit still refuses a cleared or replaced account.
+    ///
+    /// - Parameter reauthorization: The grant captured when reauthorization
+    ///   began, or `nil` for a new-account sign-in.
+    /// - Returns: The commit target, or `nil` when `reauthorization` is `nil`.
+    func invalidateRefreshSession(
+        reauthorizing reauthorization: TwitchCredentialStore.AccessSnapshot?
+    ) async -> ReauthorizationTarget? {
+        await TwitchTokenRefresher.invalidateSession()
+        guard let reauthorization else { return nil }
+        guard let current = TwitchCredentialStore.shared.accessSnapshot(),
+              current.revision == reauthorization.revision,
+              current.userID == reauthorization.userID else {
+            return ReauthorizationTarget(
+                snapshot: reauthorization, stored: reauthorization.accessExpectation)
+        }
+        return ReauthorizationTarget(snapshot: reauthorization, stored: current.accessExpectation)
+    }
+}

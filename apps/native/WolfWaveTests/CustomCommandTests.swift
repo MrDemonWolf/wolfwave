@@ -170,6 +170,33 @@ struct CustomCommandRendererTests {
         #expect(out == "!np Howl")
     }
 
+    /// Leading whitespace in the template must not hide a chat-supplied command:
+    /// the send path trims it, and the EventSub echo would then be dispatched
+    /// as a broadcaster command.
+    @Test(
+        "a substituted command after leading whitespace is neutralized",
+        arguments: [
+            (" $1", ["!clearqueue"], CustomCommandVariables(currentSong: "Howl", lastSong: "Moonrise")),
+            ("\n$song", [], CustomCommandVariables(currentSong: "!clearqueue", lastSong: "")),
+            ("$lastsong $args", ["!clearqueue"], CustomCommandVariables(currentSong: "Howl", lastSong: ""))
+        ]
+    )
+    func substitutedCommandAfterWhitespaceIsNeutralised(
+        template: String, args: [String], variables: CustomCommandVariables
+    ) {
+        let out = CustomCommandRenderer.render(
+            template: template, sender: "x", args: args, vars: variables)
+        #expect(out == "\u{2063}!clearqueue")
+        #expect(!TwitchChatService.isPotentialCommand(out.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+
+    @Test("the streamer's own leading text after whitespace is left alone")
+    func leadingTemplateTextAfterWhitespaceIsUntouched() {
+        let out = CustomCommandRenderer.render(
+            template: " !np $song", sender: "x", args: [], vars: vars)
+        #expect(out == " !np Howl")
+    }
+
     @Test("arguments(from:) drops the trigger token")
     func arguments() {
         #expect(CustomCommandRenderer.arguments(from: "!hug @bob tightly") == ["@bob", "tightly"])
