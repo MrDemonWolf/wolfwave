@@ -89,12 +89,17 @@ struct WidgetAppearancePreview: View {
 
     /// The web view, clipped and outlined. Read by VoiceOver as one element
     /// naming the theme and layout, since the web content isn't meaningful
-    /// to it. Until the page is ready a quiet `.quaternary` fill holds the
-    /// shape, then the page fades in (instantly under Reduce Motion).
+    /// to it. Until the page is ready, a native stand-in card shows the demo
+    /// song on the quiet `.quaternary` fill, so a slow first web-content launch
+    /// (or a page that never loads) never leaves an empty box. The real page
+    /// then fades in over it (instantly under Reduce Motion).
     private var stage: some View {
         ZStack {
             RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
                 .fill(.quaternary)
+            WidgetPreviewPlaceholder(track: demoTrack)
+                .opacity(isReady ? 0 : 1)
+                .motionSafe(.easeOut(duration: DSMotion.Duration.base), value: isReady)
             WidgetPreviewWebView(config: config, track: demoTrack, isInteractive: isInteractive) {
                 isReady = true
             }
@@ -118,6 +123,54 @@ struct WidgetAppearancePreview: View {
     /// width, exactly as OBS does).
     private var settingsStageHeight: CGFloat {
         (DSWidgetLayouts.sizes.values.map(\.height).max() ?? 280) + DSSpace.s11
+    }
+}
+
+// MARK: - Loading Stand-in
+
+/// A plain native now-playing card shown only while the real `widget.html`
+/// loads: artwork, title, artist, and a progress bar for the demo song.
+///
+/// It is not a re-creation of any theme (the web page stays the source of
+/// truth and replaces it as soon as it is ready). It exists so the preview
+/// always says what the overlay is for, even on a slow first load.
+private struct WidgetPreviewPlaceholder: View {
+    /// The demo song the real page will show.
+    let track: WidgetPreviewTrack
+
+    var body: some View {
+        HStack(spacing: DSSpace.s4) {
+            AlbumArtView(size: DSDimension.Onboarding.brandTileSize)
+            VStack(alignment: .leading, spacing: DSSpace.s1) {
+                Text(track.track)
+                    .font(.system(size: DSFont.Size.base, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text(track.artist)
+                    .font(.system(size: DSFont.Size.sm))
+                    .foregroundStyle(.white.opacity(0.75))
+                progressBar
+                    .padding(.top, DSSpace.s1)
+            }
+            .lineLimit(1)
+        }
+        .padding(DSSpace.s4)
+        .frame(maxWidth: 320, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: DSRadius.lg2, style: .continuous)
+                .fill(Color.black.opacity(0.78))
+        )
+    }
+
+    /// Elapsed share of the song, as a thin two-tone bar.
+    private var progressBar: some View {
+        let fraction = track.duration > 0 ? min(max(track.elapsed / track.duration, 0), 1) : 0
+        return GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.25))
+                Capsule().fill(.white).frame(width: proxy.size.width * fraction)
+            }
+        }
+        .frame(height: DSSpace.s1)
     }
 }
 

@@ -60,7 +60,6 @@ struct OnboardingPermissionsStepView: View {
                             endPoint: .bottomTrailing
                         )
                     ),
-                    glowColor: AppConstants.Brand.appleMusicGradientEnd,
                     glyph: Image(systemName: "music.note")
                         .font(BrandTileGlyph.font)
                         .foregroundStyle(.white)

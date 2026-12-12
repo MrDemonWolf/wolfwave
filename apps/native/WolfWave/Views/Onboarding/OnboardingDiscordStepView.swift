@@ -40,7 +40,6 @@ struct OnboardingDiscordStepView: View {
             icon: {
                 BrandTile(
                     background: AnyShapeStyle(AppConstants.Brand.discord),
-                    glowColor: AppConstants.Brand.discord,
                     glyph: BrandTileGlyph.asset("DiscordLogo")
                 )
             },

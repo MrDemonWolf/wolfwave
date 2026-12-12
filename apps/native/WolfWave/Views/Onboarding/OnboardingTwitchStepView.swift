@@ -52,7 +52,6 @@ struct OnboardingTwitchStepView: View {
             icon: {
                 BrandTile(
                     background: AnyShapeStyle(AppConstants.Brand.twitch),
-                    glowColor: AppConstants.Brand.twitch,
                     glyph: BrandTileGlyph.asset("TwitchLogo")
                 )
             },
@@ -240,7 +239,6 @@ struct OnboardingTwitchStepView: View {
                 Circle()
                     .fill(DSColor.success)
                     .frame(width: 36, height: 36)
-                    .shadow(color: DSColor.success.opacity(0.40), radius: 8, x: 0, y: 4)
 
                 Image(systemName: "checkmark")
                     .font(.system(size: DSFont.Size.lg, weight: .bold))

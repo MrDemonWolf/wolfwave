@@ -75,7 +75,6 @@ struct OnboardingOBSWidgetStepView: View {
                             endPoint: .bottomTrailing
                         )
                     ),
-                    glowColor: Color.black,
                     glyph: BrandTileGlyph.asset("OBSLogo")
                 )
                 // OBS's near-black tile melts into a dark window; a faint
