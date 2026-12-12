@@ -1,5 +1,7 @@
 import { once } from "node:events";
+import { createRequire } from "node:module";
 import net, { type AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import WebSocket, { WebSocketServer, type RawData } from "ws";
 import {
@@ -320,6 +322,21 @@ function nextFailure(client: WolfWaveClient): Promise<string | null> {
   );
 }
 
+/**
+ * The npm `ws` client the shipped bundle runs, for the handshake-failure tests.
+ *
+ * A bare `ws` import under `bun test` is Bun's built-in stand-in, which changes
+ * between Bun versions: 1.3.11 (the pinned version CI runs) reports any refused
+ * upgrade as "Expected 101 status code" with no HTTP status, and ignores
+ * `handshakeTimeout`. Bun doesn't intercept an absolute path into the package,
+ * so this loads the real one. The loopback tests keep the built-in client,
+ * because the npm client can't finish a real upgrade over Bun 1.3.11's `node:http`.
+ */
+const requireFromHere = createRequire(import.meta.url);
+const NpmWebSocket: typeof WebSocket = requireFromHere(
+  join(dirname(requireFromHere.resolve("ws/package.json")), "index.js"),
+);
+
 const httpReply = (status: string) =>
   `HTTP/1.1 ${status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`;
 
@@ -337,7 +354,7 @@ describe("handshake failures", () => {
 
   test("an HTTP 400 answer reports a rejected token", async () => {
     const raw = await rawServer(httpReply("400 Bad Request"));
-    const client = new WolfWaveClient();
+    const client = new WolfWaveClient({ webSocket: NpmWebSocket });
     try {
       const failure = nextFailure(client);
       client.configure({ port: raw.port, token: HEX64 });
@@ -351,7 +368,7 @@ describe("handshake failures", () => {
   // The wrong port (another app, or the overlay's web port) must not read as a refused token.
   test("an HTTP 404 answer reports something other than WolfWave", async () => {
     const raw = await rawServer(httpReply("404 Not Found"));
-    const client = new WolfWaveClient();
+    const client = new WolfWaveClient({ webSocket: NpmWebSocket });
     try {
       const failure = nextFailure(client);
       client.configure({ port: raw.port, token: HEX64 });
@@ -365,7 +382,7 @@ describe("handshake failures", () => {
   // Once whatever answered is gone, the panel must stop naming it.
   test("a verdict clears when a later attempt finds nothing listening", async () => {
     const raw = await rawServer(httpReply("404 Not Found"));
-    const client = new WolfWaveClient();
+    const client = new WolfWaveClient({ webSocket: NpmWebSocket });
     try {
       const failure = nextFailure(client);
       client.configure({ port: raw.port, token: HEX64 });
@@ -383,7 +400,7 @@ describe("handshake failures", () => {
   // Without a handshake timeout the socket would sit in CONNECTING forever and never retry.
   test("a listener that never answers the upgrade is abandoned", async () => {
     const raw = await rawServer(null);
-    const client = new WolfWaveClient({ handshakeTimeoutMs: 100 });
+    const client = new WolfWaveClient({ handshakeTimeoutMs: 100, webSocket: NpmWebSocket });
     try {
       const failure = nextFailure(client);
       client.configure({ port: raw.port, token: HEX64 });

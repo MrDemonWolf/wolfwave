@@ -137,17 +137,26 @@ export class WolfWaveClient {
   private readonly ackTimeoutMs: number;
   private readonly handshakeTimeoutMs: number;
   private readonly welcomeTimeoutMs: number;
+  private readonly WebSocketClass: typeof WebSocket;
 
   constructor(
     options: {
       ackTimeoutMs?: number;
       handshakeTimeoutMs?: number;
       welcomeTimeoutMs?: number;
+      /**
+       * The class that dials WolfWave. Defaults to `ws`, which the shipped
+       * bundle resolves to the npm package. Under `bun test` the bare `ws`
+       * import is Bun's built-in stand-in, so the handshake-failure tests pass
+       * the npm class here to check the error text the plugin really sees.
+       */
+      webSocket?: typeof WebSocket;
     } = {},
   ) {
     this.ackTimeoutMs = options.ackTimeoutMs ?? ACK_TIMEOUT_MS;
     this.handshakeTimeoutMs = options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS;
     this.welcomeTimeoutMs = options.welcomeTimeoutMs ?? WELCOME_TIMEOUT_MS;
+    this.WebSocketClass = options.webSocket ?? WebSocket;
   }
 
   // MARK: - Public API
@@ -300,7 +309,7 @@ export class WolfWaveClient {
       return;
     }
 
-    const socket = new WebSocket(
+    const socket = new this.WebSocketClass(
       socketURL(settings.port),
       [subprotocol],
       { handshakeTimeout: this.handshakeTimeoutMs },
