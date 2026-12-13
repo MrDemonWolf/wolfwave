@@ -6,6 +6,7 @@
 //  Copyright © 2026 MrDemonWolf, Inc. All rights reserved.
 //
 
+import AppKit
 import SwiftUI
 
 /// Native macOS settings sidebar: a plain `List(selection:)` of `Label` rows
@@ -94,14 +95,34 @@ struct SettingsSidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .accessibilityIdentifier("settings.sidebar")
         #if DEBUG
         .onChange(of: selection, initial: true) { _, section in
             if section == .debug { debugExpanded = true }
         }
         #endif
+        // Pinned under the list, not a row, so it cannot take the selection
+        // highlight or the arrow keys. The identifier stays on the list;
+        // the button keeps its own.
+        .safeAreaInset(edge: .bottom) {
+            quitButton
+        }
         // Keep labels readable when native layout overrides the column-width preference.
         .frame(width: AppConstants.SettingsUI.sidebarWidth)
-        .accessibilityIdentifier("settings.sidebar")
+    }
+
+    /// Same placement as DenTime: a borderless quit control under the sidebar.
+    private var quitButton: some View {
+        Button(AppConstants.MenuLabels.quit, systemImage: "power") {
+            NSApplication.shared.terminate(nil)
+        }
+        .keyboardShortcut("q")
+        .buttonStyle(.borderless)
+        .focusable(false)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(DSSpace.s6)
+        .accessibilityIdentifier("settings.sidebar.quit")
     }
 
     /// Selectable navigation rows for one group. Each row is a stock `Label`

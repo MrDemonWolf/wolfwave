@@ -2,12 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [2.2.0] - Unreleased
-
-> The next release. These changes ship on the [Nightly channel](https://wolfwave.mrdemonwolf.dev/docs/nightly) off `main` until 2.2.0 is tagged for stable, when this heading gets its date.
+## [2.2.0] - 2026-12-12
 
 ### Added
 
+- **Quit from Settings.** Quit WolfWave sits at the bottom of the Settings sidebar. ⌘Q still quits from anywhere.
 - **Mute the Twitch bot.** Stop all chat messages without leaving the channel; channel-point and Bits requests still work silently. Turn it on in Twitch settings or the menu bar.
 - **Stream Deck track time.** Add a Track Time key to see playback progress; press it to switch between elapsed and remaining time. Seeking while paused updates the time too.
 - **Docs search** puts matching guides ahead of passing mentions. Search for `!song` to find Bot Commands, or follow the Twitch setup screenshot in the install guide.

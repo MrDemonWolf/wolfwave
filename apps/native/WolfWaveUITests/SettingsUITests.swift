@@ -273,6 +273,14 @@ final class SettingsUITests: WolfWaveUITestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: Self.timeout))
     }
 
+    func testSettingsSidebarQuitButtonTerminatesTheApp() {
+        openSettings()
+        let quit = app.buttons["settings.sidebar.quit"]
+        expect(quit, "Quit WolfWave at the bottom of the sidebar")
+        quit.click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: Self.timeout))
+    }
+
     func testDiscordEnabledLayoutAtMinimumSize() {
         app.terminate()
         app.launchEnvironment[UITestEnvironment.settingsSize] = "minimum"
