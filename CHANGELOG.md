@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.1] - Unreleased
+
+> The next release. These changes ship on the [Nightly channel](https://wolfwave.mrdemonwolf.dev/docs/nightly) off `main` until 2.2.1 is tagged for stable, when this heading gets its date.
+
 ## [2.2.0] - 2026-12-12
 
 ### Added
