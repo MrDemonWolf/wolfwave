@@ -46,6 +46,29 @@ nonisolated enum StreamerMode {
         }
     }
 
+    /// Dots shown in place of a URL's `token=` value.
+    static let tokenPlaceholder = String(repeating: "\u{2022}", count: 8)
+
+    /// `url` with its `token=` query value swapped for ``tokenPlaceholder``.
+    ///
+    /// Applies whether or not Streamer Mode is on: the token is a credential,
+    /// and the token field already hides it behind a reveal button, so a
+    /// copyable address row must not print it in the clear. The host and port
+    /// stay readable. Copy actions keep using the real URL.
+    ///
+    /// - Returns: `url` unchanged when it has no non-empty `token=` value.
+    static func maskingToken(in url: String) -> String {
+        guard let query = url.firstIndex(of: "?") else { return url }
+        var result = String(url[...query])
+        let pairs = url[url.index(after: query)...].split(separator: "&", omittingEmptySubsequences: false)
+        result += pairs.map { pair in
+            pair.hasPrefix("token=") && pair.count > "token=".count
+                ? "token=" + tokenPlaceholder
+                : String(pair)
+        }.joined(separator: "&")
+        return result
+    }
+
     /// Live UserDefaults read. Prefer `@AppStorage` inside SwiftUI views so the
     /// view re-renders on flip; this is for non-SwiftUI call sites (AppKit
     /// menu rebuild, plain-Swift helpers).

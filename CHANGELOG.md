@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 > The next release. These changes ship on the [Nightly channel](https://wolfwave.mrdemonwolf.dev/docs/nightly) off `main` until 2.2.1 is tagged for stable, when this heading gets its date.
 
+### Fixed
+
+- **Overlay token stays hidden in address rows.** The Local and Network addresses in Stream Widgets show the token as dots instead of in plain text. Copy still copies the full address.
+
 ## [2.2.0] - 2026-12-12
 
 ### Added
