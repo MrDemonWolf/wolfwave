@@ -40,7 +40,7 @@ CopyableURLRow(
 | Param | Type | Notes |
 |---|---|---|
 | `label` | `String?` | Leading label (e.g. "Local Address"). `nil` leads straight into the URL. |
-| `url` | `String` | Real URL - copied + handed to `trailing` verbatim; the displayed text is masked first. |
+| `url` | `String` | Real URL - copied + handed to `trailing` verbatim. The displayed text always shows any `token=` value as dots (`StreamerMode.maskingToken(in:)`), and Streamer Mode hides the whole URL. |
 | `subtitle` | `String?` | Helper line under the URL (e.g. "Use this for two-PC setups."). Rendered as a `HintRow`: 11pt `.secondary`, wraps. |
 | `subtitleSymbol` | `String?` | SF Symbol leading the subtitle. `nil` keeps `HintRow`'s `info.circle.fill`; pass `exclamationmark.triangle.fill` for a security caveat (the network rows' unencrypted-token note). |
 | `isStreamerMode` | `Bool` | Drives the mask, the badge, and the disabled state. Pass `@AppStorage` streamer-mode flag. |
@@ -59,7 +59,7 @@ CopyableURLRow(
 - `DSSpace.s1` (4) - extra gap above the subtitle hint
 - `DSSpace.s3` (10) - gap between the text column and the actions when stacked
 - `DSDimension.Settings.inlineActionsMinWidth` (480) - minimum width for inline actions; narrower rows stack through `ViewThatFits`
-- Delegates the copy affordance to `CopyButton` and masking to `StreamerMode.mask(_:style:.url:)`
+- Delegates the copy affordance to `CopyButton`, token dotting to `StreamerMode.maskingToken(in:)`, and Streamer Mode masking to `StreamerMode.mask(_:style:.url:)`
 
 ## Anatomy
 ```mermaid
@@ -94,7 +94,8 @@ already say why.
 - ✅ Pass the live `streamerMode` `@AppStorage` flag so the mask + disabled state track the toggle.
 - ✅ Put extra trailing controls (open-in-browser) in the `trailing` slot, passing them the same `actionsDisabled || isStreamerMode` disabled state.
 - ❌ Don't use it for secret tokens that should stay in a `SecureField` - this row always renders the value (masked) as selectable text.
-- ❌ Don't wrap the URL in your own `StreamerMode.mask` before passing it - the row masks internally.
+- ❌ Don't wrap the URL in your own `StreamerMode.mask` or `maskingToken(in:)` before passing it - the row masks internally.
+- ✅ Pass the real URL even when it carries `?token=`: the row shows the token as dots and Copy still copies the full URL.
 - ❌ Don't restyle the subtitle smaller or `.tertiary`. Use `subtitleSymbol` to mark a caveat instead.
 
 ## Example

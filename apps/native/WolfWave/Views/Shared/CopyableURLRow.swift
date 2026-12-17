@@ -22,6 +22,10 @@ import SwiftUI
 /// the label, and the copy button (plus any `trailing` accessory) is disabled.
 /// Pass `actionsDisabled` for an additional gate (e.g. the server is off).
 ///
+/// A `token=` query value is always shown as dots (see
+/// `StreamerMode.maskingToken(in:)`), Streamer Mode or not, so the overlay
+/// credential never renders in the clear. Copy still copies the real URL.
+///
 /// ```swift
 /// CopyableURLRow(
 ///     label: "Local Address",
@@ -139,6 +143,12 @@ struct CopyableURLRow<Trailing: View>: View {
     /// `actionsDisabledReason`, since turning the server on would not help.
     private static var streamerModeHint: String { "Turn off Streamer Mode to copy." }
 
+    /// The URL as shown: fully masked in Streamer Mode, otherwise with any
+    /// `token=` value dotted out so the credential never renders in the clear.
+    private var displayURL: String {
+        StreamerMode.mask(StreamerMode.maskingToken(in: url), style: .url, isOn: isStreamerMode)
+    }
+
     // MARK: - Body
 
     var body: some View {
@@ -176,7 +186,7 @@ struct CopyableURLRow<Trailing: View>: View {
                 HStack { StreamerModeBadge(); Spacer() }
             }
 
-            Text(StreamerMode.mask(url, style: .url, isOn: isStreamerMode))
+            Text(verbatim: displayURL)
                 .font(.system(size: DSFont.Size.body, design: .monospaced))
                 .textSelection(.enabled)
                 .contentTransition(.opacity)
