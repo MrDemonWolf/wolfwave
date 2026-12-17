@@ -58,6 +58,10 @@ extension AppConstants {
         /// GitHub Releases page URL (resolved from config)
         static let githubReleases = "https://github.com/\(repoOwner)/\(repoName)/releases"
 
+        /// Latest stable GitHub Release (GitHub skips prereleases such as the
+        /// rolling `nightly` tag), where the stable DMG is downloaded.
+        static let githubLatestRelease = "\(githubReleases)/latest"
+
         /// GitHub new-issue page URL (resolved from config)
         static let githubIssuesNew = "https://github.com/\(repoOwner)/\(repoName)/issues/new"
 

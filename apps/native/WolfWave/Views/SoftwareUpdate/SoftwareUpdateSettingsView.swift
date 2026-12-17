@@ -56,6 +56,18 @@ struct SoftwareUpdateSettingsView: View {
     /// The channel currently persisted, used to drive the picker and banner.
     private var selectedChannel: UpdateChannel { UpdateChannel.from(rawValue: storedChannel) }
 
+    /// True when the user picked Stable but is still running a Nightly build.
+    ///
+    /// Nightly and Stable share one build counter, so this nightly always
+    /// carries a higher build number than the newest stable release. Sparkle
+    /// refuses to install a lower build (its check and its installer both
+    /// reject downgrades), so a check here can only report "up to date" until
+    /// the next stable release passes this build. The pane says so instead,
+    /// and offers the stable download for an immediate switch.
+    private var isWaitingForStable: Bool {
+        selectedChannel == .stable && AppConstants.AppInfo.isNightlyBuild
+    }
+
     /// Picker binding that gates the switch to Nightly behind a warning alert.
     /// Switching to Stable is safe and commits immediately.
     private var channelBinding: Binding<UpdateChannel> {
@@ -85,12 +97,12 @@ struct SoftwareUpdateSettingsView: View {
     /// Every fixed label `status` can return, so the chip keeps one width.
     /// The "vX.Y.Z ready" label varies; a typical version stands in for it.
     private static let statusLabels = [
-        "Homebrew", "Checking…", "Update ready", "v88.88.88 ready", "Up to date", "Auto on", "Auto off"
+        "Homebrew", "Checking…", "Update ready", "v88.88.88 ready", "Up to date", "On Nightly", "Auto on", "Auto off"
     ]
 
     /// Header chip derived from live update state, first match wins:
-    /// Homebrew install, checking, update ready, up to date, then the
-    /// automatic-check switch.
+    /// Homebrew install, checking, update ready, a nightly build waiting for
+    /// Stable, up to date, then the automatic-check switch.
     private var status: StatusChip.Descriptor {
         if isHomebrewInstall {
             return .init(text: "Homebrew", color: DSColor.neutral, symbol: "shippingbox")
@@ -106,6 +118,11 @@ struct SoftwareUpdateSettingsView: View {
                 color: .accentColor,
                 symbol: "arrow.down.circle.fill"
             )
+        }
+        if isWaitingForStable {
+            // Not "Up to date": a nightly build on the Stable channel is ahead
+            // of every stable release, not current with it.
+            return .init(text: "On Nightly", color: DSColor.warning, symbol: "flask.fill")
         }
         if latestVersion != nil {
             return .init(text: "Up to date", color: DSColor.success, symbol: StatusChip.StateGlyph.on)
@@ -250,11 +267,28 @@ struct SoftwareUpdateSettingsView: View {
 
             if selectedChannel == .nightly {
                 CalloutBanner(
-                    "You're on Nightly. These are dev builds off main and can be unstable. Switch back to Stable below, then reinstall the latest Stable build.",
+                    "You're on Nightly. These are dev builds off main and can be unstable. To go back, pick Stable below.",
                     title: "Nightly channel",
                     style: .warning,
                     systemImage: "flask.fill"
                 )
+                .transition(.opacity)
+            } else if isWaitingForStable {
+                CalloutBanner(
+                    "This copy is a Nightly build, which is newer than the latest stable release, and WolfWave can't install an older version over a newer one. You'll move to Stable with the next stable release. To switch now, download the latest stable build and replace the app.",
+                    title: "Still on a Nightly build",
+                    style: .info,
+                    systemImage: "flask.fill"
+                ) {
+                    Button("Download Stable") {
+                        if let url = URL(string: AppConstants.URLs.githubLatestRelease) {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .pointerCursor()
+                    .accessibilityHint("Opens the latest stable release in your browser")
+                }
                 .transition(.opacity)
             }
 
@@ -323,7 +357,7 @@ struct SoftwareUpdateSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Nightly builds come straight off main. They're newer but can be buggy, get no support, and update often.\n\nTo go back to Stable later, pick Stable here, then reinstall the latest Stable build.")
+            Text("Nightly builds come straight off main. They're newer but can be buggy, get no support, and update often.\n\nTo go back later, pick Stable here. You'll move over with the next stable release, or right away by downloading the latest stable build.")
         }
     }
 }

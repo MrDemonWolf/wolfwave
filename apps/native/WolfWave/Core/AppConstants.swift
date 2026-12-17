@@ -89,6 +89,19 @@ nonisolated enum AppConstants {
             fallback: "0.0.0"
         )
 
+        /// Whether a marketing version names a Nightly build.
+        ///
+        /// Nightly CI stamps `X.Y.Z-nightly+<sha>` (see `scripts/version.sh`);
+        /// stable releases are plain `X.Y.Z`. Pure so tests can feed any string.
+        static func isNightlyVersion(_ version: String) -> Bool {
+            version.contains("-nightly")
+        }
+
+        /// Whether the running app is a Nightly build, read from
+        /// ``shortVersion``. Stays true after the user picks the Stable
+        /// channel, until a stable release replaces this build.
+        static var isNightlyBuild: Bool { isNightlyVersion(shortVersion) }
+
         /// Version whose feature set the What's New window describes. Bump this
         /// ONLY on releases that add user-facing features, never on patch or
         /// bug-fix releases, so the window auto-opens only when there is

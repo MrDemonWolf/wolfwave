@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 > The next release. These changes ship on the [Nightly channel](https://wolfwave.mrdemonwolf.dev/docs/nightly) off `main` until 2.2.1 is tagged for stable, when this heading gets its date.
 
+### Fixed
+
+- **Switching from Nightly back to Stable explains itself.** Software Update no longer says "Up to date" when you pick Stable on a nightly build. It says you'll move over with the next stable release and has a **Download Stable** button to switch right away.
+
 ## [2.2.0] - 2026-12-12
 
 ### Added

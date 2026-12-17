@@ -40,4 +40,22 @@ struct UpdateChannelTests {
         #expect(UpdateChannel.stable.id == "stable")
         #expect(UpdateChannel.nightly.id == "nightly")
     }
+
+    /// The settings pane keys "still on a Nightly build" off this check, so a
+    /// nightly on the Stable channel isn't shown as "Up to date". The strings
+    /// match what `scripts/version.sh` stamps for each channel.
+    @Test(arguments: [
+        ("2.2.1-nightly+a1b2c3d", true),
+        ("2.1.0-nightly+4c36bef", true),
+        ("2.2.0", false),
+        ("2.2.1", false),
+        ("0.0.0", false),
+    ])
+    func nightlyVersionDetection(version: String, isNightly: Bool) {
+        #expect(AppConstants.AppInfo.isNightlyVersion(version) == isNightly)
+    }
+
+    @Test func latestReleaseURLPointsAtReleasesLatest() {
+        #expect(AppConstants.URLs.githubLatestRelease == AppConstants.URLs.githubReleases + "/latest")
+    }
 }
