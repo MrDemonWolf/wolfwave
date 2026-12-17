@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **Switching from Nightly back to Stable explains itself.** Software Update no longer says "Up to date" when you pick Stable on a nightly build. It says you'll move over with the next stable release and has a **Download Stable** button to switch right away.
+- **Overlay token stays hidden in address rows.** The Local and Network addresses in Stream Widgets show the token as dots instead of in plain text. Copy still copies the full address.
 
 ## [2.2.0] - 2026-12-12
 

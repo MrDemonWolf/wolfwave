@@ -84,6 +84,38 @@ final class StreamerModeTests: WolfWaveTestCase {
         }
     }
 
+    // MARK: - maskingToken(in:)
+
+    func testMaskingTokenHidesTokenButKeepsHostAndPort() {
+        let token = String(repeating: "ab", count: 32)
+        XCTAssertEqual(
+            StreamerMode.maskingToken(in: "ws://localhost:8765/?token=\(token)"),
+            "ws://localhost:8765/?token=\(StreamerMode.tokenPlaceholder)"
+        )
+    }
+
+    func testMaskingTokenKeepsOtherQueryItems() {
+        XCTAssertEqual(
+            StreamerMode.maskingToken(in: "http://192.168.1.5:8766/?port=9000&token=secret"),
+            "http://192.168.1.5:8766/?port=9000&token=\(StreamerMode.tokenPlaceholder)"
+        )
+        XCTAssertEqual(
+            StreamerMode.maskingToken(in: "http://h:1/?token=secret&port=9000"),
+            "http://h:1/?token=\(StreamerMode.tokenPlaceholder)&port=9000"
+        )
+    }
+
+    func testMaskingTokenLeavesURLsWithoutATokenAlone() {
+        for url in ["http://localhost:8766", "http://localhost:8766/?port=9000", "ws://h:1/?token=", "ws://h:1/?mytoken=x"] {
+            XCTAssertEqual(StreamerMode.maskingToken(in: url), url)
+        }
+    }
+
+    func testMaskingTokenNeverContainsTheSecret() {
+        let token = String(repeating: "f", count: 64)
+        XCTAssertFalse(StreamerMode.maskingToken(in: "ws://10.0.0.2:8765/?token=\(token)").contains(token))
+    }
+
     // MARK: - isEnabled
 
     func testIsEnabledReadsUserDefaults() {
