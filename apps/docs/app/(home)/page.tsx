@@ -367,7 +367,7 @@ export default async function HomePage() {
               Your music. On the scene.
             </h2>
             <p className="ww-text-2 text-lg mt-5 leading-relaxed">
-              Add one browser source to OBS. Pick a theme and layout below,
+              Add one browser source to OBS. Pick a theme and layout in the preview,
               then make it yours in WolfWave.
             </p>
             <Link
