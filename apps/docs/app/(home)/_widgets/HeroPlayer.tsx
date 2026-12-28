@@ -29,7 +29,7 @@ export function HeroPlayer() {
       <div className="ww-player-body">
         <p className="ww-player-overline">NOW PLAYING FROM APPLE MUSIC</p>
         <div className="ww-player-track">
-          <AlbumArt gradient={track.gradient} glyph={track.glyph} size={80} radius={12} />
+          <AlbumArt gradient={track.gradient} glyph={track.glyph} size={80} radius={8} />
           <div className="ww-player-metadata">
             <strong>{track.title}</strong>
             <span>{track.artist}</span>

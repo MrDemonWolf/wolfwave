@@ -9,7 +9,7 @@ import {
 } from "@/lib/site";
 import { buildFaqJsonLd, landingFaq } from "@/lib/faq";
 import { homeGraphLd, jsonLdScript } from "@/lib/seo";
-import { ArrowRight, Check, Download, MessageSquareText, Music, X as XIcon } from "lucide-react";
+import { ArrowRight, Check, Download, MessageSquareText, Music } from "lucide-react";
 import { TwitchIcon } from "@/components/icons";
 import { OBSOverlayWidget } from "./_widgets/OBSOverlayWidget";
 import { SendToMac } from "./_widgets/SendToMac";
@@ -84,14 +84,14 @@ function CenterHead({
 }) {
   return (
     <div data-scroll-reveal className="max-w-3xl mx-auto text-center">
-      <div className="flex justify-center mb-5">
+      <div className="flex justify-center mb-4">
         <Kicker index={index}>{kicker}</Kicker>
       </div>
       <h2 className="ww-display ww-text-1 text-4xl sm:text-5xl lg:text-6xl">
         {title}
       </h2>
       {sub ? (
-        <p className="ww-text-2 text-lg sm:text-xl mt-5 leading-relaxed">
+        <p className="ww-text-2 text-lg sm:text-xl mt-4 leading-relaxed">
           {sub}
         </p>
       ) : null}
@@ -236,7 +236,7 @@ export default async function HomePage() {
       </div>
       <section
         id="audiences"
-        className="ww-bg-surface px-[10%] md:px-6 py-16 sm:py-24 lg:py-28 scroll-mt-20"
+        className="ww-bg-surface px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
       >
         <div className="mx-auto max-w-6xl">
           <CenterHead
@@ -246,7 +246,7 @@ export default async function HomePage() {
             sub="Play from the Music app. WolfWave takes care of the rest."
           />
 
-          <div className="mt-14 grid md:grid-cols-3 gap-5">
+          <div className="mt-12 grid md:grid-cols-3 gap-8">
             {[
               {
                 icon: TwitchIcon,
@@ -278,23 +278,15 @@ export default async function HomePage() {
                 id={id}
                 href={href}
                 data-scroll-reveal
-                className="ww-card ww-bg-base flex flex-col p-6 md:p-8 scroll-mt-24"
+                className="ww-feature scroll-mt-24"
               >
-                <div
-                  className="w-11 h-11 rounded-xl inline-flex items-center justify-center mb-5"
-                  style={{
-                    backgroundColor: "var(--brand-50)",
-                    color: "var(--brand-600)",
-                  }}
-                >
-                  <Icon className="w-5 h-5" />
-                </div>
-                <h3 className="ww-display ww-text-1 text-xl mb-2">{title}</h3>
-                <p className="ww-text-2 text-base leading-relaxed flex-1">
+                <Icon className="ww-feature-icon" aria-hidden="true" />
+                <h3 className="ww-display ww-text-1 text-xl">{title}</h3>
+                <p className="ww-text-2 text-base leading-relaxed">
                   {body}
                 </p>
                 <span
-                  className="ww-text-brand mt-5 inline-flex items-center gap-1.5 text-sm font-semibold"
+                  className="ww-feature-link ww-text-brand inline-flex items-center gap-1.5 text-sm font-semibold"
                 >
                   {cta}
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -309,9 +301,9 @@ export default async function HomePage() {
           <div
             id="song-requests"
             data-scroll-reveal
-            className="ww-card ww-bg-base mt-5 p-6 md:p-8 scroll-mt-24"
+            className="ww-request-path scroll-mt-24"
           >
-            <div className="flex flex-col items-center text-center md:flex-row md:items-end md:justify-between md:text-left gap-4">
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
               <div>
                 <h3 className="ww-display ww-text-1 text-xl mb-2">
                   How a song request works
@@ -330,16 +322,13 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <ol
-              className="mt-6 pt-6 grid md:grid-cols-3 gap-6 md:gap-8"
-              style={{ borderTop: "1px solid var(--hairline)" }}
-            >
+            <ol className="mt-8 grid md:grid-cols-3 gap-8">
               {REQUEST_STEPS.map(({ title, body, href, cta }, i) => (
                 <li
                   key={title}
-                  className="flex flex-col items-center text-center md:items-start md:text-left"
+                  className="flex flex-col items-start text-left"
                 >
-                  <div className="flex items-center justify-center md:justify-start gap-3 mb-2">
+                  <div className="flex items-center gap-3 mb-2">
                     <span
                       className="ww-kicker-num ww-mono text-xs font-semibold"
                       aria-hidden="true"
@@ -369,16 +358,16 @@ export default async function HomePage() {
 
       <section
         id="overlay"
-        className="ww-bg-base px-[10%] md:px-6 py-16 sm:py-24 lg:py-28 scroll-mt-20"
+        className="ww-bg-base px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
       >
-        <div className="mx-auto max-w-6xl grid md:grid-cols-2 gap-12 lg:gap-16 items-center">
+        <div className="mx-auto max-w-6xl grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
           <div data-scroll-reveal className="text-center md:text-left">
             <Kicker index="02">Stream overlay</Kicker>
             <h2 className="ww-display ww-text-1 text-4xl sm:text-5xl mt-5">
               Your music. On the scene.
             </h2>
             <p className="ww-text-2 text-lg mt-5 leading-relaxed">
-              Add one browser source to OBS. Pick a theme and layout below,
+              Add one browser source to OBS. Pick a theme and layout in the preview,
               then make it yours in WolfWave.
             </p>
             <Link
@@ -392,10 +381,11 @@ export default async function HomePage() {
 
           <figure data-scroll-reveal className="mx-auto w-full" style={{ maxWidth: 560 }}>
             <div
-              className="rounded-2xl overflow-hidden"
+              className="overflow-hidden"
               style={{
                 border: "1px solid var(--hairline)",
-                boxShadow: "0 10px 28px -18px rgba(0,0,0,0.22)",
+                borderRadius: "var(--ww-radius-window)",
+                boxShadow: "0 8px 24px -16px rgba(0,0,0,0.18)",
               }}
               role="group"
               aria-label="WolfWave overlay rendered inside an OBS browser source"
@@ -442,7 +432,7 @@ export default async function HomePage() {
 
       <section
         id="faq"
-        className="ww-bg-surface px-[10%] md:px-6 py-16 sm:py-24 lg:py-28 scroll-mt-20"
+        className="ww-bg-surface px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
       >
         <div className="mx-auto max-w-3xl">
           <CenterHead
@@ -452,7 +442,7 @@ export default async function HomePage() {
             sub="The common questions, answered. Setup details live in the full FAQ."
           />
 
-          <div className="mt-12 space-y-3">
+          <div className="mt-8 space-y-3">
             {landingFaq.map((item) => (
               <FaqRow key={item.q} q={item.q} a={item.node} />
             ))}
@@ -477,23 +467,14 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="cta" className="ww-bg-base px-[10%] md:px-6 py-28 sm:py-36 scroll-mt-20">
+      <section id="cta" className="ww-bg-base px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20">
         <div data-scroll-reveal className="mx-auto max-w-4xl text-center">
-          <div
-            className="w-12 h-12 rounded-2xl inline-flex items-center justify-center mb-6 mx-auto"
-            style={{
-              backgroundColor: "var(--brand-50)",
-              color: "var(--brand-500)",
-            }}
-          >
-            <Music className="w-5 h-5" />
-          </div>
           <h2 className="ww-display ww-text-1 text-5xl sm:text-6xl lg:text-7xl">
             Press play.
             <br />
             <span className="ww-text-brand">We&apos;ll handle the rest.</span>
           </h2>
-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
               href={downloadUrl}
               className="ww-btn ww-btn-primary w-full sm:w-auto ww-cta-desktop"
