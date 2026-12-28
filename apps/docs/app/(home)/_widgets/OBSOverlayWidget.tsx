@@ -666,13 +666,13 @@ function ControlBar({
             fontSize: 11,
             textTransform: "uppercase",
             letterSpacing: "0.06em",
-            color: "var(--txt-2)",
+            color: "rgba(255,255,255,0.78)",
             fontWeight: 600,
           }}
         >
           Layout
         </label>
-        {/* Phones: five pills do not fit beside the 10% gutters, so the
+        {/* Below 1024px: five buttons do not fit the preview, so the
             segmented control swaps for a select (same as Theme). CSS decides
             which one renders; only one is ever in the accessibility tree. */}
         <select
@@ -695,7 +695,7 @@ function ControlBar({
           style={{
             display: "inline-flex",
             padding: 2,
-            borderRadius: 9999,
+            borderRadius: 8,
             border: "1px solid var(--hairline)",
             background: "var(--bg-surface)",
           }}
@@ -710,14 +710,14 @@ function ControlBar({
                 aria-pressed={active}
                 style={{
                   minHeight: 36,
-                  padding: "7px 13px",
+                  padding: "7px 12px",
                   fontSize: 12,
                   fontWeight: 600,
                   letterSpacing: "0.02em",
                   color: active ? "#FFFFFF" : "var(--txt-2)",
                   background: active ? "var(--brand-fill)" : "transparent",
                   border: "none",
-                  borderRadius: 9999,
+                  borderRadius: 6,
                   cursor: "pointer",
                   transition: "background 0.15s ease, color 0.15s ease",
                 }}
@@ -736,7 +736,7 @@ function ControlBar({
             fontSize: 11,
             textTransform: "uppercase",
             letterSpacing: "0.06em",
-            color: "var(--txt-2)",
+            color: "rgba(255,255,255,0.78)",
             fontWeight: 600,
           }}
         >

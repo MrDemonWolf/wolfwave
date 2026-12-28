@@ -81,8 +81,7 @@ export default async function DownloadPage() {
       />
       {/* ═══════════════ HERO ═══════════════ */}
       <section className="relative overflow-hidden">
-        <div className="ww-hero-glow" aria-hidden="true" />
-        <div className="relative z-10 px-[10%] md:px-6 pt-20 pb-12 sm:pt-28">
+        <div className="relative z-10 px-[10%] md:px-6 pt-12 pb-8 sm:pt-16">
           <div className="mx-auto max-w-3xl text-center">
             <span
               className="ww-reveal ww-reveal-1 ww-pill"
@@ -93,14 +92,14 @@ export default async function DownloadPage() {
             >
               macOS 26+ · Apple Silicon · Apple Music
             </span>
-            <h1 className="ww-reveal ww-reveal-1 ww-display ww-text-1 text-5xl sm:text-7xl mt-5">
+            <h1 className="ww-reveal ww-reveal-1 ww-display ww-text-1 text-5xl sm:text-7xl mt-4">
               Download WolfWave
             </h1>
-            <p className="ww-reveal ww-reveal-2 ww-text-2 text-lg sm:text-xl mt-5 max-w-md mx-auto leading-relaxed">
+            <p className="ww-reveal ww-reveal-2 ww-text-2 text-lg sm:text-xl mt-4 max-w-md mx-auto leading-relaxed">
               Tiny menu bar app. Install in under a minute.
             </p>
 
-            <div className="ww-reveal ww-reveal-3 mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="ww-reveal ww-reveal-3 ww-download-actions mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
               <a
                 href={downloadUrl}
                 className="ww-btn ww-btn-primary ww-btn-lg ww-cta-desktop"
@@ -135,24 +134,13 @@ export default async function DownloadPage() {
       </section>
 
       {/* ═══════════════ INSTALL METHODS ═══════════════ */}
-      <section className="ww-bg-base px-[10%] md:px-6 pb-16">
+      <section className="ww-bg-base px-[10%] md:px-6 pb-12">
         <div className="mx-auto max-w-5xl">
-          <div className="grid md:grid-cols-2 gap-5 items-stretch">
+          <div className="grid md:grid-cols-2 gap-6 items-stretch">
             {/* DMG */}
-            <div
-              className="ww-card ww-bg-surface flex flex-col h-full"
-              style={{ border: "1px solid var(--hairline)" }}
-            >
-              <div className="flex items-center justify-between gap-3 mb-5">
-                <div
-                  className="w-11 h-11 rounded-xl inline-flex items-center justify-center"
-                  style={{
-                    backgroundColor: "var(--brand-50)",
-                    color: "var(--brand-500)",
-                  }}
-                >
-                  <Download className="w-5 h-5" />
-                </div>
+            <div className="ww-card ww-bg-surface flex flex-col h-full">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <Download className="ww-feature-icon mb-0" aria-hidden="true" />
                 <span
                   className="ww-pill"
                   style={{
@@ -179,22 +167,15 @@ export default async function DownloadPage() {
             </div>
 
             {/* Homebrew */}
-            <div
-              className="ww-card ww-bg-surface flex flex-col h-full"
-              style={{ border: "1px solid var(--hairline)" }}
-            >
-              <div className="flex items-center justify-between gap-3 mb-5">
-                <div
-                  className="w-11 h-11 rounded-xl inline-flex items-center justify-center"
-                  style={{
-                    backgroundColor: "var(--bg-base)",
-                    color: "var(--txt-1)",
-                    border: "1px solid var(--hairline)",
-                  }}
+            <div className="ww-card ww-bg-surface flex flex-col h-full">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <Terminal className="ww-feature-icon mb-0" aria-hidden="true" />
+                <span
+                  className="ww-pill"
+                  style={{ backgroundColor: "var(--bg-base)" }}
                 >
-                  <Terminal className="w-5 h-5" />
-                </div>
-                <span className="ww-pill">Homebrew</span>
+                  Homebrew
+                </span>
               </div>
               <h2 className="ww-display ww-text-1 text-xl mb-2">
                 Command line
@@ -213,7 +194,7 @@ export default async function DownloadPage() {
           </div>
 
           {/* ═══════════════ TRUST + REQUIREMENTS ═══════════════ */}
-          <div className="mt-12 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
             {["Notarized", "Keychain", "No telemetry", "GPL-3.0"].map(
               (label) => (
                 <span key={label} className="ww-pill">
