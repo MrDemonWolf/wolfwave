@@ -40,9 +40,9 @@ jobs:
   # changed since the last nightly. `schedule` ignores `paths-ignore`, so the
   # guard diffs the last published sha against HEAD itself, with an EXCLUDE
   # list: a new build-relevant directory builds by default, and only the docs
-  # site, marketing, the Stream Deck plugin (shipped via Elgato, not in the
-  # app), prose, and housekeeping that never ships in the app (the docs /
-  # sponsors / license-year / dependency-review / homebrew workflows, SwiftLint
+  # site, marketing, the Stream Deck plugin's tests, prose, and housekeeping that
+  # never ships in the app (the docs / sponsors / license-year /
+  # dependency-review / homebrew / xcode-compatibility workflows, SwiftLint
   # config + baseline, and the check-headers / check-sync lint scripts) are
   # ignored. nightly.yml, build_release.yml, test.yml, and .github/actions/**
   # deliberately stay build-relevant. A manual dispatch always builds. Forks never
@@ -94,6 +94,7 @@ jobs:
               ':!.github/workflows/license-year.yml' \
               ':!.github/workflows/dependency-review.yml' \
               ':!.github/workflows/update_homebrew.yml' \
+              ':!.github/workflows/xcode-compatibility.yml' \
               ':!.swiftlint*.yml' ':!swiftlint-baseline.json' \
               ':!scripts/check-headers.mjs' ':!scripts/check-sync*.mjs')"
             if [ -z "$changed" ]; then
@@ -136,6 +137,37 @@ jobs:
         with:
           name: NightlyTestResults
           path: TestResults.xcresult
+
+  # Screenshots of every settings pane and onboarding step, plus the clipped
+  # layout checks that go with them. Too slow for every PR. Nothing needs this
+  # job, so a failure shows up red without holding back the nightly.
+  ui-screenshots:
+    name: UI Screenshots
+    needs: guard
+    if: github.ref == 'refs/heads/main' && needs.guard.outputs.should_build == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-native-build
+
+      - name: Capture every pane and onboarding step
+        env:
+          MallocNanoZone: "0"
+          WOLFWAVE_LOG_LEVEL: error
+        run: make test-ui UI_TESTS=tours UI_RESULT_BUNDLE=UIScreenshots.xcresult
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: UIScreenshots
+          path: UIScreenshots.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
 
   build-and-publish:
     name: Build & Publish Nightly

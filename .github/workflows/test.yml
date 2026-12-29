@@ -229,33 +229,6 @@ jobs:
           name: TestResults
           path: TestResults.xcresult
 
-  # Early warning for compiler and SDK changes. This deliberately does not
-  # gate stable PR or release workflows until the signal proves reliable.
-  xcode-compatibility:
-    name: Xcode Compatibility (informational)
-    needs: changes
-    if: needs.changes.outputs.native == 'true'
-    continue-on-error: true
-    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-native-build
-        with:
-          xcode-version: latest
-
-      - name: Report selected toolchain
-        run: |
-          xcodebuild -version
-          swift --version
-
-      - name: Compatibility build
-        run: make build
-
   # XCUITests, on their own job and their own scheme. Deliberately NOT folded
   # into `test`: this one launches the real app and drives its windows, so it is
   # minutes rather than seconds and fails for a different class of reason. The
@@ -284,10 +257,9 @@ jobs:
         env:
           MallocNanoZone: "0"
           WOLFWAVE_LOG_LEVEL: error
-          # Keeps the screenshot matrix from SettingsUITests.testCapturesEveryPane
-          # so a layout change can be reviewed without running the suite locally.
           UI_RESULT_BUNDLE: UITestResults.xcresult
-        run: make test-ui UI_RESULT_BUNDLE="$UI_RESULT_BUNDLE"
+        # The screenshot tours run in nightly.yml.
+        run: make test-ui UI_TESTS=fast UI_RESULT_BUNDLE="$UI_RESULT_BUNDLE"
 
       - name: Upload UI Test Results
         if: always()

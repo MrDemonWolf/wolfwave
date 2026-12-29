@@ -179,7 +179,7 @@ The rules for shared test state (the `SharedTestStateIsolation` lock, `WolfWaveT
 - every settings pane, with a screenshot of each attached to the result.
 
 The app runs with `WOLFWAVE_UI_TEST=1`, which swaps in throwaway settings and Keychain storage and keeps Apple Music, Twitch, Discord, and Sparkle off.
-UI tests run as their own CI job and never gate a release.
+UI tests run as their own CI job and never gate a release. CI uses `UI_TESTS=fast`, which skips the screenshot tours. `make test-ui UI_TESTS=tours` runs only those.
 
 Before the first run:
 

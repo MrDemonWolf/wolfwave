@@ -84,6 +84,7 @@ Most of these are called by the `Makefile` or a workflow, so you rarely run them
 | `update_homebrew.yml` | After a release is published | After approval in the `homebrew-tap` environment, opens a PR bumping the Homebrew cask |
 | `docs.yml` | Pushes to `main` that change the docs, the design system, or JS tooling, or a published stable release | Deploys this site to GitHub Pages |
 | `nightly.yml` | Daily at 05:00 UTC | Signed build off `main` for the [Nightly channel](/docs/nightly). Skipped when nothing that ships changed |
+| `xcode-compatibility.yml` | Mondays at 13:00 UTC | Builds `main` with the newest Xcode as an early warning. Never blocks a PR or a release |
 | `dependency-review.yml` | Every pull request | Fails a PR that brings in a dependency with a known vulnerability of moderate severity or higher |
 | `license-year.yml` | Every January 1 | Opens a PR that updates the copyright year in About and `Info.plist` |
 | `update_sponsors.yml` | Daily at 00:00 UTC | Opens a PR that refreshes the sponsors image. Skipped on forks, and when `SPONSORKIT_TOKEN` is missing |
@@ -92,7 +93,7 @@ How `test.yml` behaves:
 
 - Each job runs only when its files change, so a docs-only PR skips the native jobs.
 - **Required Checks** is the aggregate gate. It passes only when every job whose files changed succeeded and every other job was skipped.
-- **Xcode Compatibility** builds with the newest Xcode. It is informational and never blocks.
+- **UI Tests** skips the two screenshot tours. They run in `nightly.yml`, and a failure there doesn't hold back the nightly.
 - The docs job runs the type check, lint, a full build, and the docs tests, including the SEO guard.
 - A change to `StreamDeckCommand.swift`, `AppConstants.swift`, or `WebSocketAuthToken.swift` re-runs the Stream Deck job, so a protocol mismatch fails the PR.
 

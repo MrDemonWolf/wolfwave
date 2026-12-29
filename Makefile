@@ -8,6 +8,10 @@ PROD_ARCHS = arm64
 BUILD_DIR   = build
 BUILDS_DIR  = builds
 TEST_DERIVED_DATA = $(CURDIR)/DerivedData/Tests
+# CI caches SourcePackages. Local builds keep Xcode's own package checkout.
+SPM_CACHE = $(if $(CI),-clonedSourcePackagesDirPath SourcePackages)
+# Screenshot tours take about 4 minutes, so CI runs them nightly instead of per PR.
+UI_TOURS = SettingsUITests/testCapturesEveryPane OnboardingUITests/testCapturesEveryStep
 # SwiftLint 0.65.0, pinned by immutable official-image digest.
 SWIFTLINT_IMAGE = ghcr.io/realm/swiftlint:0.65.0@sha256:a482729f4b58741875af1566f23397f3f6db300372756fc31606d0a4527fab9e
 SWIFTLINT_DOCKER = docker run --rm -v "$(CURDIR):/work" -w /work $(SWIFTLINT_IMAGE)
@@ -85,6 +89,7 @@ help:
 build: sponsor-config streamdeck-plugin
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
 		-destination '$(DESTINATION)' -configuration Debug \
+		$(SPM_CACHE) \
 		$(LOCAL_SIGN) \
 		build -quiet
 
@@ -151,12 +156,18 @@ test-verbose: sponsor-config streamdeck-plugin
 # to) and its own DerivedData, same as the unit targets, so the signed Debug app
 # Xcode installs is left alone. The app isolates itself once launched: see
 # `UITestMode` for the storage and service seams the launch environment trips.
+#
+# Runs everything by default. UI_TESTS=fast skips the screenshot tours (CI);
+# UI_TESTS=tours runs only those (Nightly).
 test-ui: sponsor-config streamdeck-plugin
 	@bash scripts/check-ui-test-preflight.sh
 	xcodebuild -project $(PROJECT) -scheme WolfWaveUITests \
 		-destination '$(DESTINATION)' -configuration Debug \
 		-derivedDataPath '$(TEST_DERIVED_DATA)' \
 		-parallel-testing-enabled NO \
+		$(SPM_CACHE) \
+		$(if $(filter fast,$(UI_TESTS)),$(UI_TOURS:%=-skip-testing:WolfWaveUITests/%)) \
+		$(if $(filter tours,$(UI_TESTS)),$(UI_TOURS:%=-only-testing:WolfWaveUITests/%)) \
 		$(if $(UI_RESULT_BUNDLE),-resultBundlePath '$(UI_RESULT_BUNDLE)') \
 		$(UI_SIGN) \
 		test
