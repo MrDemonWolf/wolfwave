@@ -70,12 +70,10 @@ extension AppDelegate {
     /// the previous app as the status menu closes, and that can land after the
     /// raise and leave the window behind. Raise it again while that settles.
     ///
-    /// - Parameter windowID: The SwiftUI scene ID. SwiftUI may add a suffix to it.
+    /// - Parameter windowID: The SwiftUI scene ID, which is also the window's identifier.
     static func bringToFront(windowID: String) {
         func raise(ifVisible: Bool) {
-            guard let window = NSApp.windows.first(where: {
-                $0.identifier?.rawValue.hasPrefix(windowID) == true
-            }) else { return }
+            guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == windowID }) else { return }
             // Not visible on a retry means still opening, closed, or minimized.
             if ifVisible, !window.isVisible { return }
             if window.isMiniaturized { window.deminiaturize(nil) }

@@ -92,7 +92,7 @@ final class SettingsUITests: WolfWaveUITestCase {
     }
 
     func testMenuOnlyRequestQueueOpensInFrontOfAnotherApp() throws {
-        try assertMenuOnlyOpensInFront("openRequestQueue", windowName: "Request Queue")
+        try assertMenuOnlyOpensInFront("openRequestQueue", windowName: UITestWindow.requestQueue)
     }
 
     /// Switches to menu-only mode, puts Finder in front, then opens a window from

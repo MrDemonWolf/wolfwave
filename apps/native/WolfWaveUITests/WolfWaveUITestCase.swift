@@ -140,5 +140,6 @@ enum UITestEnvironment {
 /// `onboarding` is set on the AppKit window from `AppConstants.WindowID`.
 enum UITestWindow {
     static let settings = "wolfwave-settings"
+    static let requestQueue = "wolfwave-request-queue"
     static let onboarding = "onboarding"
 }
