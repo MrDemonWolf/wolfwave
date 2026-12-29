@@ -74,12 +74,16 @@ export const clock: Glyph = (c, w = 1) =>
   `<circle cx="12" cy="12" r="8" fill="none" stroke="${c}" stroke-width="${round(2 * w)}"/>` +
   stroke("M12 6.8v5.6l3.6 2.2", c, 2 * w);
 
-/** Speech bubble with a note in it: say what's playing. */
+/**
+ * Speech bubble with one eighth note in it: say what's playing.
+ *
+ * The note ignores `weight`. It sits inside another shape, so thickening it for
+ * key size fills the gaps that make it a note and leaves a blob.
+ */
 export const announce: Glyph = (c, w = 1) =>
-  `<path d="M3.2 6.6A2.6 2.6 0 0 1 5.8 4h12.4A2.6 2.6 0 0 1 20.8 6.6v7.2a2.6 2.6 0 0 1-2.6 2.6H10l-4.8 3.6v-3.6A2.6 2.6 0 0 1 3.2 13.8Z" fill="none" stroke="${c}" stroke-width="${round(2.2 * w)}" stroke-linejoin="round"/>` +
-  stroke("M11.4 13V7.4l4.4-.9v5", c, 1.9 * w) +
-  `<ellipse cx="9.7" cy="13.1" rx="1.8" ry="1.5" fill="${c}"/>` +
-  `<ellipse cx="14.1" cy="12.2" rx="1.8" ry="1.5" fill="${c}"/>`;
+  `<path d="M2.8 6A2.6 2.6 0 0 1 5.4 3.4h13.2A2.6 2.6 0 0 1 21.2 6v8.6a2.6 2.6 0 0 1-2.6 2.6H10l-4.6 3.6v-3.6A2.6 2.6 0 0 1 2.8 14.6Z" fill="none" stroke="${c}" stroke-width="${round(1.8 * w)}" stroke-linejoin="round"/>` +
+  stroke("M12.6 12.8V6.6l3 2", c, 1.6) +
+  `<ellipse cx="11" cy="12.9" rx="2.2" ry="1.7" fill="${c}"/>`;
 
 /**
  * A person struck through: block the requester, not the song.
@@ -114,14 +118,14 @@ export const resume: Glyph = (c, w = 1) =>
 /**
  * Queue list with an X: this request goes, the queue carries on.
  *
- * Its list is shorter than `queueLines` on purpose — the X needs its own column,
- * and a full-width top line runs straight into it.
+ * The lower lines are shorter than `queueLines` on purpose: the X needs its own
+ * column, clear of both of them at key weight.
  */
 export const rejectRequest: Glyph = (c, w = 1) =>
-  stroke("M3 6.4h11", c, 2.2 * w) +
-  stroke("M3 12h11", c, 2.2 * w) +
-  stroke("M3 17.6h7", c, 2.2 * w) +
-  stroke("M14.8 13.4 21.4 20M21.4 13.4l-6.6 6.6", c, 2.4 * w);
+  stroke("M3 6.4h18", c, 2.2 * w) +
+  stroke("M3 12h6.4", c, 2.2 * w) +
+  stroke("M3 17.6h6.4", c, 2.2 * w) +
+  stroke("M14.8 13.2 21.2 19.6M21.2 13.2l-6.4 6.4", c, 2.4 * w);
 
 // MARK: - Composers
 
@@ -134,7 +138,10 @@ interface KeyArtOptions {
   tile?: string;
   /** Glyph color when there is no tile. Defaults to white. */
   tint?: string;
-  /** Short action word baked into the key for recognition on the device. */
+  /**
+   * Short action word baked into the key for recognition on the device. A space
+   * splits it over two lines ("BLOCK SONG"), which keeps the type readable.
+   */
   label?: string;
   /**
    * Set when the key carries an Elgato title. Lifts the glyph clear of the
@@ -149,8 +156,10 @@ export function keyImage({ glyph, tile, tint, label, titled }: KeyArtOptions): s
   const warning = tile === Palette.warning;
   const danger = tint === Palette.danger;
   const unavailable = tint === Palette.dim;
-  const box = label ? 44 : titled ? 40 : 44;
-  const centerY = label ? 25 : titled ? 30 : KEY_SIZE / 2;
+  const words = label?.split(" ") ?? [];
+  const stacked = words.length > 1;
+  const box = stacked ? 36 : titled && !label ? 40 : 44;
+  const centerY = stacked ? 20 : label ? 25 : titled ? 30 : KEY_SIZE / 2;
   const ink = active ? Palette.navy : warning ? Palette.warning : (tint ?? Palette.white);
   const rail = active
     ? Palette.navy
@@ -172,7 +181,12 @@ export function keyImage({ glyph, tile, tint, label, titled }: KeyArtOptions): s
     KEY_SIZE,
     field(active ? Palette.tile : Palette.surface) +
       place(glyph(ink, 1.35), box, centerY) +
-      (label
+      (stacked
+        ? band(rail, 40, 32) +
+          words
+            .map((word, line) => text(escapeText(word), KEY_SIZE / 2, 53 + line * 13, 12, labelInk))
+            .join("")
+        : label
         ? band(rail, 50, 22) +
           text(
             escapeText(label),
@@ -186,20 +200,25 @@ export function keyImage({ glyph, tile, tint, label, titled }: KeyArtOptions): s
 }
 
 /**
- * A key whose whole point is a number: small glyph up top, the count rendered
- * large underneath. A count of zero degrades to the plain key rather than
- * shouting "0" at the streamer.
+ * A key whose whole point is a number: small glyph up top, then the action word
+ * and the count rendered large underneath. The word stays because a bare "7"
+ * under a small trash can doesn't say what pressing it does. A count of zero
+ * degrades to the plain key rather than shouting "0" at the streamer.
  */
 export function countKeyImage(
   options: KeyArtOptions & { count: number },
 ): string {
-  const { count } = options;
+  const { glyph, label, count } = options;
   if (count <= 0) return keyImage(options);
-  return labelKeyImage({
-    ...options,
-    label: count > 99 ? "99+" : String(count),
-    prominent: true,
-  });
+  const { field: surface, ink, rail, railInk } = keyColors(options);
+  return svg(
+    KEY_SIZE,
+    field(surface) +
+      place(glyph(ink, 1.15), 24, 15) +
+      band(rail, 30, 42) +
+      (label ? text(escapeText(label), KEY_SIZE / 2, 42, 10, railInk) : "") +
+      text(count > 99 ? "99+" : String(count), KEY_SIZE / 2, 65, 24, railInk),
+  );
 }
 
 /**
@@ -210,27 +229,31 @@ export function countKeyImage(
  * renders in whatever font and size they picked.
  */
 export function labelKeyImage(
-  options: KeyArtOptions & { label: string; prominent?: boolean },
+  options: KeyArtOptions & { label: string },
 ): string {
-  const { glyph, tile, tint, label, prominent = false } = options;
+  const { glyph, label } = options;
+  const { field: surface, ink, rail, railInk } = keyColors(options);
+  return svg(
+    KEY_SIZE,
+    field(surface) +
+      place(glyph(ink, 1.15), 30, 22) +
+      band(rail, 50, 22) +
+      text(label, KEY_SIZE / 2, 65, label.length > 2 ? 9 : 10, railInk),
+  );
+}
+
+/** Surface, glyph, and rail colors shared by the count and word keys. */
+function keyColors({ tile, tint }: Pick<KeyArtOptions, "tile" | "tint">) {
   const active = tile === Palette.tile;
   const warning = tile === Palette.warning;
   const danger = tint === Palette.danger;
   const ink = active ? Palette.navy : warning ? Palette.warning : (tint ?? Palette.white);
-  const rail = active ? Palette.navy : warning ? Palette.warning : danger ? Palette.danger : Palette.rail;
-  return svg(
-    KEY_SIZE,
-    field(active ? Palette.tile : Palette.surface) +
-      place(glyph(ink, 1.15), prominent ? 28 : 30, prominent ? 18 : 22) +
-      band(rail, prominent ? 42 : 50, prominent ? 30 : 22) +
-      text(
-        label,
-        KEY_SIZE / 2,
-        prominent ? 64 : 65,
-        prominent ? (label.length > 2 ? 17 : 20) : label.length > 2 ? 9 : 10,
-        active ? Palette.tile : warning ? Palette.navy : danger ? Palette.white : ink,
-      ),
-  );
+  return {
+    field: active ? Palette.tile : Palette.surface,
+    ink,
+    rail: active ? Palette.navy : warning ? Palette.warning : danger ? Palette.danger : Palette.rail,
+    railInk: active ? Palette.tile : warning ? Palette.navy : danger ? Palette.white : ink,
+  };
 }
 
 /**

@@ -103,7 +103,7 @@ const KEY_IMAGES: Array<[string, string]> = [
   ],
   [
     "actions/blockcurrent/key",
-    keyImage({ glyph: ban, label: "SONG", tint: Palette.danger }),
+    keyImage({ glyph: ban, label: "BLOCK SONG", tint: Palette.danger }),
   ],
   ["actions/overlaytoggle/key-off", keyImage({ glyph: monitor, label: "OVERLAY" })],
   [
@@ -117,7 +117,7 @@ const KEY_IMAGES: Array<[string, string]> = [
   ],
   [
     "actions/blockrequester/key",
-    keyImage({ glyph: personBlock, label: "USER", tint: Palette.danger }),
+    keyImage({ glyph: personBlock, label: "BLOCK USER", tint: Palette.danger }),
   ],
   // Repainted live with the current audience; these are the open and closed
   // ends of that range, and what the action list shows.

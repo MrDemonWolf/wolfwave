@@ -9,6 +9,7 @@ import {
   KEY_SIZE,
   Palette,
   actionIcon,
+  ban,
   check,
   countKeyImage,
   hold,
@@ -67,11 +68,25 @@ describe("keyImage", () => {
   test("bakes a short action label into the key", () => {
     expect(textNodes(keyImage({ glyph: play, label: "PLAY" }))).toEqual(["PLAY"]);
   });
+
+  test("a two-word label stacks at a larger size than a long single word", () => {
+    const stacked = keyImage({ glyph: ban, label: "BLOCK SONG" });
+    expect(textNodes(stacked)).toEqual(["BLOCK", "SONG"]);
+    expect(fontSize(stacked)).toBeGreaterThan(
+      fontSize(keyImage({ glyph: ban, label: "ANNOUNCE" })),
+    );
+  });
 });
 
 describe("countKeyImage", () => {
   test("renders the count", () => {
     expect(textNodes(countKeyImage({ glyph: hold, count: 7 }))).toEqual(["7"]);
+  });
+
+  test("keeps the action word beside the count", () => {
+    expect(
+      textNodes(countKeyImage({ glyph: trash, label: "CLEAR", count: 7 })),
+    ).toEqual(["CLEAR", "7"]);
   });
 
   test("caps at 99+ so the numeral never overruns the key", () => {
@@ -104,7 +119,7 @@ describe("countKeyImage", () => {
 
   test("destructive counts use white text on the red rail", () => {
     const svg = countKeyImage({ glyph: trash, count: 99, tint: Palette.danger });
-    expect(svg).toContain(`height="30" fill="${Palette.danger}"`);
+    expect(svg).toContain(`height="42" fill="${Palette.danger}"`);
     expect(svg).toMatch(new RegExp(`<text[^>]+fill="${Palette.white}"[^>]*>99</text>`));
   });
 });

@@ -101,9 +101,9 @@ cover:
 
 | Key | Live art |
 |---|---|
-| Hold / Resume Queue | queue glyph plus the queue depth as a large numeral, capped at `99+` |
-| Approve Next | check plus the pending count, amber tile when any are pending |
-| Clear Queue | red trash plus the queue depth |
+| Hold / Resume Queue | queue glyph, `HOLD` or `RESUME`, and the queue depth as a large numeral, capped at `99+` |
+| Approve Next | check, `APPROVE`, and the pending count on an amber rail when any are pending |
+| Clear Queue | red trash, `CLEAR`, and the queue depth |
 | Request Audience | the gate glyph plus the current audience (`ALL` / `SUB` / `VIP` / `MOD`), tiled once it is narrower than everyone |
 | Now Playing | the track's album art, fetched and inlined as a data URI, with the title and artist scrolling across the bottom when they don't fit; shows a pause badge and falls back to the note glyph |
 | Track Time | elapsed or remaining time, a progress bar, and a paused label; press to switch, saved per key |

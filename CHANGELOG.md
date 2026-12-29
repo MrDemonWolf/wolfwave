@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 
 - **The website is easier to scan.** Feature columns no longer sit in matching cards, icons lost their tinted tiles, download and overlay corners follow one radius scale, and phone download buttons share one width.
 - **Dark mode on the website is easier on the eyes.** Pages use a very dark blue instead of black, cards and popups get lighter as they get closer, and text, status colors, and screenshots are softer.
+- **Stream Deck keys say what they do.** Block Song and Block Requester read **BLOCK SONG** and **BLOCK USER**. Hold / Resume Queue, Approve Next, and Clear Queue keep their action word when they show a count. The Announce Song and Reject Request icons are clearer.
 
 ## [2.2.0] - 2026-12-12
 
