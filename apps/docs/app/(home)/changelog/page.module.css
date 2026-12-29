@@ -2,6 +2,8 @@
 .header, .releases, .closing { width: 80%; max-width: 48rem; margin-inline: auto; }
 .header { padding-block: clamp(4rem, 8vw, 7rem) 3rem; }
 .header h1 { margin-block: 1.25rem; font-family: var(--font-montserrat), var(--ds-font-family-display); font-size: clamp(2.75rem, 7vw, 5rem); line-height: 1.04; letter-spacing: -.045em; font-weight: 650; }
+:global(.dark) .header h1, :global(.dark) .releases h2 { font-weight: 500; }
+:global(.dark) .releases h3 { font-weight: 550; }
 .header p { max-width: 39rem; font-size: 1.125rem; line-height: 1.75; color: var(--txt-2); }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.75rem; }
 .releases { padding-bottom: 3rem; font-size: 1rem; line-height: 1.8; overflow-wrap: anywhere; }

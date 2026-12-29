@@ -32,19 +32,20 @@
 .dark {
   --color-fd-primary: hsl(211 100% 62%);
   --color-fd-primary-foreground: hsl(0 0% 100%);
-  --color-fd-background: hsl(0 0% 0%);
-  --color-fd-foreground: hsl(240 6% 96%);
-  --color-fd-muted: hsl(240 4% 11%);
-  --color-fd-muted-foreground: hsl(240 4% 65%);
-  --color-fd-secondary: hsl(240 4% 14%);
-  --color-fd-secondary-foreground: hsl(240 6% 96%);
-  --color-fd-accent: hsl(211 60% 16%);
-  --color-fd-accent-foreground: hsl(211 100% 80%);
-  --color-fd-card: hsl(240 4% 7%);
-  --color-fd-card-foreground: hsl(240 6% 96%);
-  --color-fd-popover: hsl(240 4% 7%);
-  --color-fd-popover-foreground: hsl(240 6% 96%);
-  --color-fd-border: hsl(240 4% 18%);
+  --color-fd-background: var(--ds-color-surface-base);
+  --color-fd-foreground: var(--ds-color-text-primary);
+  --color-fd-muted: var(--ds-color-surface-surface);
+  --color-fd-muted-foreground: var(--ds-color-text-secondary);
+  --color-fd-secondary: var(--ds-color-surface-surface);
+  --color-fd-secondary-foreground: var(--ds-color-text-primary);
+  --color-fd-accent: hsl(211 45% 22%);
+  --color-fd-accent-foreground: hsl(211 100% 82%);
+  --color-fd-card: var(--ds-color-surface-elev);
+  --color-fd-card-foreground: var(--ds-color-text-primary);
+  /* Popups float above cards, so they are the lightest surface. */
+  --color-fd-popover: color-mix(in srgb, var(--ds-color-surface-elev) 94%, #fff);
+  --color-fd-popover-foreground: var(--ds-color-text-primary);
+  --color-fd-border: var(--ds-color-surface-hairline);
   --color-fd-ring: hsl(211 100% 60%);
   --color-fd-overlay: hsla(240 10% 0% / 0.6);
 
@@ -93,6 +94,8 @@
   --txt-1:      var(--ds-color-text-primary);
   --txt-2:      var(--ds-color-text-secondary);
   --hairline:   #D2D2D7;
+  /* Top edge of raised surfaces: nothing in light, a thin highlight in dark. */
+  --ww-edge:    0 0 #0000;
 }
 
 .dark {
@@ -103,12 +106,33 @@
   --brand-fill: #0A6CD6;
   --tone-warn-ink: #E1953A;
 
-  --bg-base:    #000000;
-  --bg-surface: #1C1C1E;
-  --bg-elev:    #0A0A0C;
+  --bg-base:    #0A0F16;
+  --bg-surface: #111924;
+  --bg-elev:    #192331;
   --txt-1:      var(--ds-color-text-primary);
   --txt-2:      var(--ds-color-text-secondary);
-  --hairline:   #2C2C2E;
+  --hairline:   #2A3646;
+  --ww-edge:    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+
+  /* The bright system tints glare on a dark page, so the site softens them. */
+  --ds-color-success: #6FC58A;
+  --ds-color-warning: #E3B062;
+  --ds-color-error:   #EC8A80;
+  --ds-color-glyph-success: #6FC58A;
+  --ds-color-glyph-warning: #E3B062;
+  --ds-color-glyph-error:   #EC8A80;
+}
+
+/* Light text on dark looks heavier than it is, so dark mode drops a weight. */
+.dark .ww-font { font-weight: 350; }
+.dark :is(.ww-display, .ww-hero-headline) { font-weight: 500; }
+
+/* The cover color of the current demo track, set by HeroPlayer. Registered so
+   it can fade between songs. */
+@property --ww-art {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0a84ff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -118,12 +142,13 @@
     --brand-50:  rgba(10,132,255,0.08);
     --brand-fill: #0A6CD6;
     --tone-warn-ink: #E1953A;
-    --bg-base:    #000000;
-    --bg-surface: #1C1C1E;
-    --bg-elev:    #0A0A0C;
-    --txt-1:      #F5F5F7;
-    --txt-2:      #C0C0C6;
-    --hairline:   #2C2C2E;
+    --bg-base:    #0A0F16;
+    --bg-surface: #111924;
+    --bg-elev:    #192331;
+    --txt-1:      #E4E7EC;
+    --txt-2:      #B0BAC7;
+    --hairline:   #2A3646;
+    --ww-edge:    inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
 }
 
@@ -311,11 +336,18 @@ h2.ww-display {
   border: 1px solid var(--hairline);
   border-radius: var(--ww-radius-window);
   background: var(--bg-elev);
-  box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--ww-edge), 0 8px 24px -16px rgba(0, 0, 0, 0.18);
 }
 
+/* Dark: the album cover tints the top of the window, fading out by the
+   progress bar so the text below sits on the plain surface. */
 .dark .ww-product-window {
-  background: var(--bg-elev);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--ww-art) 24%, var(--bg-elev)),
+    var(--bg-elev) 62%
+  );
+  transition: --ww-art 0.6s ease;
 }
 
 .ww-product-header {
@@ -447,7 +479,7 @@ h2.ww-display {
   font-weight: 600;
 }
 
-.dark .ww-player-metadata .ww-player-album { color: var(--brand-500); }
+.dark .ww-player-metadata .ww-player-album { color: var(--brand-600); }
 
 .ww-player-progress {
   height: 0.3rem;
@@ -488,7 +520,7 @@ h2.ww-display {
   color: #176b35;
 }
 
-.dark .ww-sync-heading span:last-child { color: #30d158; }
+.dark .ww-sync-heading span:last-child { color: var(--ds-color-success); }
 
 .ww-sync-destinations {
   display: flex;
@@ -648,6 +680,13 @@ a.ww-proof-chip:hover {
   .ww-stage-caption { font-size: 0.72rem; }
 }
 
+/* After the base rules above, which set the same properties. */
+.dark .ww-product-header { background: none; }
+.dark :is(.ww-window-dots, .ww-window-dot) { filter: saturate(0.65) brightness(0.9); }
+@media (prefers-reduced-motion: reduce) {
+  .dark .ww-product-window { transition: none; }
+}
+
 /* A single product preview, with room for the headline to breathe. */
 .ww-broadcast-hero { background: var(--bg-base); }
 .ww-broadcast-hero .ww-hero-stage { padding: 0; max-width: 31rem; }
@@ -779,6 +818,7 @@ a.ww-proof-chip:hover {
   background-color: var(--bg-surface);
   border: 1px solid var(--hairline);
   border-radius: var(--ww-radius-card);
+  box-shadow: var(--ww-edge);
   padding: 1.5rem;
   transition: transform 0.25s ease;
 }
@@ -936,7 +976,8 @@ a.ww-proof-chip:hover {
   line-height: 1.7;
   overflow-x: auto;
 }
-.dark .ww-code { background-color: #0d0d0f; }
+/* Code is recessed into its card. */
+.dark .ww-code { background-color: var(--bg-base); }
 
 /* ── Navbar ──────────────────────────────────────────────── */
 #nd-nav {
@@ -1099,7 +1140,7 @@ html {
   background-image: radial-gradient(color-mix(in srgb, var(--hairline) 70%, transparent) 1px, transparent 1px);
 }
 .dark .ww-dev-dot-grid {
-  background-image: radial-gradient(rgba(44, 44, 46, 0.7) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(42, 54, 70, 0.7) 1px, transparent 1px);
   background-image: radial-gradient(color-mix(in srgb, var(--hairline) 70%, transparent) 1px, transparent 1px);
 }
 /* Landing-page FAQ rows (native <details>/<summary> in app/(home)/page.tsx).
@@ -1108,6 +1149,7 @@ html {
   border: 1px solid var(--hairline);
   border-radius: var(--ww-radius-faq);
   background-color: var(--bg-elev);
+  box-shadow: var(--ww-edge);
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 .ww-faq[open] {

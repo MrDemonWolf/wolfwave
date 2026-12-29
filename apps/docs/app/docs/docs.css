@@ -19,9 +19,9 @@
      built-in component follows them in light and dark. */
   --color-fd-background: var(--ds-color-surface-base);
   --color-fd-foreground: var(--ds-color-text-primary);
-  --color-fd-card: var(--ds-color-surface-base);
+  --color-fd-card: var(--ww-raised);
   --color-fd-card-foreground: var(--ds-color-text-primary);
-  --color-fd-popover: var(--ds-color-surface-base);
+  --color-fd-popover: var(--ww-popover);
   --color-fd-popover-foreground: var(--ds-color-text-primary);
   --color-fd-muted: var(--ds-color-surface-surface);
   --color-fd-muted-foreground: var(--ds-color-text-secondary);
@@ -44,6 +44,10 @@
 
   /* Docs-only measures. */
   --ww-measure: 46rem; /* reading column, about 75 characters of body text */
+  /* Layers: nearer surfaces are lighter in dark mode (set below). */
+  --ww-raised: var(--ds-color-surface-base);
+  --ww-popover: var(--ds-color-surface-base);
+  --ww-sidebar: var(--ds-color-surface-base);
   --ww-fill: color-mix(in srgb, var(--ds-color-text-primary) 6%, transparent);
   --ww-fill-strong: color-mix(in srgb, var(--ds-color-text-primary) 9%, transparent);
   --ww-fill-selected: color-mix(in srgb, var(--ds-color-text-primary) 20%, transparent);
@@ -54,6 +58,13 @@
 
   color: var(--ds-color-text-primary);
   background-color: var(--ds-color-surface-base);
+}
+
+.dark .ww-docs {
+  --ww-raised: var(--ds-color-surface-surface);
+  --ww-popover: color-mix(in srgb, var(--ds-color-surface-elev) 94%, #fff);
+  /* A step darker than the page, so the article stands out. */
+  --ww-sidebar: color-mix(in srgb, var(--ds-color-surface-base) 65%, #000);
 }
 
 /* ocean.css paints a blue glow on the dark body; the docs stay flat. */
@@ -187,12 +198,13 @@
 }
 
 /* ── 3. Sidebar ──────────────────────────────────────────── */
-/* Plain text on the page color: the home, Install and Features on top, then
+/* Plain text on the page color (a step darker in dark mode): the home, Install and Features on top, then
    one collapsible folder per meta.json group (lib/docs-tree.ts). Folder names
    read in the text color, pages in the quieter one, and the current page is a
    solid brand row. */
 .ww-docs #nd-sidebar {
   border-inline-end: 1px solid var(--ds-color-surface-hairline);
+  background-color: var(--ww-sidebar);
 }
 .ww-docs :is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] {
   padding: 1.25rem 0.75rem 1.5rem;
@@ -220,6 +232,13 @@
   background-color: var(--brand-fill);
   color: #fff;
   font-weight: 500;
+}
+/* Dark: folder names and pages both step back from the article. */
+.dark .ww-docs #nd-sidebar [data-radix-scroll-area-viewport] button:not(:hover) {
+  color: var(--ds-color-text-secondary);
+}
+.dark .ww-docs #nd-sidebar [data-radix-scroll-area-viewport] a:not(:hover, [data-active="true"]) {
+  color: var(--ds-color-text-muted);
 }
 /* Below 1024px Fumadocs lists the site links (Features, Changelog, Docs,
    Download) above the docs, marked with Tailwind's lg:hidden. The current
@@ -435,6 +454,16 @@
   border-top: 1px solid var(--ds-color-surface-hairline);
 }
 
+/* Dark: light text looks heavier than it is, so each step drops a weight. */
+.dark .ww-docs .prose { font-weight: 350; }
+.dark .ww-docs :is(.ww-page-head h1, .prose > h2) { font-weight: 500; }
+.dark .ww-docs .prose :is(h3, h4):not(:where(.not-prose, .not-prose *)) { font-weight: 550; }
+.dark .ww-docs .prose strong { font-weight: 550; }
+/* Dark: white screenshots glare, so images dim a little. */
+.dark .ww-docs .prose img { filter: brightness(0.86); }
+/* App screenshots have dark corners outside the window's own rounding. */
+.ww-docs .prose img[src*="twitch-setup"] { border-radius: 1.375rem; }
+
 /* ── 6. Tables ───────────────────────────────────────────── */
 /* A Finder list: hairline frame, quiet header, alternating rows. The
    wrapper is Fumadocs' (it scrolls sideways when a table is too wide). */
@@ -512,13 +541,13 @@
 .ww-docs div[data-card] {
   border: 1px solid var(--ds-color-surface-hairline);
   border-radius: var(--ds-radius-lg2);
-  background-color: var(--ds-color-surface-base);
-  box-shadow: none;
+  background-color: var(--ww-raised);
+  box-shadow: var(--ww-edge);
   transition: border-color var(--ww-fast) var(--ww-ease);
 }
 .ww-docs a[data-card]:not([href^="#"]):hover {
   border-color: color-mix(in srgb, var(--ds-color-brand-500) 50%, var(--ds-color-surface-hairline));
-  background-color: var(--ds-color-surface-base);
+  background-color: var(--ww-raised);
 }
 @supports (corner-shape: squircle) {
   .ww-docs :is(a[data-card]:not([href^="#"]), div[data-card]) {
@@ -558,7 +587,8 @@
 .ww-docs .prose div:has(> [role="tablist"]) {
   border: 1px solid var(--ds-color-surface-hairline);
   border-radius: var(--ds-radius-lg2);
-  background-color: var(--ds-color-surface-base);
+  background-color: var(--ww-raised);
+  box-shadow: var(--ww-edge);
 }
 .ww-docs .prose [role="tablist"] {
   display: flex;
@@ -611,7 +641,8 @@
   margin-block: 1.25rem 1.75rem;
   border: 1px solid var(--ds-color-surface-hairline);
   border-radius: var(--ds-radius-lg2);
-  background-color: var(--ds-color-surface-base);
+  background-color: var(--ww-raised);
+  box-shadow: var(--ww-edge);
 }
 .ww-docs h3[data-accordion-value] {
   margin: 0;
@@ -643,11 +674,15 @@
   border: 1px solid var(--ds-color-surface-hairline);
   border-radius: var(--ds-radius-lg);
   background-color: var(--ds-color-surface-surface);
-  box-shadow: none;
+  box-shadow: var(--ww-edge);
 }
 .ww-docs figure.shiki pre {
   font-size: 0.8125rem;
   line-height: 1.7;
+}
+/* The dark theme's comment gray is too dim on the code surface. */
+.dark .ww-docs figure.shiki code span[style*="--shiki-dark:#6A737D" i] {
+  color: #8e99a8;
 }
 /* Diagrams scale to fit, but never below 72% of their natural size
    (components/docs/mermaid.tsx sets that floor as a min-width); past it
@@ -666,6 +701,10 @@
   display: block;
   height: auto;
   margin-inline: auto;
+}
+/* Flat nodes: Mermaid adds a shadow that turns pale in dark mode. */
+.ww-docs .ww-mermaid-svg .node :is(rect, path, polygon) {
+  filter: none !important;
 }
 .ww-docs .ww-mermaid-source {
   margin: 0;
@@ -806,12 +845,14 @@
 .ww-docs .ww-page-end + div a {
   border-color: var(--ds-color-surface-hairline);
   border-radius: var(--ds-radius-lg2);
+  background-color: var(--ww-raised);
+  box-shadow: var(--ww-edge);
   padding: 1rem 1.125rem;
   transition: border-color var(--ww-fast) var(--ww-ease);
 }
 .ww-docs .ww-page-end + div a:hover {
   border-color: color-mix(in srgb, var(--ds-color-brand-500) 50%, var(--ds-color-surface-hairline));
-  background-color: var(--ds-color-surface-base);
+  background-color: var(--ww-raised);
   color: var(--ds-color-text-primary);
 }
 .ww-docs .ww-page-end + div a > div > p {

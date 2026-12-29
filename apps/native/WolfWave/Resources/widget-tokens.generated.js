@@ -45,10 +45,10 @@ window.WW_TOKENS = {
         "hairline": "#D2D2D7"
       },
       "dark": {
-        "base": "#000000",
-        "surface": "#1C1C1E",
-        "elev": "#0A0A0C",
-        "hairline": "#2C2C2E"
+        "base": "#0A0F16",
+        "surface": "#111924",
+        "elev": "#192331",
+        "hairline": "#2A3646"
       }
     },
     "text": {
@@ -58,9 +58,9 @@ window.WW_TOKENS = {
         "muted": "#505057"
       },
       "dark": {
-        "primary": "#F5F5F7",
-        "secondary": "#C0C0C6",
-        "muted": "#B0B0B8"
+        "primary": "#E4E7EC",
+        "secondary": "#B0BAC7",
+        "muted": "#A6B1BF"
       }
     },
     "partner": {

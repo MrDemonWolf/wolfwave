@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { formatTime } from "@/lib/format-time";
 import { getAssetPath } from "@/lib/utils";
 import { AlbumArt } from "./AlbumArt";
@@ -18,7 +18,7 @@ export function HeroPlayer() {
   }, [paused]);
   return (
     <div>
-    <div className="ww-product-window" ref={demoVisibilityRef} role="group" aria-label="WolfWave Apple Music and Twitch chat demo">
+    <div className="ww-product-window" style={{ "--ww-art": track.color } as CSSProperties} ref={demoVisibilityRef} role="group" aria-label="WolfWave Apple Music and Twitch chat demo">
       <div className="ww-product-header">
         <div className="ww-window-dots" aria-hidden="true"><span /><span /><span /></div>
         <div className="ww-window-brand">

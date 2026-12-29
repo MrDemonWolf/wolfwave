@@ -114,18 +114,18 @@ Surface and text colors have light values on `:root` and dark values under `.dar
 
 | Token | Light | Dark |
 |---|---|---|
-| `--ds-color-surface-base`     | `#FFFFFF` | `#000000` |
-| `--ds-color-surface-surface`  | `#F5F5F7` | `#1C1C1E` |
-| `--ds-color-surface-elev`     | `#FBFBFD` | `#0A0A0C` |
-| `--ds-color-surface-hairline` | `#D2D2D7` | `#2C2C2E` |
+| `--ds-color-surface-base`     | `#FFFFFF` | `#0A0F16` |
+| `--ds-color-surface-surface`  | `#F5F5F7` | `#111924` |
+| `--ds-color-surface-elev`     | `#FBFBFD` | `#192331` |
+| `--ds-color-surface-hairline` | `#D2D2D7` | `#2A3646` |
 
 ### Text
 
 | Token | Light | Dark |
 |---|---|---|
-| `--ds-color-text-primary`   | `#1D1D1F` | `#F5F5F7` |
-| `--ds-color-text-secondary` | `#505057` | `#C0C0C6` |
-| `--ds-color-text-muted`     | `#505057` | `#B0B0B8` |
+| `--ds-color-text-primary`   | `#1D1D1F` | `#E4E7EC` |
+| `--ds-color-text-secondary` | `#505057` | `#B0BAC7` |
+| `--ds-color-text-muted`     | `#505057` | `#A6B1BF` |
 
 All three text roles meet AAA text contrast (at least 7:1) on the solid `base`, `surface`, and `elev` tokens in their appearance. `bun run ds:test` guards these pairs. This does not certify every component or transparent overlay: check actual composited backgrounds, focus indicators, and control states too.
 

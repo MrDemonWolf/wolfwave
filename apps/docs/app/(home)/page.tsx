@@ -399,15 +399,15 @@ export default async function HomePage() {
                 aria-hidden="true"
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-full"
+                  className="w-2.5 h-2.5 rounded-full ww-window-dot"
                   style={{ background: "#ff5f57" }}
                 />
                 <span
-                  className="w-2.5 h-2.5 rounded-full"
+                  className="w-2.5 h-2.5 rounded-full ww-window-dot"
                   style={{ background: "#febc2e" }}
                 />
                 <span
-                  className="w-2.5 h-2.5 rounded-full"
+                  className="w-2.5 h-2.5 rounded-full ww-window-dot"
                   style={{ background: "#28c840" }}
                 />
                 <span className="ml-2">localhost:8766/</span>

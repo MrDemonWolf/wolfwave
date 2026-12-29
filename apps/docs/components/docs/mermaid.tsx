@@ -59,7 +59,8 @@ export function Mermaid({ chart }: { chart: string }) {
         themeVariables: {
           darkMode: dark,
           background: token("--ds-color-surface-base"),
-          primaryColor: token("--ds-color-surface-base"),
+          // In dark mode nodes sit a layer above the frame, so they are lighter.
+          primaryColor: token(dark ? "--ds-color-surface-elev" : "--ds-color-surface-base"),
           primaryTextColor: token("--ds-color-text-primary"),
           primaryBorderColor: token("--ds-color-brand-500"),
           secondaryColor: token("--ds-color-surface-surface"),

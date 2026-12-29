@@ -42,10 +42,10 @@ nonisolated enum DSColor {
     static let surfaceHairlineLight = Color(red: 0.824, green: 0.824, blue: 0.843)
 
     // MARK: Surface (dark)
-    static let surfaceBaseDark = Color(red: 0.000, green: 0.000, blue: 0.000)
-    static let surfaceSurfaceDark = Color(red: 0.110, green: 0.110, blue: 0.118)
-    static let surfaceElevDark = Color(red: 0.039, green: 0.039, blue: 0.047)
-    static let surfaceHairlineDark = Color(red: 0.173, green: 0.173, blue: 0.180)
+    static let surfaceBaseDark = Color(red: 0.039, green: 0.059, blue: 0.086)
+    static let surfaceSurfaceDark = Color(red: 0.067, green: 0.098, blue: 0.141)
+    static let surfaceElevDark = Color(red: 0.098, green: 0.137, blue: 0.192)
+    static let surfaceHairlineDark = Color(red: 0.165, green: 0.212, blue: 0.275)
 
     // MARK: Text (light)
     static let textPrimaryLight = Color(red: 0.114, green: 0.114, blue: 0.122)
@@ -53,9 +53,9 @@ nonisolated enum DSColor {
     static let textMutedLight = Color(red: 0.314, green: 0.314, blue: 0.341)
 
     // MARK: Text (dark)
-    static let textPrimaryDark = Color(red: 0.961, green: 0.961, blue: 0.969)
-    static let textSecondaryDark = Color(red: 0.753, green: 0.753, blue: 0.776)
-    static let textMutedDark = Color(red: 0.690, green: 0.690, blue: 0.722)
+    static let textPrimaryDark = Color(red: 0.894, green: 0.906, blue: 0.925)
+    static let textSecondaryDark = Color(red: 0.690, green: 0.729, blue: 0.780)
+    static let textMutedDark = Color(red: 0.651, green: 0.694, blue: 0.749)
 
     // MARK: Partner
     static let partnerTwitch = Color(red: 0.569, green: 0.275, blue: 1.000)
@@ -110,10 +110,10 @@ nonisolated enum DSColor {
             (name: "surfaceHairlineLight", hex: "#D2D2D7", color: surfaceHairlineLight),
         ]),
         (name: "Surface (dark)", tokens: [
-            (name: "surfaceBaseDark", hex: "#000000", color: surfaceBaseDark),
-            (name: "surfaceSurfaceDark", hex: "#1C1C1E", color: surfaceSurfaceDark),
-            (name: "surfaceElevDark", hex: "#0A0A0C", color: surfaceElevDark),
-            (name: "surfaceHairlineDark", hex: "#2C2C2E", color: surfaceHairlineDark),
+            (name: "surfaceBaseDark", hex: "#0A0F16", color: surfaceBaseDark),
+            (name: "surfaceSurfaceDark", hex: "#111924", color: surfaceSurfaceDark),
+            (name: "surfaceElevDark", hex: "#192331", color: surfaceElevDark),
+            (name: "surfaceHairlineDark", hex: "#2A3646", color: surfaceHairlineDark),
         ]),
         (name: "Text (light)", tokens: [
             (name: "textPrimaryLight", hex: "#1D1D1F", color: textPrimaryLight),
@@ -121,9 +121,9 @@ nonisolated enum DSColor {
             (name: "textMutedLight", hex: "#505057", color: textMutedLight),
         ]),
         (name: "Text (dark)", tokens: [
-            (name: "textPrimaryDark", hex: "#F5F5F7", color: textPrimaryDark),
-            (name: "textSecondaryDark", hex: "#C0C0C6", color: textSecondaryDark),
-            (name: "textMutedDark", hex: "#B0B0B8", color: textMutedDark),
+            (name: "textPrimaryDark", hex: "#E4E7EC", color: textPrimaryDark),
+            (name: "textSecondaryDark", hex: "#B0BAC7", color: textSecondaryDark),
+            (name: "textMutedDark", hex: "#A6B1BF", color: textMutedDark),
         ]),
         (name: "Partner", tokens: [
             (name: "partnerTwitch", hex: "#9146FF", color: partnerTwitch),

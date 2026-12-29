@@ -118,11 +118,11 @@
   --ds-color-glyph-error: #FF453A;
   --ds-color-glyph-info: #0A84FF;
   --ds-color-glyph-neutral: #8E8E93;
-  --ds-color-surface-base: #000000;
-  --ds-color-surface-surface: #1C1C1E;
-  --ds-color-surface-elev: #0A0A0C;
-  --ds-color-surface-hairline: #2C2C2E;
-  --ds-color-text-primary: #F5F5F7;
-  --ds-color-text-secondary: #C0C0C6;
-  --ds-color-text-muted: #B0B0B8;
+  --ds-color-surface-base: #0A0F16;
+  --ds-color-surface-surface: #111924;
+  --ds-color-surface-elev: #192331;
+  --ds-color-surface-hairline: #2A3646;
+  --ds-color-text-primary: #E4E7EC;
+  --ds-color-text-secondary: #B0BAC7;
+  --ds-color-text-muted: #A6B1BF;
 }
