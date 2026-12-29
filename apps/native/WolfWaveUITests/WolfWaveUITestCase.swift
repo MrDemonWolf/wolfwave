@@ -142,4 +142,6 @@ enum UITestWindow {
     static let settings = "wolfwave-settings"
     static let requestQueue = "wolfwave-request-queue"
     static let onboarding = "onboarding"
+    static let whatsNew = "wolfwave-whats-new"
+    static let about = "wolfwave-about"
 }

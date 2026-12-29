@@ -456,6 +456,10 @@ nonisolated enum AppConstants {
     enum WindowID {
         /// `NSWindow.identifier` of the onboarding wizard window.
         static let onboarding = "onboarding"
+        /// The What's New window.
+        static let whatsNew = "wolfwave-whats-new"
+        /// The system About panel.
+        static let about = "wolfwave-about"
     }
 
     // MARK: - Settings UI

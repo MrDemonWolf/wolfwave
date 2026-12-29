@@ -7,6 +7,8 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { PROTOCOL_VERSION, TOKEN_SUBPROTOCOL_PREFIX } from "../../src/wolfwave/protocol.js";
@@ -64,6 +66,34 @@ describe("first run", () => {
       await deck.quit();
       await app.stop();
     }
+  });
+
+  test("a Connect link that never connects leaves the saved token alone", OPTIONS, async () => {
+    // WolfWave is closed: a free port, then nothing listening on it.
+    let app = await WolfWaveServer.start();
+    const { port } = app;
+    await app.stop();
+    const deck = await StreamDeckHost.launch(pluginDir, { token: TOKEN, port });
+    try {
+      deck.show("queuehold");
+      await deck.face("queuehold", "Offline");
+      deck.openLink(`/connect#token=${"b".repeat(64)}&port=1`);
+      await sleep(300);
+      app = await WolfWaveServer.start(port);
+      // The trial lasts 10 s, longer than one `until` waits.
+      await sleep(9_000);
+      await until("the saved token to reconnect", () => app.offered.length > 0);
+      assert.equal(app.offered[0], TOKEN_SUBPROTOCOL_PREFIX + TOKEN);
+      assert.deepEqual(deck.savedSettings, { token: TOKEN, port });
+    } finally {
+      await deck.quit();
+      await app.stop();
+    }
+  });
+
+  test("the installed bundle loads as ESM without help from a parent folder", () => {
+    const { type } = JSON.parse(readFileSync(join(pluginDir, "bin", "package.json"), "utf8")) as { type: string };
+    assert.equal(type, "module");
   });
 
   test("a refused token is reported to the settings panel", OPTIONS, async () => {

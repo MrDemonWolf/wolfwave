@@ -9,7 +9,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { ACTION_CLASSES } from "./actions/index.js";
 import { connectionStatus } from "./connection-status.js";
-import { parseConnectLink } from "./deep-link.js";
+import { type ConnectRequest, parseConnectLink } from "./deep-link.js";
 import { WolfWaveClient } from "./wolfwave/client.js";
 import { DEFAULT_PORT } from "./wolfwave/protocol.js";
 
@@ -85,33 +85,56 @@ function readPort(value: unknown): number {
   return value > 0 && value <= 65535 ? value : DEFAULT_PORT;
 }
 
-streamDeck.settings.onDidReceiveGlobalSettings((ev) => {
-  applySettings(ev.settings);
+/** The settings Stream Deck holds: what a Connect link that fails goes back to. */
+let saved: Awaited<ReturnType<typeof streamDeck.settings.getGlobalSettings>> = {};
+/** A Connect link being tried. Saved only once it connects. */
+let trial: { request: ConnectRequest; timer: NodeJS.Timeout } | null = null;
+/** Long enough for one full attempt: 5 s to open the socket, 5 s for `welcome`. */
+const LINK_TRIAL_MS = 10_000;
+
+function endTrial(): void {
+  if (trial) clearTimeout(trial.timer);
+  trial = null;
+}
+
+function useSaved(settings: typeof saved): void {
+  endTrial();
+  saved = settings;
+  applySettings(settings);
   // Re-pasting the same token is a no-op for the client, so no state change
   // fires and the panel would be left showing format-only feedback. Answer
   // every save with the current verdict.
   pushConnectionStatus();
-});
+}
+
+streamDeck.settings.onDidReceiveGlobalSettings((ev) => useSaved(ev.settings));
 
 /**
- * WolfWave's Connect button. Saves the token and port the way the settings
- * panel would, then dials. Ignored while connected; see `deep-link.ts`.
+ * WolfWave's Connect button. Dials with the link's token and port, and saves
+ * them only if WolfWave accepts them, so a stray link can't replace a working
+ * token. Ignored while connected; see `deep-link.ts`.
  */
 streamDeck.system.onDidReceiveDeepLink(async (ev) => {
   const request = parseConnectLink(ev.url);
+  // A link can be what launched the plugin. Loading the settings ends a trial.
+  await loaded;
   if (!request || client.currentState.phase === "connected") return;
-  try {
-    const saved = await streamDeck.settings.getGlobalSettings();
-    await streamDeck.settings.setGlobalSettings({ ...saved, ...request });
-  } catch {
-    // Not saved, but still worth connecting for this session.
-  }
-  // Last on purpose: under the legacy settings behavior the read above also
-  // fires `onDidReceiveGlobalSettings` with the old values, which disconnects.
+  endTrial();
+  trial = { request, timer: setTimeout(() => useSaved(saved), LINK_TRIAL_MS) };
   applySettings({ ...request });
   pushConnectionStatus();
 });
 
-await streamDeck.connect();
+client.onState((state) => {
+  if (!trial || state.phase !== "connected") return;
+  saved = { ...saved, ...trial.request };
+  endTrial();
+  // Not saved is still connected for this session.
+  streamDeck.settings.setGlobalSettings(saved).catch(() => {});
+});
 
-applySettings(await streamDeck.settings.getGlobalSettings());
+const loaded = streamDeck
+  .connect()
+  .then(() => streamDeck.settings.getGlobalSettings())
+  .then(useSaved);
+await loaded;

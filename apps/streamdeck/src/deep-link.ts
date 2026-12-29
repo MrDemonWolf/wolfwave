@@ -6,8 +6,9 @@
  * in the fragment, the part of a URL that is never sent to a server.
  *
  * Any app or web page can open a `streamdeck://` link, so this reads the link
- * defensively and `plugin.ts` ignores it while a connection is already live:
- * a stray link must not be able to knock a working deck offline.
+ * defensively and `plugin.ts` ignores it while a connection is already live and
+ * saves it only once WolfWave accepts it: a stray link must not be able to
+ * knock a working deck offline or replace its token.
  */
 
 import { tokenSubprotocol } from "./wolfwave/protocol.js";
