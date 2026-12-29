@@ -93,14 +93,15 @@ Subclasses of `WolfWaveUITestCase` declare what they want through
   alignment, wrapping, and density. Pull them out with:
 
   ```bash
-  make test-ui
+  make test-ui UI_TESTS=tours
   xcrun xcresulttool export attachments \
     --path DerivedData/Tests/Logs/Test/<newest>.xcresult \
     --output-path /tmp/panes
   ```
 
   Files are named by UUID; the `manifest.json` beside them maps each back to
-  its pane. In CI the same attachments ride along in the uploaded `.xcresult`.
+  its pane. PR checks skip the tours; the Nightly workflow runs them and uploads
+  the same attachments as `UIScreenshots`.
 
 - **Request playlist safety**: Clear Requests opens a confirmation, and Cancel
   leaves the queue controls available. Actual Music playlist mutation remains a

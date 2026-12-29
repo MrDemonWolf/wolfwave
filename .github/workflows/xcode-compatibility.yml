@@ -1,0 +1,41 @@
+name: Xcode Compatibility
+
+# Early warning for compiler and SDK changes: builds `main` on the newest Xcode
+# the runner offers. Weekly instead of per PR, so it never competes with PR
+# checks for a macOS runner. Nothing depends on it.
+
+on:
+  schedule:
+    # Mondays at 13:00 UTC, well clear of the nightly.
+    - cron: '0 13 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xcode-compatibility
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Xcode Compatibility
+    if: github.repository == 'MrDemonWolf/wolfwave'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-native-build
+        with:
+          xcode-version: latest
+
+      - name: Report selected toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Compatibility build
+        run: make build
