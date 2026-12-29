@@ -22,17 +22,16 @@ import {
 import {
   KEY_SIZE,
   Palette,
-  audienceGate,
+  audienceKeyImage,
   check,
   countKeyImage,
   hold,
-  labelKeyImage,
   nowPlayingImage,
   resume,
   trash,
   trackTimeImage,
 } from "../keyart.js";
-import { AUDIENCE_LABELS, type WolfWaveAction } from "../wolfwave/protocol.js";
+import { AUDIENCES, AUDIENCE_LABELS, type WolfWaveAction } from "../wolfwave/protocol.js";
 import type { WolfWaveState } from "../wolfwave/state.js";
 import { KeyState, WolfWaveKeyAction, type WolfWaveKey } from "./base.js";
 
@@ -258,14 +257,14 @@ export class CycleAudienceAction extends WolfWaveKeyAction {
     state: WolfWaveState,
   ): Promise<void> {
     const open = state.requestAudience === "everyone";
+    // One glyph per audience plus a pip per step: open is the resting state,
+    // anything narrower tiles so a gate the streamer put up shows at a glance.
     await key.setImage(
-      labelKeyImage({
-        glyph: audienceGate,
-        label: AUDIENCE_LABELS[state.requestAudience],
-        // Open is the resting state; anything narrower is a gate the streamer
-        // put up on purpose and should be able to see at a glance.
-        tile: open ? undefined : Palette.tile,
-      }),
+      audienceKeyImage(
+        AUDIENCE_LABELS[state.requestAudience],
+        AUDIENCES.indexOf(state.requestAudience) + 1,
+        AUDIENCES.length,
+      ),
     );
     await key.setTitle("");
     await key.setState(open ? KeyState.primary : KeyState.secondary);

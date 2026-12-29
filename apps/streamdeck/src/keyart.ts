@@ -37,95 +37,188 @@ export const Palette = {
 } as const;
 
 /**
- * Glyphs are authored on a 24x24 grid and stroked, so one definition serves the
- * 20px action icon and the 72px key without redrawing. `weight` scales stroke
- * widths: strokes tuned for a 20px icon read thin blown up to key size.
+ * Glyphs are authored on a 24x24 grid, so one definition serves the 20px action
+ * icon and the 72px key without redrawing.
+ *
+ * One family, four rules:
+ *
+ * - **One stroke.** Every outline is `STROKE` wide with round caps and joins.
+ *   `weight` scales it: 1 for the 20px action icon, `KEY_WEIGHT` on a key.
+ * - **One live area.** Art stays inside 3..21 on both axes, so every glyph
+ *   lands the same optical size whichever key it sits on.
+ * - **Solids are soft.** Filled shapes carry a thin same-color stroke, which
+ *   rounds their corners to match the stroked ones.
+ * - **Details don't thicken.** A mark that sits inside another shape (the note
+ *   in the bubble, the bars in the trash) ignores `weight`; thickened, it
+ *   closes the gaps that make it legible.
  */
 export type Glyph = (color: string, weight?: number) => string;
 
+/** The family's stroke width in grid units. */
+const STROKE = 2;
+/** Heavier verbs: the check, the X, a transport bar. Still one value. */
+const BOLD = 2.6;
+/** Stroke multiplier for glyphs drawn on a key. */
+const KEY_WEIGHT = 1.3;
+
 const stroke = (d: string, color: string, width: number) =>
   `<path d="${d}" fill="none" stroke="${color}" stroke-width="${round(width)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const solid = (d: string, color: string) => `<path d="${d}" fill="${color}"/>`;
+const solid = (d: string, color: string) =>
+  `<path d="${d}" fill="${color}" stroke="${color}" stroke-width="1.2" stroke-linejoin="round"/>`;
+const ring = (cx: number, cy: number, r: number, color: string, width: number) =>
+  `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${round(width)}"/>`;
+const dot = (cx: number, cy: number, rx: number, ry: number, color: string) =>
+  `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${color}"/>`;
 
-export const play: Glyph = (c) => solid("M8.5 5.8 18.6 12 8.5 18.2Z", c);
-export const pause: Glyph = (c) =>
-  solid("M8 5.8h3v12.4H8Z", c) + solid("M13 5.8h3v12.4h-3Z", c);
+// MARK: Transport
+
+export const play: Glyph = (c) => solid("M8.2 5.8 18.6 12 8.2 18.2Z", c);
+export const pause: Glyph = (c) => stroke("M8.6 6.6v10.8M15.4 6.6v10.8", c, 3.6);
 export const skip: Glyph = (c, w = 1) =>
-  solid("M5.8 5.8 14.4 12 5.8 18.2Z", c) + stroke("M17.4 5.8v12.4", c, 2.6 * w);
-export const check: Glyph = (c, w = 1) =>
-  stroke("M4.6 12.4 9.8 17.6 19.4 6.6", c, 2.6 * w);
-export const trash: Glyph = (c, w = 1) =>
-  stroke("M4 6.8h16", c, 2.1 * w) +
-  stroke("M9.2 6.8V4.6h5.6v2.2", c, 2.1 * w) +
-  stroke("M6.2 7.4 7.3 19.6h9.4l1.1-12.2", c, 2.1 * w) +
-  stroke("M10.4 10.4v5.8M13.6 10.4v5.8", c, 1.7 * w);
-export const ban: Glyph = (c, w = 1) =>
-  `<circle cx="12" cy="12" r="8" fill="none" stroke="${c}" stroke-width="${round(2.2 * w)}"/>` +
-  stroke("M6.3 6.3 17.7 17.7", c, 2.2 * w);
-export const monitor: Glyph = (c, w = 1) =>
-  `<rect x="2.8" y="4.4" width="18.4" height="12.8" rx="2.2" fill="none" stroke="${c}" stroke-width="${round(2.2 * w)}"/>` +
-  stroke("M8.6 20.4h6.8", c, 2.2 * w);
+  solid("M5.4 6.2 14.2 12 5.4 17.8Z", c) + stroke("M18.4 6.2v11.6", c, BOLD * w);
 /** A pair of beamed notes. The fallback when album art can't be fetched. */
 export const note: Glyph = (c, w = 1) =>
-  stroke("M10 16.8V5.2l8.4-1.6v11.2", c, 2.2 * w) +
-  `<ellipse cx="7.4" cy="17" rx="2.8" ry="2.4" fill="${c}"/>` +
-  `<ellipse cx="15.8" cy="14.8" rx="2.8" ry="2.4" fill="${c}"/>`;
+  stroke("M9.6 16.6V6l8.8-1.8v10.6", c, STROKE * w) +
+  dot(7, 16.8, 2.9, 2.5, c) +
+  dot(15.8, 15, 2.9, 2.5, c);
 export const clock: Glyph = (c, w = 1) =>
-  `<circle cx="12" cy="12" r="8" fill="none" stroke="${c}" stroke-width="${round(2 * w)}"/>` +
-  stroke("M12 6.8v5.6l3.6 2.2", c, 2 * w);
+  ring(12, 12, 8, c, STROKE * w) + stroke("M12 7.4V12l3.2 2", c, STROKE * w);
+
+// MARK: Queue
 
 /**
- * Speech bubble with one eighth note in it: say what's playing.
+ * The queue keys share a short list on the left and give the right half to the
+ * verb, drawn as tall as the list. The verb used to be a badge tucked under a
+ * long first line, and at count-key size a pair of bars and a triangle that
+ * small were the same smudge.
  *
- * The note ignores `weight`. It sits inside another shape, so thickening it for
- * key size fills the gaps that make it a note and leaves a blob.
+ * The list also keeps Hold apart from Play / Pause: one pauses Apple Music, the
+ * other stops the request queue.
  */
-export const announce: Glyph = (c, w = 1) =>
-  `<path d="M2.8 6A2.6 2.6 0 0 1 5.4 3.4h13.2A2.6 2.6 0 0 1 21.2 6v8.6a2.6 2.6 0 0 1-2.6 2.6H10l-4.6 3.6v-3.6A2.6 2.6 0 0 1 2.8 14.6Z" fill="none" stroke="${c}" stroke-width="${round(1.8 * w)}" stroke-linejoin="round"/>` +
-  stroke("M12.6 12.8V6.6l3 2", c, 1.6) +
-  `<ellipse cx="11" cy="12.9" rx="2.2" ry="1.7" fill="${c}"/>`;
-
-/**
- * A person struck through: block the requester, not the song.
- *
- * The slash crosses the whole figure rather than tucking into a corner. A short
- * stroke beside the shoulder reads as part of the body, not as a negation.
- */
-export const personBlock: Glyph = (c, w = 1) =>
-  `<circle cx="11" cy="7.4" r="3.5" fill="none" stroke="${c}" stroke-width="${round(2.1 * w)}"/>` +
-  stroke("M4.6 20c0-3.6 2.9-6.2 6.4-6.2s6.4 2.6 6.4 6.2", c, 2.1 * w) +
-  stroke("M3.4 21 20.6 3.8", c, 2.5 * w);
-
-/** A person with a chevron: who is allowed to request, cycling tighter. */
-export const audienceGate: Glyph = (c, w = 1) =>
-  `<circle cx="9.4" cy="7.4" r="3.4" fill="none" stroke="${c}" stroke-width="${round(2.1 * w)}"/>` +
-  stroke("M3 19.8c0-3.7 2.9-6.1 6.4-6.1 1.3 0 2.5.3 3.5.9", c, 2.1 * w) +
-  stroke("M16 10.6 20.4 15 16 19.4", c, 2.2 * w);
-
-/**
- * The queue keys draw a list, not bare transport bars. Hold used to reuse the
- * pause glyph, which put an identical pair of bars on two keys that do very
- * different things — one pauses Apple Music, the other stops the request queue.
- */
-const queueLines = (c: string, w: number) =>
-  stroke("M3 6.4h18", c, 2.2 * w) +
-  stroke("M3 12h10.5", c, 2.2 * w) +
-  stroke("M3 17.6h10.5", c, 2.2 * w);
+const queueList = (c: string, w: number) =>
+  stroke("M3.4 6.6h6.4M3.4 12h6.4M3.4 17.4h6.4", c, STROKE * w);
 export const hold: Glyph = (c, w = 1) =>
-  queueLines(c, w) + solid("M16 10.6h2.1v10.4H16Z", c) + solid("M19.4 10.6h2.1v10.4h-2.1Z", c);
+  queueList(c, w) + stroke("M14.6 6.8v10.4M19.8 6.8v10.4", c, 3);
 export const resume: Glyph = (c, w = 1) =>
-  queueLines(c, w) + solid("M16 10.4 22.8 15.8 16 21.2Z", c);
-/**
- * Queue list with an X: this request goes, the queue carries on.
- *
- * The lower lines are shorter than `queueLines` on purpose: the X needs its own
- * column, clear of both of them at key weight.
- */
+  queueList(c, w) + solid("M13.8 6.4 21.2 12 13.8 17.6Z", c);
+/** Queue list with an X: this request goes, the queue carries on. */
 export const rejectRequest: Glyph = (c, w = 1) =>
-  stroke("M3 6.4h18", c, 2.2 * w) +
-  stroke("M3 12h6.4", c, 2.2 * w) +
-  stroke("M3 17.6h6.4", c, 2.2 * w) +
-  stroke("M14.8 13.2 21.2 19.6M21.2 13.2l-6.4 6.4", c, 2.4 * w);
+  queueList(c, w) + stroke("M14 8 21 16M21 8l-7 8", c, BOLD * w);
+export const check: Glyph = (c, w = 1) =>
+  stroke("M4.6 12.6 9.6 17.6 19.4 6.6", c, BOLD * w);
+export const trash: Glyph = (c, w = 1) =>
+  stroke("M4.4 7h15.2", c, STROKE * w) +
+  stroke("M9.4 6.8V4.4h5.2v2.4", c, STROKE * w) +
+  stroke("M6.4 7.4 7.4 19.6h9.2l1-12.2", c, STROKE * w) +
+  stroke("M10.4 11v5M13.6 11v5", c, 1.5);
+
+// MARK: Blocking
+
+/**
+ * The "no" sign as a corner badge. Both block keys draw their subject whole and
+ * put this beside it. A slash across the subject turned a person into a tangle
+ * of three strokes.
+ */
+const blockBadge = (c: string, w: number) =>
+  ring(17, 16.4, 4.4, c, STROKE * w) + stroke("M13.9 13.3 20.1 19.5", c, STROKE * w);
+/** One eighth note with the block badge: bar this song. */
+export const blockSong: Glyph = (c, w = 1) =>
+  stroke("M9.8 15.4V4.2c2.6.5 5 1.8 5.8 4.6", c, STROKE * w) +
+  dot(7, 16, 3, 2.6, c) +
+  blockBadge(c, w);
+/** A person with the block badge: bar the requester, not the song. */
+export const personBlock: Glyph = (c, w = 1) =>
+  ring(9, 7.6, 3.4, c, STROKE * w) +
+  stroke("M3.2 19.6c0-3.5 2.6-5.9 5.8-5.9.4 0 .8 0 1.2.1", c, STROKE * w) +
+  blockBadge(c, w);
+
+// MARK: Stream
+
+/**
+ * A screen with a now-playing chip on it (cover and title): the overlay is showing. The hidden
+ * state is the same screen with nothing on it, so the pair is a picture of what
+ * viewers see. No stand: this is the stream, not a monitor on a desk.
+ */
+const screen = (c: string, w: number) =>
+  `<rect x="3" y="5" width="18" height="14" rx="2.6" fill="none" stroke="${c}" stroke-width="${round(STROKE * w)}"/>`;
+export const overlay: Glyph = (c, w = 1) =>
+  screen(c, w) +
+  `<rect x="6.4" y="12.2" width="3.6" height="3.6" rx="0.9" fill="${c}"/>` +
+  stroke("M12.6 14h4.2", c, 2);
+export const overlayHidden: Glyph = (c, w = 1) => screen(c, w);
+/** Speech bubble with one eighth note in it: say what's playing. */
+export const announce: Glyph = (c, w = 1) =>
+  stroke(
+    "M5.6 4h12.8A2.6 2.6 0 0 1 21 6.6v7.8a2.6 2.6 0 0 1-2.6 2.6H11l-4.6 3.6V17h-.8A2.6 2.6 0 0 1 3 14.4V6.6A2.6 2.6 0 0 1 5.6 4Z",
+    c,
+    STROKE * w,
+  ) +
+  stroke("M12.8 12.4V7l3 1.8", c, 1.6) +
+  dot(11.2, 12.5, 2.1, 1.7, c);
+
+// MARK: Audience
+
+/** Two people: anyone can request. Also the action-list icon for the key. */
+export const everyone: Glyph = (c, w = 1) =>
+  ring(8.8, 8, 3.3, c, STROKE * w) +
+  stroke("M3 19.4c0-3.4 2.6-5.6 5.8-5.6s5.8 2.2 5.8 5.6", c, STROKE * w) +
+  stroke("M15.4 4.9a3.3 3.3 0 0 1 0 6.2", c, STROKE * w) +
+  stroke("M17.6 14.2c2 .8 3.4 2.6 3.4 5.2", c, STROKE * w);
+/** A star: subscribers. */
+export const subscribers: Glyph = (c, w = 1) =>
+  stroke(starPath(12, 12.6, 8.8, 4.1), c, STROKE * w);
+/** A cut gem: VIPs (and subscribers). */
+export const vips: Glyph = (c, w = 1) =>
+  stroke("M7.6 4.6h8.8l4.4 5.4L12 20.2 3.2 10Z", c, STROKE * w) +
+  stroke("M3.6 10h16.8", c, STROKE * w);
+/** A shield: moderators only. */
+export const moderators: Glyph = (c, w = 1) =>
+  stroke("M12 3.6 19 6v5.4c0 4.4-2.9 7.6-7 9-4.1-1.4-7-4.6-7-9V6Z", c, STROKE * w) +
+  stroke("M9 11.8l2.2 2.2 3.8-4.2", c, 1.7);
+
+/**
+ * One glyph per audience, keyed by the word the key shows. The tiers used to
+ * share one person-and-chevron drawing, so SUB, VIP and MOD differed only by a
+ * 9px word.
+ */
+const AUDIENCE_GLYPHS: Record<string, Glyph> = {
+  ALL: everyone,
+  SUB: subscribers,
+  VIP: vips,
+  MOD: moderators,
+};
+
+// MARK: Connection
+
+/**
+ * A chain link pulled apart, with a tick either side of the break: nothing is
+ * connected. Drawn level and turned 45 degrees, the way a link is usually seen.
+ */
+export const unlinked: Glyph = (c, w = 1) =>
+  `<g transform="rotate(-45 12 12)">` +
+  stroke("M8.2 8.2H6.6a3.8 3.8 0 0 0 0 7.6h1.6", c, STROKE * w) +
+  stroke("M15.8 8.2h1.6a3.8 3.8 0 0 1 0 7.6h-1.6", c, STROKE * w) +
+  stroke("M12 4.6v2.6M12 16.8v2.6", c, STROKE * w) +
+  `</g>`;
+/** A key: the control token needs attention. */
+export const token: Glyph = (c, w = 1) =>
+  ring(7.6, 12, 4, c, STROKE * w) +
+  stroke("M11.8 12H21M17.2 12v3.6M20.8 12v2.8", c, STROKE * w);
+/** A turning arrow: WolfWave and the plugin need to match versions. */
+export const update: Glyph = (c, w = 1) =>
+  stroke("M19 12a7 7 0 1 1-2.05-4.95", c, STROKE * w) +
+  stroke("M17.6 3.2v4.4H13.2", c, STROKE * w);
+
+/** A five-point star as one closed path, point up. */
+function starPath(cx: number, cy: number, outer: number, inner: number): string {
+  const points: string[] = [];
+  for (let i = 0; i < 10; i += 1) {
+    const radius = i % 2 === 0 ? outer : inner;
+    const angle = (Math.PI / 5) * i - Math.PI / 2;
+    points.push(`${round(cx + radius * Math.cos(angle))} ${round(cy + radius * Math.sin(angle))}`);
+  }
+  return `M${points.join("L")}Z`;
+}
 
 // MARK: - Composers
 
@@ -150,52 +243,44 @@ interface KeyArtOptions {
   titled?: boolean;
 }
 
+/**
+ * The grid every key shares. A key is a glyph zone over a label rail; only the
+ * height of the rail changes with what it has to carry.
+ *
+ * All action words are one size. They used to run from 8 to 12px depending on
+ * how long the word was, which made neighbouring keys look unrelated.
+ */
+const LABEL_SIZE = 10;
+/** Rail under a one-word label. */
+const RAIL = { y: 50, height: 22, baseline: 64.5 } as const;
+/** Rail under a two-word label. */
+const STACKED_RAIL = { y: 42, height: 30, baselines: [54, 66] } as const;
+/** Rail under a word and a large value: the count keys and Request Audience. */
+const HERO_RAIL = { y: 30, height: 42, word: 42.5, value: 65.5 } as const;
+
 /** A plain key: optional tile, one glyph. */
-export function keyImage({ glyph, tile, tint, label, titled }: KeyArtOptions): string {
-  const active = tile === Palette.tile;
-  const warning = tile === Palette.warning;
-  const danger = tint === Palette.danger;
-  const unavailable = tint === Palette.dim;
+export function keyImage(options: KeyArtOptions): string {
+  const { glyph, label, titled } = options;
+  const { field: surface, ink, rail, railInk } = keyColors(options);
   const words = label?.split(" ") ?? [];
   const stacked = words.length > 1;
-  const box = stacked ? 36 : titled && !label ? 40 : 44;
-  const centerY = stacked ? 20 : label ? 25 : titled ? 30 : KEY_SIZE / 2;
-  const ink = active ? Palette.navy : warning ? Palette.warning : (tint ?? Palette.white);
-  const rail = active
-    ? Palette.navy
-    : warning
-      ? Palette.warning
-      : danger
-        ? Palette.danger
-        : Palette.rail;
-  const labelInk = active
-    ? Palette.tile
-    : warning
-      ? Palette.navy
-      : danger
-        ? Palette.white
-        : unavailable
-          ? Palette.dim
-          : Palette.white;
+  const box = stacked ? 34 : label ? 40 : titled ? 38 : 44;
+  const centerY = stacked ? 21 : label ? 25 : titled ? 28 : KEY_SIZE / 2;
   return svg(
     KEY_SIZE,
-    field(active ? Palette.tile : Palette.surface) +
-      place(glyph(ink, 1.35), box, centerY) +
+    field(surface) +
+      place(glyph(ink, KEY_WEIGHT), box, centerY) +
       (stacked
-        ? band(rail, 40, 32) +
+        ? band(rail, STACKED_RAIL.y, STACKED_RAIL.height) +
           words
-            .map((word, line) => text(escapeText(word), KEY_SIZE / 2, 53 + line * 13, 12, labelInk))
+            .map((word, line) =>
+              text(escapeText(word), KEY_SIZE / 2, STACKED_RAIL.baselines[line] ?? 66, LABEL_SIZE, railInk),
+            )
             .join("")
         : label
-        ? band(rail, 50, 22) +
-          text(
-            escapeText(label),
-            KEY_SIZE / 2,
-            65,
-            label.length > 6 ? 8 : label.length > 4 ? 9 : 10,
-            labelInk,
-          )
-        : ""),
+          ? band(rail, RAIL.y, RAIL.height) +
+            text(escapeText(label), KEY_SIZE / 2, RAIL.baseline, LABEL_SIZE, railInk)
+          : ""),
   );
 }
 
@@ -214,35 +299,68 @@ export function countKeyImage(
   return svg(
     KEY_SIZE,
     field(surface) +
-      place(glyph(ink, 1.15), 24, 15) +
-      band(rail, 30, 42) +
-      (label ? text(escapeText(label), KEY_SIZE / 2, 42, 10, railInk) : "") +
-      text(count > 99 ? "99+" : String(count), KEY_SIZE / 2, 65, 24, railInk),
+      place(glyph(ink, KEY_WEIGHT), 24, 15) +
+      band(rail, HERO_RAIL.y, HERO_RAIL.height) +
+      (label ? text(escapeText(label), KEY_SIZE / 2, HERO_RAIL.word, LABEL_SIZE, railInk) : "") +
+      text(count > 99 ? "99+" : String(count), KEY_SIZE / 2, HERO_RAIL.value, 24, railInk),
   );
 }
 
 /**
- * Glyph on top, short word underneath, both baked into the image.
+ * Glyph on top, a short word large underneath, both baked into the image.
  *
- * The word goes in the art rather than the Elgato title for the same reason the
- * counts do: the title strip is the streamer's to label the key with, and it
- * renders in whatever font and size they picked.
+ * The word is the value of the key (who can request), so it gets the weight a
+ * count gets rather than the size of an action label. It goes in the art rather
+ * than the Elgato title because the title strip is the streamer's to label the
+ * key with, and it renders in whatever font and size they picked.
+ *
+ * `step` draws a row of pips under the word with that many lit: the key cycles,
+ * and the pips say how far round it is.
  */
 export function labelKeyImage(
-  options: KeyArtOptions & { label: string },
+  options: KeyArtOptions & { label: string; step?: { at: number; of: number } },
 ): string {
-  const { glyph, label } = options;
+  const { glyph, label, step } = options;
   const { field: surface, ink, rail, railInk } = keyColors(options);
+  const size = label.length > 3 ? 13 : 18;
   return svg(
     KEY_SIZE,
     field(surface) +
-      place(glyph(ink, 1.15), 30, 22) +
-      band(rail, 50, 22) +
-      text(label, KEY_SIZE / 2, 65, label.length > 2 ? 9 : 10, railInk),
+      place(glyph(ink, KEY_WEIGHT), 26, 16) +
+      band(rail, HERO_RAIL.y, HERO_RAIL.height) +
+      text(escapeText(label), KEY_SIZE / 2, step ? 51 : 57, size, railInk) +
+      (step ? pips(step.at, step.of, railInk, surface === Palette.tile ? "#0B4A78" : "#3A5580") : ""),
   );
 }
 
-/** Surface, glyph, and rail colors shared by the count and word keys. */
+/**
+ * The Request Audience key: a glyph of its own per audience, the audience word,
+ * and one pip per step of the cycle. `step` counts from 1 (everyone).
+ */
+export function audienceKeyImage(label: string, step: number, steps: number): string {
+  return labelKeyImage({
+    glyph: AUDIENCE_GLYPHS[label] ?? everyone,
+    label,
+    // Open is the resting state; anything narrower is a gate the streamer put
+    // up on purpose and should be able to see at a glance.
+    tile: step > 1 ? Palette.tile : undefined,
+    step: { at: step, of: steps },
+  });
+}
+
+/** A centred row of pips, `at` of them lit. */
+function pips(at: number, of: number, lit: string, unlit: string): string {
+  const width = 9;
+  const gap = 3;
+  const left = (KEY_SIZE - (of * width + (of - 1) * gap)) / 2;
+  let row = "";
+  for (let i = 0; i < of; i += 1) {
+    row += `<rect x="${round(left + i * (width + gap))}" y="60" width="${width}" height="4" rx="2" fill="${i < at ? lit : unlit}"/>`;
+  }
+  return row;
+}
+
+/** Surface, glyph, and rail colors shared by every composed key. */
 function keyColors({ tile, tint }: Pick<KeyArtOptions, "tile" | "tint">) {
   const active = tile === Palette.tile;
   const warning = tile === Palette.warning;
@@ -262,7 +380,9 @@ function keyColors({ tile, tint }: Pick<KeyArtOptions, "tile" | "tint">) {
  * The art is an `<image>` carrying its own data URI, because `setImage` takes
  * one image and this key needs art *and* text. The text band is a solid strip
  * rather than a gradient: it has to stay readable over whatever the cover art
- * happens to be, including a white one.
+ * happens to be, including a white one. It is the same navy rail every other
+ * key ends in, so the one key that is mostly somebody else's artwork still
+ * belongs to the set.
  *
  * `offset` and `cycle` come from `marquee.ts`; the string is drawn twice, one
  * cycle apart, so the tail is followed straight by the head.
@@ -275,10 +395,8 @@ export function nowPlayingImage(options: {
 }): string {
   const { art, label, offset = 0, paused = false } = options;
   const size = KEY_SIZE;
-  const bandHeight = 22;
-  const bandY = size - bandHeight;
   const fontSize = 14;
-  const baseline = size - 7;
+  const baseline = size - 6.5;
 
   // SVG 1.2 Tiny only. The Stream Deck app is Qt, and QtSvg implements Tiny --
   // no nested `<svg>`, no `<clipPath>`, no filters. Anything richer makes the
@@ -287,42 +405,64 @@ export function nowPlayingImage(options: {
   // therefore done in JS (`visibleSlice`) rather than asked of the renderer.
   const background = art
     ? `<image xlink:href="${escapeText(art)}" x="0" y="0" width="${size}" height="${size}"/>`
-    : field("#101014") + place(note(Palette.white, 1.1), 30, 22);
+    : field(Palette.surface) + place(note(Palette.white, KEY_WEIGHT), 34, 25);
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"`,
     ` width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`,
     background,
-    paused ? `<rect x="51" y="4" width="17" height="17" rx="3" fill="#000000"/><path d="M56 8h2.5v9H56zm5 0h2.5v9H61z" fill="#FFFFFF"/>` : "",
-    `<rect x="0" y="${round(bandY)}" width="${size}" height="${bandHeight}" fill="#000000"/>`,
+    paused ? `<rect x="50" y="4" width="18" height="18" rx="4" fill="${Palette.navy}"/><path d="M56 8h2.5v9H56zm5 0h2.5v9H61z" fill="#FFFFFF"/>` : "",
+    `<rect x="0" y="${RAIL.y}" width="${size}" height="${RAIL.height}" fill="${Palette.navy}"/>`,
     `<text x="${round(offset)}" y="${round(baseline)}" fill="#FFFFFF"`,
     ` font-family="Helvetica" font-size="${fontSize}" font-weight="bold">${escapeText(label)}</text>`,
     `</svg>`,
   ].join("");
 }
 
-/** A dedicated, legible timer with a small progress bar. */
+/**
+ * A dedicated, legible timer: the time large, a progress bar, and a rail word
+ * saying which time it is. Paused greys the time and the bar and the rail says
+ * so; a leading minus still tells remaining from elapsed.
+ */
 export function trackTimeImage(elapsed: number, duration: number, remaining: boolean, paused = false): string {
   const valid = Number.isFinite(elapsed) && Number.isFinite(duration) && duration > 0 && elapsed >= 0;
   const position = valid ? Math.min(elapsed, duration) : 0;
   const seconds = valid ? Math.floor(remaining ? duration - position : position) : 0;
   const minutes = Math.floor(seconds / 60);
   const time = valid ? `${remaining ? "−" : ""}${minutes}:${String(seconds % 60).padStart(2, "0")}` : "--:--";
+  const frozen = valid && paused;
+  const ink = !valid || frozen ? Palette.dim : Palette.white;
   return svg(KEY_SIZE,
     field(Palette.surface) +
-    (valid && paused ? text("PAUSED", 36, 14, 8, Palette.white) : "") +
-    text(time, 36, 35, time.length > 6 ? 15 : 20, Palette.white) +
-    text(remaining ? "LEFT" : "ELAPSED", 36, 51, 8, Palette.white) +
-    `<rect x="6" y="59" width="60" height="5" rx="2.5" fill="${Palette.rail}"/>` +
-    (valid ? `<rect x="6" y="59" width="${round(60 * position / duration)}" height="5" rx="2.5" fill="${Palette.tile}"/>` : ""));
+    text(time, 36, 29, time.length > 6 ? 16 : time.length > 5 ? 19 : 22, ink) +
+    `<rect x="7" y="37" width="58" height="5" rx="2.5" fill="${Palette.rail}"/>` +
+    (valid ? `<rect x="7" y="37" width="${round(Math.max(5, 58 * position / duration))}" height="5" rx="2.5" fill="${frozen ? Palette.dim : Palette.tile}"/>` : "") +
+    band(Palette.rail, RAIL.y, RAIL.height) +
+    text(frozen ? "PAUSED" : remaining ? "LEFT" : "ELAPSED", 36, RAIL.baseline, LABEL_SIZE, Palette.white));
 }
 
-/** Connection feedback replaces live art and leaves the user-title area clear. */
+/**
+ * Connection feedback replaces live art. Each problem gets its own glyph and
+ * color: grey for "nothing to talk to", amber for the two the streamer has to
+ * fix. Three identical grey dots over three words told them apart by reading
+ * only.
+ *
+ * Everything sits in the top two thirds, which leaves the title area clear so
+ * a user-set label cannot cover the word.
+ */
+const CONNECTION_ART: Record<string, { glyph: Glyph; color: string }> = {
+  Offline: { glyph: unlinked, color: Palette.dim },
+  "Token?": { glyph: token, color: Palette.warning },
+  Update: { glyph: update, color: Palette.warning },
+};
 export function connectionStatusImage(label: string): string {
+  const art = CONNECTION_ART[label];
   return svg(KEY_SIZE,
     field(Palette.surface) +
-    `<circle cx="36" cy="17" r="4" fill="${Palette.dim}"/>` +
-    text(escapeText(label), 36, 40, 12, Palette.white));
+    (art
+      ? place(art.glyph(art.color, KEY_WEIGHT), 30, 19)
+      : `<circle cx="36" cy="19" r="4" fill="${Palette.dim}"/>`) +
+    text(escapeText(label), 36, 49, 12, art?.color === Palette.warning ? Palette.warning : Palette.white));
 }
 
 /**
