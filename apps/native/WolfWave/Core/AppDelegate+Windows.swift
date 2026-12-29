@@ -37,8 +37,8 @@ extension AppDelegate {
 
         RunLoop.main.perform {
             MainActor.assumeIsolated {
-                if let window = SettingsWindowConfigurator.settingsWindow() {
-                    SettingsWindowConfigurator.bringToFront(window)
+                if SettingsWindowConfigurator.settingsWindow() != nil {
+                    Self.bringToFront(windowID: WolfWaveApp.settingsWindowID)
                 } else {
                     SettingsNavigation.shared.requestOpen()
                 }
@@ -60,6 +60,34 @@ extension AppDelegate {
         RunLoop.main.perform {
             MainActor.assumeIsolated {
                 RequestQueueWindow.shared.requestOpen()
+            }
+        }
+    }
+
+    /// Puts a window the user just opened above other apps' windows.
+    ///
+    /// Raising it once is not enough in menu-only mode: macOS hands focus back to
+    /// the previous app as the status menu closes, and that can land after the
+    /// raise and leave the window behind. Raise it again while that settles.
+    ///
+    /// - Parameter windowID: The SwiftUI scene ID, which is also the window's identifier.
+    static func bringToFront(windowID: String) {
+        func raise(ifVisible: Bool) {
+            guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == windowID }) else { return }
+            // Not visible on a retry means still opening, closed, or minimized.
+            if ifVisible, !window.isVisible { return }
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
+        }
+
+        NSApp.activate()
+        raise(ifVisible: false)
+        Task {
+            for _ in 0..<5 {
+                try? await Task.sleep(for: .milliseconds(200))
+                if !NSApp.isActive { raise(ifVisible: true) }
             }
         }
     }

@@ -88,7 +88,17 @@ final class SettingsUITests: WolfWaveUITestCase {
     }
 
     func testMenuOnlySettingsReopensInFrontOfAnotherApp() throws {
-        let window = openSettings()
+        try assertMenuOnlyOpensInFront("openSettings", windowName: Self.settingsWindowTitle)
+    }
+
+    func testMenuOnlyRequestQueueOpensInFrontOfAnotherApp() throws {
+        try assertMenuOnlyOpensInFront("openRequestQueue", windowName: UITestWindow.requestQueue)
+    }
+
+    /// Switches to menu-only mode, puts Finder in front, then opens a window from
+    /// the status menu and checks that it lands above Finder's.
+    private func assertMenuOnlyOpensInFront(_ menuItem: String, windowName: String) throws {
+        let settings = openSettings()
         select("General")
         let hosts = NSRunningApplication.runningApplications(withBundleIdentifier: "com.mrdemonwolf.wolfwave.dev")
         XCTAssertEqual(hosts.count, 1, "Expected one WolfWave Dev test host")
@@ -99,7 +109,7 @@ final class SettingsUITests: WolfWaveUITestCase {
         }
         mode.click()
         app.typeKey("w", modifierFlags: .command)
-        XCTAssertTrue(window.waitForNonExistence(timeout: Self.timeout))
+        XCTAssertTrue(settings.waitForNonExistence(timeout: Self.timeout))
 
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         finder.activate()
@@ -113,8 +123,9 @@ final class SettingsUITests: WolfWaveUITestCase {
             withBundleIdentifier: "com.apple.finder").first).processIdentifier
         defer { finderWindow.buttons[XCUIIdentifierCloseWindow].click() }
         app.statusItems.firstMatch.click()
-        app.menuItems["openSettings"].click()
-        expect(window, "menu-only Settings reopened from behind Finder")
+        app.menuItems[menuItem].click()
+        let window = app.windows[windowName]
+        expect(window, "\(windowName) opened from behind Finder")
         // WindowServer lists on-screen windows front to back. Check the two
         // actual windows even if another process briefly takes global focus.
         var lastOrder: [pid_t] = []
@@ -126,13 +137,13 @@ final class SettingsUITests: WolfWaveUITestCase {
                 return info[kCGWindowOwnerPID as String] as? pid_t
             }
             lastOrder = owners
-            guard let settings = owners.firstIndex(of: hostPID),
+            guard let host = owners.firstIndex(of: hostPID),
                   let finder = owners.firstIndex(of: finderPID) else { return false }
-            return settings < finder
+            return host < finder
         }
         let ordered = expectation(for: inFront, evaluatedWith: nil)
         let result = XCTWaiter.wait(for: [ordered], timeout: Self.timeout)
-        XCTAssertEqual(result, .completed, "Window order \(lastOrder), Settings \(hostPID), Finder \(finderPID)")
+        XCTAssertEqual(result, .completed, "Window order \(lastOrder), WolfWave \(hostPID), Finder \(finderPID)")
         XCTAssertTrue(window.isHittable)
     }
 

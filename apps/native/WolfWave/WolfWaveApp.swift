@@ -99,7 +99,7 @@ struct WolfWaveApp: App {
         .onChange(of: RequestQueueWindow.shared.isOpenRequested, initial: true) { _, requested in
             guard requested, RequestQueueWindow.shared.consumeOpenRequest() else { return }
             openWindow(id: RequestQueueWindow.windowID)
-            NSApp.activate()
+            AppDelegate.bringToFront(windowID: RequestQueueWindow.windowID)
         }
         // Keep native Quit, Hide, Edit, and window commands available in Dock mode.
         .commands {
