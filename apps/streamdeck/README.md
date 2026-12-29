@@ -70,9 +70,11 @@ builds make it, and release signing fails without it.
 
 WolfWave's Connect button opens
 `streamdeck://plugins/message/com.mrdemonwolf.wolfwave/connect?streamdeck=hidden#token=<token>&port=<port>`.
-`src/deep-link.ts` parses it and `plugin.ts` saves both as global settings, the
-same place the settings panel writes. Any app can open such a link, so the plugin
-ignores it while it is already connected.
+`src/deep-link.ts` parses it. `plugin.ts` dials with both and, once WolfWave
+accepts them, saves them as global settings, the same place the settings panel
+writes. If nothing accepts them within 10 seconds it goes back to the saved
+ones. Any app can open such a link, so the plugin ignores it while it is already
+connected.
 
 ## Icons
 

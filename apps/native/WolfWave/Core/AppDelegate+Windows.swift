@@ -29,6 +29,18 @@ extension AppDelegate {
     /// and avoids "layoutSubtreeIfNeeded on a view already being laid out"
     /// warnings from posting during status-item menu tracking.
     @objc func openSettings() {
+        openAfterMenuCloses {
+            if SettingsWindowConfigurator.settingsWindow() != nil {
+                Self.bringToFront(windowID: WolfWaveApp.settingsWindowID)
+            } else {
+                SettingsNavigation.shared.requestOpen()
+            }
+        }
+    }
+
+    /// Ends menu tracking, gives a menu-only app its Dock icon while the window
+    /// is open, then runs `open` on the next run-loop tick.
+    private func openAfterMenuCloses(_ open: @escaping @MainActor () -> Void) {
         statusItem?.menu?.cancelTracking()
 
         if currentDockVisibilityMode == AppConstants.DockVisibility.menuOnly {
@@ -36,13 +48,7 @@ extension AppDelegate {
         }
 
         RunLoop.main.perform {
-            MainActor.assumeIsolated {
-                if SettingsWindowConfigurator.settingsWindow() != nil {
-                    Self.bringToFront(windowID: WolfWaveApp.settingsWindowID)
-                } else {
-                    SettingsNavigation.shared.requestOpen()
-                }
-            }
+            MainActor.assumeIsolated { open() }
         }
     }
 
@@ -51,26 +57,21 @@ extension AppDelegate {
     /// mode becomes Dock-visible while the window is open, and the window-close
     /// observer drops back once no app window remains.
     @objc func openRequestQueue() {
-        statusItem?.menu?.cancelTracking()
-
-        if currentDockVisibilityMode == AppConstants.DockVisibility.menuOnly {
-            NSApp.setActivationPolicy(.regular)
-        }
-
-        RunLoop.main.perform {
-            MainActor.assumeIsolated {
-                RequestQueueWindow.shared.requestOpen()
-            }
-        }
+        openAfterMenuCloses { RequestQueueWindow.shared.requestOpen() }
     }
+
+    /// The pending re-raises, so a newer window cancels an older one's.
+    private static var raiseTask: Task<Void, Never>?
 
     /// Puts a window the user just opened above other apps' windows.
     ///
     /// Raising it once is not enough in menu-only mode: macOS hands focus back to
     /// the previous app as the status menu closes, and that can land after the
-    /// raise and leave the window behind. Raise it again while that settles.
+    /// raise and leave the window behind. Raise it again while that settles, but
+    /// stop as soon as the user clicks or types: from then on, another app being
+    /// in front is their choice.
     ///
-    /// - Parameter windowID: The SwiftUI scene ID, which is also the window's identifier.
+    /// - Parameter windowID: The window's identifier. For a SwiftUI scene, its ID.
     static func bringToFront(windowID: String) {
         func raise(ifVisible: Bool) {
             guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == windowID }) else { return }
@@ -82,14 +83,29 @@ extension AppDelegate {
             window.orderFrontRegardless()
         }
 
+        raiseTask?.cancel()
+        let opened = ProcessInfo.processInfo.systemUptime
         NSApp.activate()
         raise(ifVisible: false)
-        Task {
+        raiseTask = Task {
             for _ in 0..<5 {
                 try? await Task.sleep(for: .milliseconds(200))
+                let sinceInput = [CGEventType.leftMouseDown, .rightMouseDown, .keyDown].map {
+                    CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0)
+                }
+                guard !Task.isCancelled, !userActed(
+                    secondsSinceInput: sinceInput,
+                    secondsSinceOpen: ProcessInfo.processInfo.systemUptime - opened
+                ) else { return }
                 if !NSApp.isActive { raise(ifVisible: true) }
             }
         }
+    }
+
+    /// Whether any input landed after the window opened. The click or key that
+    /// opened it is older than the open, so it does not count.
+    static func userActed(secondsSinceInput: [TimeInterval], secondsSinceOpen: TimeInterval) -> Bool {
+        secondsSinceInput.contains { $0 < secondsSinceOpen }
     }
 
     /// Opens Settings at a specific pane (and optional section). Works whether
@@ -120,13 +136,17 @@ extension AppDelegate {
     /// stay in sync. Deferred past the menu-tracking pass to avoid AppKit
     /// "layoutSubtreeIfNeeded" warnings.
     @objc func showAbout() {
-        statusItem?.menu?.cancelTracking()
-
-        RunLoop.main.perform {
-            MainActor.assumeIsolated {
-                NSApp.activate()
-                NSApp.orderFrontStandardAboutPanel(options: AboutCopy.standardAboutPanelOptions())
+        openAfterMenuCloses {
+            let alreadyVisible = NSApp.windows.filter(\.isVisible)
+            NSApp.orderFrontStandardAboutPanel(options: AboutCopy.standardAboutPanelOptions())
+            // AppKit owns the panel and never hands it back, so tag the window
+            // that just appeared. One that was already open keeps its tag.
+            let id = NSUserInterfaceItemIdentifier(AppConstants.WindowID.about)
+            if let panel = NSApp.windows.first(where: { $0.isVisible && !alreadyVisible.contains($0) }) {
+                NSApp.windows.filter { $0.identifier == id }.forEach { $0.identifier = nil }
+                panel.identifier = id
             }
+            Self.bringToFront(windowID: AppConstants.WindowID.about)
         }
     }
 }
@@ -256,9 +276,12 @@ extension AppDelegate {
     /// Fronts the existing window instead of opening a second one. Also the
     /// target of the manual "What's New" menu item, which bypasses the gate.
     func showWhatsNew() {
+        openAfterMenuCloses { [weak self] in self?.presentWhatsNew() }
+    }
+
+    private func presentWhatsNew() {
         if let existing = whatsNewWindow, existing.isVisible {
-            existing.makeKeyAndOrderFront(nil)
-            NSApp.activate()
+            Self.bringToFront(windowID: AppConstants.WindowID.whatsNew)
             return
         }
 
@@ -270,6 +293,7 @@ extension AppDelegate {
         let hostingController = NSHostingController(rootView: whatsNewView)
         let window = NSWindow(contentViewController: hostingController)
         window.title = "What's New"
+        window.identifier = NSUserInterfaceItemIdentifier(AppConstants.WindowID.whatsNew)
         window.styleMask = [.titled, .closable]
         window.setContentSize(NSSize(
             width: DSDimension.WhatsNew.windowWidth,
@@ -278,9 +302,8 @@ extension AppDelegate {
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
         whatsNewWindow = window
+        Self.bringToFront(windowID: AppConstants.WindowID.whatsNew)
         Preferences.setLastSeenWhatsNewVersion(AppConstants.AppInfo.whatsNewVersion)
     }
 }

@@ -147,3 +147,19 @@ struct MenuOnlyOpenWindowTests {
         #expect(result == expected)
     }
 }
+
+@Suite("Bring a window to the front")
+@MainActor
+struct BringToFrontInputTests {
+
+    @Test("Re-raising stops only for input that came after the window opened", arguments: [
+        // seconds since each input, seconds since open, expected
+        ([0.1, 60, 60], 0.4, true),
+        ([60, 60, 0.3], 0.4, true),
+        ([0.5, 60, 60], 0.4, false),
+        ([60, 60, 60], 1.0, false)
+    ])
+    func userActed(sinceInput: [Double], sinceOpen: Double, expected: Bool) {
+        #expect(AppDelegate.userActed(secondsSinceInput: sinceInput, secondsSinceOpen: sinceOpen) == expected)
+    }
+}

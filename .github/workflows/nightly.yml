@@ -189,6 +189,22 @@ jobs:
           # commands take GH_TOKEN explicitly.
           persist-credentials: false
 
+      # Re-running an old run keeps its old commit, and would put that build
+      # back in the feed over a newer one. Re-running the same commit is fine.
+      - name: Refuse to replace a newer nightly
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          published="$(gh release view "$NIGHTLY_TAG" \
+            --repo "$GITHUB_REPOSITORY" --json body --jq '.body' 2>/dev/null \
+            | grep -oE 'built-from: [0-9a-f]{40}' | awk '{print $2}' || true)"
+          echo "Published: ${published:-none}, this run: $GITHUB_SHA"
+          if [ -n "$published" ] && [ "$published" != "$GITHUB_SHA" ] \
+            && git merge-base --is-ancestor "$GITHUB_SHA" "$published" 2>/dev/null; then
+            echo "::error::The published nightly ($published) is newer than this run. Start a new Nightly run instead of re-running this one."
+            exit 1
+          fi
+
       - uses: ./.github/actions/setup-native-build
         with:
           twitch-client-id: ${{ secrets.TWITCH_CLIENT_ID }}

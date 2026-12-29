@@ -95,9 +95,17 @@ final class SettingsUITests: WolfWaveUITestCase {
         try assertMenuOnlyOpensInFront("openRequestQueue", windowName: UITestWindow.requestQueue)
     }
 
+    func testMenuOnlyAboutOpensInFrontOfAnotherApp() throws {
+        try assertMenuOnlyOpensInFront("showAbout", submenu: "Help", windowName: UITestWindow.about)
+    }
+
+    func testMenuOnlyWhatsNewOpensInFrontOfAnotherApp() throws {
+        try assertMenuOnlyOpensInFront("showWhatsNewFromMenu", submenu: "Help", windowName: UITestWindow.whatsNew)
+    }
+
     /// Switches to menu-only mode, puts Finder in front, then opens a window from
     /// the status menu and checks that it lands above Finder's.
-    private func assertMenuOnlyOpensInFront(_ menuItem: String, windowName: String) throws {
+    private func assertMenuOnlyOpensInFront(_ menuItem: String, submenu: String? = nil, windowName: String) throws {
         let settings = openSettings()
         select("General")
         let hosts = NSRunningApplication.runningApplications(withBundleIdentifier: "com.mrdemonwolf.wolfwave.dev")
@@ -123,8 +131,10 @@ final class SettingsUITests: WolfWaveUITestCase {
             withBundleIdentifier: "com.apple.finder").first).processIdentifier
         defer { finderWindow.buttons[XCUIIdentifierCloseWindow].click() }
         app.statusItems.firstMatch.click()
+        if let submenu { app.statusItems.firstMatch.menuItems[submenu].click() }
         app.menuItems[menuItem].click()
-        let window = app.windows[windowName]
+        // Matched by type-free identifier: AppKit's About panel may be a dialog.
+        let window = app.descendants(matching: .any).matching(identifier: windowName).firstMatch
         expect(window, "\(windowName) opened from behind Finder")
         // WindowServer lists on-screen windows front to back. Check the two
         // actual windows even if another process briefly takes global focus.

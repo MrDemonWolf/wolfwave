@@ -9,7 +9,7 @@
  * config, so there is one less tool to keep current.
  */
 
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 
 const PLUGIN_DIR = "com.mrdemonwolf.wolfwave.sdPlugin";
 /** `--out <dir>` redirects the bundle, so the E2E suite never touches a plugin folder Stream Deck is running. */
@@ -40,6 +40,10 @@ async function build(): Promise<void> {
     for (const log of result.logs) console.error(log);
     throw new Error("streamdeck: bundle failed");
   }
+
+  // An installed plugin has no package.json above it, and older Node 20
+  // releases then read this ESM bundle as CommonJS and fail to start.
+  await writeFile(`${OUT_DIR}/package.json`, '{ "type": "module" }\n');
 
   console.log(`streamdeck: built ${OUT_DIR}/plugin.js`);
 }
