@@ -20,21 +20,12 @@ export default function NotFound() {
   return (
     <main
       id="nd-page"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "0.75rem",
-        minHeight: "60vh",
-        textAlign: "center",
-        padding: "2rem",
-      }}
+      className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-center"
     >
       <NotFoundRedirect />
-      <h1 style={{ fontSize: "1.5rem", fontWeight: 600 }}>Page not found</h1>
+      <h1 className="text-[1.5rem] font-semibold">Page not found</h1>
       <p>Some pages moved in a docs cleanup. Looking for one of these?</p>
-      <ul style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+      <ul className="flex flex-col gap-1">
         <li>
           <Link href="/docs/features">Features</Link> (was Usage)
         </li>

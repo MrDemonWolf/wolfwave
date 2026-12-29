@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { codeBlock, textLink, trafficLights } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 
 /** Tab ids for the developer code samples. */
 type TabId = "overlay" | "browser" | "node";
@@ -12,13 +14,13 @@ const TABS: { id: TabId; label: string; lang: string }[] = [
   { id: "node", label: "Node client", lang: "Node" },
 ];
 
-// Token colors for the hand-rolled syntax highlighting in SNIPPETS.
-const BRAND = "var(--brand-500)";
-const DIM = "var(--txt-2)";
+// Text color classes for the hand-rolled syntax highlighting in SNIPPETS.
+const BRAND = "text-brand-500";
+const DIM = "text-txt-2";
 
 /** Wraps text in a colored span. Snippet strings are rendered as HTML, so literal `<` and `>` in them are pre-escaped as `&lt;` / `&gt;`. */
-function span(color: string, text: string) {
-  return `<span style="color:${color}">${text}</span>`;
+function span(colorClass: string, text: string) {
+  return `<span class="${colorClass}">${text}</span>`;
 }
 
 /** Pre-highlighted HTML per tab. Ports (8765 WebSocket, 8766 widget HTTP) must match the AppConstants defaults; `make lint-sync` checks docs pages, not this file. */
@@ -97,42 +99,34 @@ export function DeveloperTabs() {
   };
 
   return (
-    <div className="ww-dev-terminal">
+    <div className="relative">
       {/* status pill: static on purpose. It states the default endpoint; a
           pulsing "live" dot would claim a connection this page doesn't have. */}
-      <div className="ww-dev-status-row">
-        <span className="ww-dev-status-pill ww-mono">
+      <div className="mb-2.5 flex justify-end">
+        <span className="inline-flex items-center gap-2 rounded-ds-md border border-hairline bg-surface px-2.5 py-1 font-mono text-[11px] tracking-[0.04em] text-txt-2">
           DEFAULT · ws://localhost:8765
         </span>
       </div>
 
       {/* window chrome */}
-      <div
-        className="ww-dev-window"
-        style={{ border: "1px solid var(--hairline)" }}
-      >
-        <div
-          className="ww-dev-titlebar"
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            borderBottom: "1px solid var(--hairline)",
-          }}
-        >
-          <div className="ww-dev-lights" aria-hidden="true">
-            <span style={{ background: "#ff5f57" }} />
-            <span style={{ background: "#febc2e" }} />
-            <span style={{ background: "#28c840" }} />
+      <div className="squircle overflow-hidden rounded-ds-2xl border border-hairline bg-page">
+        <div className="flex items-center gap-3 border-b border-hairline bg-surface px-3.5 py-2.5">
+          <div className="inline-flex gap-1.5" aria-hidden="true">
+            {trafficLights.map((color) => (
+              <span key={color} className={cn("inline-block h-[11px] w-[11px] rounded-full", color)} />
+            ))}
           </div>
-          <span className="ww-mono ww-dev-title">wolfwave://now-playing</span>
-          <span className="ww-dev-spacer" aria-hidden="true" />
+          <span className="flex-1 text-center font-mono text-[11px] tracking-[0.02em] text-txt-2">wolfwave://now-playing</span>
+          {/* Mirrors the lights cluster so the title stays centered. */}
+          <span className="w-[39px]" aria-hidden="true" />
         </div>
 
-        {/* tabs */}
+        {/* Tabs wrap instead of scrolling: a hidden-scrollbar strip hid the
+            third tab off the right edge on phones. */}
         <div
           role="tablist"
           aria-label="Integration examples"
-          className="ww-dev-tabs"
-          style={{ borderBottom: "1px solid var(--hairline)" }}
+          className="flex flex-wrap gap-1 border-b border-hairline p-2"
         >
           {TABS.map((tab, idx) => {
             const isActive = active === tab.id;
@@ -145,15 +139,23 @@ export function DeveloperTabs() {
                 role="tab"
                 type="button"
                 aria-selected={isActive}
-                aria-controls={`ww-dev-panel-${tab.id}`}
-                id={`ww-dev-tab-${tab.id}`}
+                aria-controls={`dev-panel-${tab.id}`}
+                id={`dev-tab-${tab.id}`}
                 tabIndex={isActive ? 0 : -1}
                 onClick={() => setActive(tab.id)}
                 onKeyDown={onTabKeyDown}
-                className={`ww-dev-tab ww-mono${isActive ? " is-active" : ""}`}
+                className={cn(
+                  "inline-flex min-h-10 cursor-pointer appearance-none items-center gap-2 rounded-[9px] px-3.5 py-[9px] font-mono text-[12px] whitespace-nowrap [transition:color_150ms_ease,background-color_150ms_ease]",
+                  isActive ? "bg-brand-50 text-brand-600" : "text-txt-2 hovered:bg-surface/60 hovered:text-txt-1",
+                )}
               >
-                <span className="ww-dev-tab-label">{tab.label}</span>
-                <span className="ww-dev-tab-lang">{tab.lang}</span>
+                <span>{tab.label}</span>
+                <span
+                  className={cn(
+                    "rounded-[5px] px-1.5 py-0.5 text-[10px] tracking-[0.06em]",
+                    isActive ? "bg-brand-500/14 text-brand-600" : "bg-surface text-txt-2",
+                  )}
+                >{tab.lang}</span>
               </button>
             );
           })}
@@ -165,14 +167,14 @@ export function DeveloperTabs() {
           <div
             key={tab.id}
             role="tabpanel"
-            id={`ww-dev-panel-${tab.id}`}
-            aria-labelledby={`ww-dev-tab-${tab.id}`}
+            id={`dev-panel-${tab.id}`}
+            aria-labelledby={`dev-tab-${tab.id}`}
             hidden={active !== tab.id}
             tabIndex={0}
-            className="ww-dev-panel"
+            className="animate-panel-in focus-visible:-outline-offset-2! focus-visible:outline-brand-500! motion-reduce:animate-none"
           >
             <pre
-              className="ww-code ww-dev-code"
+              className={cn(codeBlock, "rounded-none border-0")}
               dangerouslySetInnerHTML={{ __html: SNIPPETS[tab.id] }}
             />
           </div>
@@ -180,141 +182,14 @@ export function DeveloperTabs() {
       </div>
 
       {/* hint */}
-      <p className="ww-dev-hint ww-text-2">
+      <p className="mt-3.5 text-center text-[13px] text-txt-2">
         Enable Stream Widgets in Settings and copy the token under Build your own overlay.
         Defaults are WebSocket 8765 and widget HTTP 8766; use your configured ports.
         Need the payload schema?{" "}
-        <Link href="/docs/architecture" className="ww-text-brand font-semibold">
+        <Link href="/docs/architecture" className={textLink()}>
           Read the architecture →
         </Link>
       </p>
-
-      <style jsx>{`
-        .ww-dev-terminal {
-          position: relative;
-        }
-        .ww-dev-status-row {
-          display: flex;
-          justify-content: flex-end;
-          margin-bottom: 10px;
-        }
-        .ww-dev-status-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 4px 10px;
-          font-size: 11px;
-          letter-spacing: 0.04em;
-          color: var(--txt-2);
-          background: var(--bg-surface);
-          border: 1px solid var(--hairline);
-          border-radius: var(--ww-radius-control);
-        }
-        .ww-dev-window {
-          border-radius: 16px;
-          overflow: hidden;
-          background: var(--bg-base);
-        }
-        .ww-dev-titlebar {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 10px 14px;
-        }
-        .ww-dev-lights {
-          display: inline-flex;
-          gap: 6px;
-        }
-        .ww-dev-lights span {
-          width: 11px;
-          height: 11px;
-          border-radius: 999px;
-          display: inline-block;
-        }
-        .ww-dev-title {
-          flex: 1;
-          text-align: center;
-          font-size: 11px;
-          color: var(--txt-2);
-          letter-spacing: 0.02em;
-        }
-        .ww-dev-spacer {
-          width: 39px; /* mirror the lights cluster so the title stays centered */
-        }
-        /* Wrap instead of scrolling: a hidden-scrollbar strip hid the third
-           tab off the right edge on phones. */
-        .ww-dev-tabs {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 4px;
-          padding: 8px;
-        }
-        .ww-dev-tab {
-          appearance: none;
-          background: transparent;
-          border: 0;
-          border-radius: 9px;
-          min-height: 40px;
-          padding: 9px 14px;
-          color: var(--txt-2);
-          font-size: 12px;
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          transition: color 150ms ease, background-color 150ms ease;
-          white-space: nowrap;
-        }
-        .ww-dev-tab:hover {
-          color: var(--txt-1);
-          background-color: color-mix(in srgb, var(--bg-surface) 60%, transparent);
-        }
-        .ww-dev-tab.is-active {
-          color: var(--brand-600);
-          background: var(--brand-50);
-        }
-        .ww-dev-tab-lang {
-          font-size: 10px;
-          letter-spacing: 0.06em;
-          color: var(--txt-2);
-          padding: 2px 6px;
-          border-radius: 5px;
-          background: var(--bg-surface);
-        }
-        .ww-dev-tab.is-active .ww-dev-tab-lang {
-          color: var(--brand-600);
-          background: color-mix(in srgb, var(--brand-500) 14%, transparent);
-        }
-        /* Panels stay mounted, so the fade keys off becoming visible rather
-           than off mount; switching tabs still fades in. */
-        .ww-dev-panel:not([hidden]) {
-          animation: wwDevFade 180ms ease;
-        }
-        .ww-dev-panel:focus-visible {
-          outline: 2px solid var(--brand-500);
-          outline-offset: -2px;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .ww-dev-panel:not([hidden]) {
-            animation: none;
-          }
-        }
-        @keyframes wwDevFade {
-          from {
-            opacity: 0;
-          }
-        }
-        .ww-dev-code {
-          margin: 0;
-          border-radius: 0;
-          border: 0;
-        }
-        .ww-dev-hint {
-          text-align: center;
-          font-size: 13px;
-          margin-top: 14px;
-        }
-      `}</style>
     </div>
   );
 }

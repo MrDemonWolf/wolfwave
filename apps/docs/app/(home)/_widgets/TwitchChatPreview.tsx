@@ -177,7 +177,7 @@ function Badge({ label, bg }: { label: string; bg: string }) {
 /** One chat row: optional badge, colored username, message body. */
 function ChatLine({ msg }: { msg: Msg }) {
   return (
-    <div className="ww-tw-line" style={{ fontSize: 13, lineHeight: 1.5 }}>
+    <div className="animate-chat-line motion-reduce:animate-none" style={{ fontSize: 13, lineHeight: 1.5 }}>
       {msg.badge ? <Badge label={msg.badge.label} bg={msg.badge.bg} /> : null}
       <span style={{ color: msg.color, fontWeight: 700 }}>{msg.user}</span>
       <span style={{ color: TW.muted }}>: </span>
@@ -250,12 +250,6 @@ export function TwitchChatPreview({
           "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
       }}
     >
-      <style>{`
-        @keyframes ww-tw-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-        .ww-tw-line { animation: ww-tw-in 0.22s ease both; }
-        @media (prefers-reduced-motion: reduce) { .ww-tw-line { animation: none; } }
-      `}</style>
-
       {/* Header */}
       <div
         style={{

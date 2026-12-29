@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/lib/cn";
 import { AlbumArt } from "./AlbumArt";
 import { formatTime } from "@/lib/format-time";
 import { useCyclingTrack, cyclingPauseHandlers, demoVisibilityRef } from "./useCyclingTrack";
@@ -283,7 +284,7 @@ function WidgetCard({
         >
           <div style={{ position: "relative", width: 200, height: 200 }}>
             <div
-              className={motionEnabled ? "ww-vinyl-spin" : undefined}
+              className={motionEnabled ? "animate-vinyl" : undefined}
               style={{
                 position: "absolute",
                 inset: 0,
@@ -622,17 +623,9 @@ function ProgressBar({
 }
 
 /** Shared look for the layout and theme `<select>` controls. */
-const SELECT_STYLE = {
-  minHeight: 36,
-  padding: "7px 12px",
-  fontSize: 13,
-  fontWeight: 500,
-  color: "var(--txt-1)",
-  background: "var(--bg-surface)",
-  border: "1px solid var(--hairline)",
-  borderRadius: 8,
-  cursor: "pointer",
-} as const;
+const selectClass =
+  "min-h-9 cursor-pointer rounded-ds-md border border-hairline bg-surface px-3 py-[7px] text-[13px] font-medium text-txt-1";
+const labelClass = "text-[11px] font-semibold tracking-[0.06em] text-[rgba(255,255,255,0.78)] uppercase";
 
 /** Layout and theme pickers above the preview card (controlled by the parent). */
 function ControlBar({
@@ -650,25 +643,12 @@ function ControlBar({
     <div
       role="group"
       aria-label="Widget preview controls"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
-        padding: "8px 12px 12px 12px",
-        flexWrap: "wrap",
-      }}
+      className="flex flex-wrap items-center justify-between gap-3 px-3 pt-2 pb-3"
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div className="flex items-center gap-2">
         <label
-          htmlFor="ww-overlay-layout"
-          style={{
-            fontSize: 11,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            color: "rgba(255,255,255,0.78)",
-            fontWeight: 600,
-          }}
+          htmlFor="overlay-layout"
+          className={labelClass}
         >
           Layout
         </label>
@@ -676,11 +656,10 @@ function ControlBar({
             segmented control swaps for a select (same as Theme). CSS decides
             which one renders; only one is ever in the accessibility tree. */}
         <select
-          id="ww-overlay-layout"
-          className="ww-show-sm"
+          id="overlay-layout"
+          className={cn(selectClass, "hidden max-lg:inline-block")}
           value={layout}
           onChange={(e) => onLayoutChange(e.target.value as LayoutName)}
-          style={SELECT_STYLE}
         >
           {LAYOUTS.map((l) => (
             <option key={l} value={l}>
@@ -691,14 +670,7 @@ function ControlBar({
         <div
           role="group"
           aria-label="Layout"
-          className="ww-hide-sm"
-          style={{
-            display: "inline-flex",
-            padding: 2,
-            borderRadius: 8,
-            border: "1px solid var(--hairline)",
-            background: "var(--bg-surface)",
-          }}
+          className="inline-flex rounded-ds-md border border-hairline bg-surface p-0.5 max-lg:hidden"
         >
           {LAYOUTS.map((l) => {
             const active = l === layout;
@@ -708,19 +680,10 @@ function ControlBar({
                 type="button"
                 onClick={() => onLayoutChange(l)}
                 aria-pressed={active}
-                style={{
-                  minHeight: 36,
-                  padding: "7px 12px",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  letterSpacing: "0.02em",
-                  color: active ? "#FFFFFF" : "var(--txt-2)",
-                  background: active ? "var(--brand-fill)" : "transparent",
-                  border: "none",
-                  borderRadius: 6,
-                  cursor: "pointer",
-                  transition: "background 0.15s ease, color 0.15s ease",
-                }}
+                className={cn(
+                  "min-h-9 cursor-pointer rounded-ds-sm px-3 py-[7px] text-xs/[inherit] font-semibold tracking-[0.02em] [transition:background_0.15s_ease,color_0.15s_ease]",
+                  active ? "bg-brand-fill text-white" : "text-txt-2",
+                )}
               >
                 {l}
               </button>
@@ -729,24 +692,18 @@ function ControlBar({
         </div>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div className="flex items-center gap-2">
         <label
-          htmlFor="ww-overlay-theme"
-          style={{
-            fontSize: 11,
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            color: "rgba(255,255,255,0.78)",
-            fontWeight: 600,
-          }}
+          htmlFor="overlay-theme"
+          className={labelClass}
         >
           Theme
         </label>
         <select
-          id="ww-overlay-theme"
+          id="overlay-theme"
           value={theme}
           onChange={(e) => onThemeChange(e.target.value as ThemeName)}
-          style={SELECT_STYLE}
+          className={selectClass}
         >
           {THEMES.map((t) => (
             <option key={t} value={t}>

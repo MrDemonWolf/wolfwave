@@ -16,7 +16,7 @@ export function baseOptions(): BaseLayoutProps {
             aria-hidden="true"
             className="h-7 w-auto"
           />
-          <span className="font-[var(--font-montserrat)] text-[1.05rem] font-semibold tracking-tight text-[var(--txt-1)]">
+          <span className="text-[1.05rem] font-semibold tracking-tight text-txt-1">
             WolfWave
           </span>
         </span>

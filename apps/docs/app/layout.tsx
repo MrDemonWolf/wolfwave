@@ -83,7 +83,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${montserrat.variable} ${roboto.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <body className="flex flex-col min-h-screen">
-        <a href="#nd-page" className="skip-nav">
+        <a href="#nd-page" className="fixed -top-full left-4 z-9999 rounded-ds-md bg-brand-fill px-5 py-3 text-[0.9rem] font-semibold text-white no-underline shadow-[0_4px_12px_rgba(0,0,0,0.15)] [transition:top_0.15s_ease] focus:top-4 focus:outline-2 focus:outline-offset-2 focus:outline-brand-500!">
           Skip to content
         </a>
         <Provider>{children}</Provider>

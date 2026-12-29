@@ -4,9 +4,21 @@
 @import "./tokens.generated.css";
 
 /* ──────────────────────────────────────────────────────────
-   WolfWave docs. Apple-inspired, system blue (#0A84FF)
+   WolfWave site styles.
+
+   Our own markup is styled with Tailwind utilities in the TSX and the shared
+   pieces in components/ui. This file only holds what utilities cannot do:
+
+   1. Theme: design tokens as Tailwind theme values
+   2. Site-only variables that flip with dark mode
+   3. Custom variants and utilities
+   4. Released MDX on /changelog
+   5. Fumadocs' landing navbar
+   6. Document-wide rules (focus ring, smooth scrolling)
    ────────────────────────────────────────────────────────── */
 
+/* ── 1. Theme ────────────────────────────────────────────── */
+/* Fumadocs' palette. */
 @theme {
   --font-sans: var(--font-roboto), var(--ds-font-family-sans);
   --font-mono: var(--font-jetbrains), var(--ds-font-family-mono);
@@ -53,31 +65,104 @@
   --shiki-dark-bg: #0d0d0f;
 }
 
-:root {
-  --shiki-light: #1d1d1f;
-  --shiki-light-bg: #f5f5f7;
-  /* macOS-style slight control radius. Replaces the old 980px capsules
-     on pills, chips, kickers, buttons, and nav items. */
-  --ww-radius-control: 8px;
-  --ww-radius-card: 16px;
-  --ww-radius-window: 16px;
-  --ww-radius-faq: 12px;
-  --ww-radius-inner: 8px;
-}
+/* Design tokens (design-system/tokens.json, through tokens.generated.css) as
+   utilities: bg-surface, text-txt-1, rounded-ds-md, shadow-ds-sm,
+   duration-fast. `inline` keeps the var() in each utility, so dark mode still
+   flips them. Never write a token's value here. Radii and shadows carry a
+   `ds-` prefix because Fumadocs relies on Tailwind's own rounded-md and
+   shadow-md. Add new names to lib/cn.ts too. */
+@theme inline {
+  --font-display: var(--font-montserrat), var(--ds-font-family-display);
+  --font-kicker: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
+  --color-page: var(--ds-color-surface-base);
+  --color-surface: var(--ds-color-surface-surface);
+  --color-elev: var(--ds-color-surface-elev);
+  --color-hairline: var(--ds-color-surface-hairline);
+  --color-txt-1: var(--ds-color-text-primary);
+  --color-txt-2: var(--ds-color-text-secondary);
+  --color-txt-3: var(--ds-color-text-muted);
+  --color-brand-50: var(--ds-color-brand-50);
+  --color-brand-100: var(--ds-color-brand-100);
+  --color-brand-200: var(--ds-color-brand-200);
+  --color-brand-300: var(--ds-color-brand-300);
+  --color-brand-400: var(--ds-color-brand-400);
+  --color-brand-500: var(--ds-color-brand-500);
+  --color-brand-600: var(--ds-color-brand-600);
+  --color-brand-700: var(--ds-color-brand-700);
+  --color-brand-800: var(--ds-color-brand-800);
+  --color-brand-900: var(--ds-color-brand-900);
+  --color-brand-fill: var(--brand-fill);
+  --color-success: var(--ds-color-success);
+  --color-warning: var(--ds-color-warning);
+  --color-error: var(--ds-color-error);
+  --color-info: var(--ds-color-info);
+  --color-neutral: var(--ds-color-neutral);
+  --color-warn-ink: var(--tone-warn-ink);
+
+  --text-web-small: var(--ds-font-size-web-small);
+  --text-web-body: var(--ds-font-size-web-body);
+  --text-web-section: var(--ds-font-size-web-section);
+  --text-web-hero: var(--ds-font-size-web-hero);
+
+  --radius-ds-xs: var(--ds-radius-xs);
+  --radius-ds-sm: var(--ds-radius-sm);
+  --radius-ds-md: var(--ds-radius-md);
+  --radius-ds-lg: var(--ds-radius-lg);
+  --radius-ds-lg2: var(--ds-radius-lg2);
+  --radius-ds-xl: var(--ds-radius-xl);
+  --radius-ds-2xl: var(--ds-radius-2xl);
+
+  --shadow-ds-xs: var(--ds-shadow-xs);
+  --shadow-ds-sm: var(--ds-shadow-sm);
+  --shadow-ds-md: var(--ds-shadow-md);
+  --shadow-ds-lg: var(--ds-shadow-lg);
+  --shadow-ds-glow: var(--ds-shadow-glow);
+  --shadow-edge: var(--ww-edge);
+
+  --transition-duration-instant: var(--ds-motion-duration-instant);
+  --transition-duration-fast: var(--ds-motion-duration-fast);
+  --transition-duration-base: var(--ds-motion-duration-base);
+  --transition-duration-slow: var(--ds-motion-duration-slow);
+  --transition-duration-long: var(--ds-motion-duration-long);
+  --ease-standard: var(--ds-motion-easing-standard);
+  --ease-emphasized: var(--ds-motion-easing-emphasized);
+
+  --animate-rise: rise 0.28s ease var(--rise-delay, 0s) forwards;
+  --animate-arrive: arrive 0.45s ease-out both;
+  --animate-vinyl: vinyl 4.5s linear infinite;
+  --animate-panel-in: panel-in 180ms ease;
+  --animate-chat-line: chat-line 0.22s ease both;
+  --animate-presence-pulse: presence-pulse 1.6s ease-out infinite;
+
+  @keyframes rise {
+    to { opacity: 1; translate: 0; }
+  }
+  @keyframes arrive {
+    from { opacity: 0; translate: 0 12px; }
+    to { opacity: 1; translate: 0; }
+  }
+  @keyframes vinyl {
+    to { rotate: 360deg; }
+  }
+  @keyframes panel-in {
+    from { opacity: 0; }
+  }
+  @keyframes chat-line {
+    from { opacity: 0; translate: 0 6px; }
+    to { opacity: 1; translate: none; }
+  }
+  @keyframes presence-pulse {
+    0% { scale: 0.6; opacity: 0.55; }
+    80%, 100% { scale: 1.8; opacity: 0; }
   }
 }
 
-/* ── Brand tokens ────────────────────────────────────────── */
+/* ── 2. Site-only variables ──────────────────────────────── */
 :root {
-  /* Sourced from the generated --ds-* tokens (design-system/tokens.json). */
-  --brand-500: var(--ds-color-brand-500);
-  --brand-600: var(--ds-color-brand-600);
-  --brand-50:  var(--ds-color-brand-50);
-  /* Fill blue for white text ON blue (buttons, skip-nav, to-top, active tabs).
+  --shiki-light: #1d1d1f;
+  --shiki-light-bg: #f5f5f7;
+  /* Fill blue for white text ON blue (buttons, skip link, to-top, active tabs).
      brand-600 lightens to #409CFF in dark, which fails white-on-blue contrast,
      so filled surfaces use this token instead. Light #0066CC (white 5.6:1),
      dark #0A6CD6 (white 5.1:1). brand-600 stays the token for brand-colored
@@ -87,45 +172,36 @@
      white vs over black), so the ink flips too: dark ink on the light cream,
      bright amber on the near-black tint. Both clear AA on their own ground. */
   --tone-warn-ink: #9C5D08;
-
-  --bg-base:    #FFFFFF;
-  --bg-surface: #F5F5F7;
-  --bg-elev:    #FBFBFD;
-  --txt-1:      var(--ds-color-text-primary);
-  --txt-2:      var(--ds-color-text-secondary);
-  --hairline:   #D2D2D7;
   /* Top edge of raised surfaces: nothing in light, a thin highlight in dark. */
-  --ww-edge:    0 0 #0000;
+  --ww-edge: 0 0 #0000;
 }
 
 .dark {
-  /* --ds-color-brand-* resolve to the dark values under .dark. */
-  --brand-500: var(--ds-color-brand-500);
-  --brand-600: var(--ds-color-brand-600);
-  --brand-50:  rgba(10,132,255,0.08);
   --brand-fill: #0A6CD6;
   --tone-warn-ink: #E1953A;
-
-  --bg-base:    #0A0F16;
-  --bg-surface: #111924;
-  --bg-elev:    #192331;
-  --txt-1:      var(--ds-color-text-primary);
-  --txt-2:      var(--ds-color-text-secondary);
-  --hairline:   #2A3646;
-  --ww-edge:    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --ww-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --ds-color-brand-50: rgba(10, 132, 255, 0.08);
 
   /* The bright system tints glare on a dark page, so the site softens them. */
   --ds-color-success: #6FC58A;
   --ds-color-warning: #E3B062;
-  --ds-color-error:   #EC8A80;
+  --ds-color-error: #EC8A80;
   --ds-color-glyph-success: #6FC58A;
   --ds-color-glyph-warning: #E3B062;
-  --ds-color-glyph-error:   #EC8A80;
+  --ds-color-glyph-error: #EC8A80;
 }
 
-/* Light text on dark looks heavier than it is, so dark mode drops a weight. */
-.dark .ww-font { font-weight: 350; }
-.dark :is(.ww-display, .ww-hero-headline) { font-weight: 500; }
+/* Without JavaScript there is no theme class: follow the system.
+   tokens.generated.css does the same for the --ds-* colors. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --brand-fill: #0A6CD6;
+    --tone-warn-ink: #E1953A;
+    --ww-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    --ds-color-brand-50: rgba(10, 132, 255, 0.08);
+  }
+}
 
 /* The cover color of the current demo track, set by HeroPlayer. Registered so
    it can fade between songs. */
@@ -135,862 +211,93 @@
   initial-value: #0a84ff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    --brand-500: #0A84FF;
-    --brand-600: #409CFF;
-    --brand-50:  rgba(10,132,255,0.08);
-    --brand-fill: #0A6CD6;
-    --tone-warn-ink: #E1953A;
-    --bg-base:    #0A0F16;
-    --bg-surface: #111924;
-    --bg-elev:    #192331;
-    --txt-1:      #E4E7EC;
-    --txt-2:      #B0BAC7;
-    --hairline:   #2A3646;
-    --ww-edge:    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+/* ── 3. Custom variants and utilities ────────────────────── */
+/* phone: a small screen, or any touch-first device. A phone can't install a
+   .dmg, so the download buttons swap for "Send to my Mac" (SendToMac). Pure
+   CSS, so the static export ships one markup for every visitor. */
+@custom-variant phone {
+  @media (max-width: 639px), (hover: none) and (pointer: coarse) {
+    @slot;
   }
 }
 
-/* ── Typography ──────────────────────────────────────────── */
-.ww-font {
-  font-family: var(--font-roboto), var(--ds-font-family-sans);
-  font-size: var(--ds-font-size-web-body, 16px);
-  line-height: 1.6;
-  font-feature-settings: "ss01", "cv11";
+/* hovered: `:hover` on every device. Tailwind's own `hover:` skips touch
+   screens, where a tap also hovers and our links and buttons answer it. */
+@custom-variant hovered (&:hover);
+
+/* Apple rounds corners with a continuous superellipse, not a circular arc.
+   Chromium-only today; elsewhere the plain border-radius stays. For
+   rectangular surfaces (cards, code, windows), never pills or capsules. */
+@utility squircle {
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+  }
 }
 
-.ww-display {
-  font-family: var(--font-montserrat), var(--ds-font-family-display);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+/* ── 4. Release notes (/changelog) ───────────────────────── */
+/* Styles the headings, lists, links and code compiled from changelog.mdx. */
+@utility release-notes {
+  font-size: 1rem;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+
+  h2 {
+    margin-top: 4rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--ds-color-surface-hairline);
+    font-family: var(--font-montserrat), var(--ds-font-family-display);
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    line-height: 1.3;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+    scroll-margin-top: 6rem;
+    @variant dark { font-weight: 500; }
+  }
+  h3 {
+    margin-block: 1.75rem 0.75rem;
+    font-size: 1.125rem;
+    font-weight: 650;
+    @variant dark { font-weight: 550; }
+  }
+  p, ul { margin-block: 1rem; }
+  ul { padding-left: 1.5rem; list-style: disc; }
+  li { margin-block: 0.75rem; padding-left: 0.25rem; }
+  a {
+    color: var(--ds-color-text-primary);
+    text-decoration: underline;
+    text-decoration-color: var(--ds-color-brand-600);
+    text-underline-offset: 0.2em;
+  }
+  :is(h2, h3) a { text-decoration: none; }
+  code {
+    padding: 0.1em 0.3em;
+    border: 1px solid var(--ds-color-surface-hairline);
+    border-radius: 0.25rem;
+    background: var(--ds-color-surface-elev);
+    font-size: 0.9375em;
+  }
+  hr { margin-block: 3rem; border-color: var(--ds-color-surface-hairline); }
 }
 
-h2.ww-display {
-  font-size: clamp(1.875rem, 4vw, var(--ds-font-size-web-section, 48px));
-  text-wrap: balance;
-}
-/* Card titles sit below the page title, not beside it. */
-.ww-card h2.ww-display { font-size: 1.5rem; }
-
+/* ── 5. Fumadocs' landing navbar ─────────────────────────── */
+/* Fumadocs' navbar and docs top bar: 44px touch targets on phones. */
 @media (max-width: 767px) {
   #nd-nav button,
   #nd-subnav button { min-width: 44px; min-height: 44px; }
   #nd-nav a { display: flex; align-items: center; min-height: 44px; }
 }
 
-.ww-mono {
-  font-family: var(--font-jetbrains), var(--ds-font-family-mono);
-}
-
-/* ── Surfaces ────────────────────────────────────────────── */
-.ww-bg-base    { background-color: var(--bg-base); }
-.ww-bg-surface { background-color: var(--bg-surface); }
-
-.ww-text-1     { color: var(--txt-1); }
-.ww-text-2     { color: var(--txt-2); }
-.ww-text-brand { color: var(--brand-600); }
-.dark .ww-text-brand { color: var(--brand-600); }
-
-/* ── Frosted card. Flat: translucent frost + hairline, no bevel highlight,
-   no glassy sheen, no heavy drop shadow (kept deliberately un-3D). ─────── */
-.ww-glass {
-  background-color: color-mix(in srgb, var(--bg-elev) 65%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(30px);
-  backdrop-filter: saturate(180%) blur(30px);
-  border: 1px solid color-mix(in srgb, var(--hairline) 80%, transparent);
-  border-radius: var(--ww-radius-card);
-  position: relative;
-}
-.dark .ww-glass {
-  background-color: color-mix(in srgb, var(--bg-elev) 55%, transparent);
-  border-color: color-mix(in srgb, var(--hairline) 70%, transparent);
-}
-
-/* ── Landing hero ─────────────────────────────────────────── */
-.ww-home-hero {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
-  align-items: center;
-  gap: clamp(2.5rem, 5vw, 5rem);
-  width: min(100%, 75rem);
-  margin-inline: auto;
-  padding: clamp(3rem, 7vw, 6rem) 1.5rem;
-}
-
-.ww-hero-copy {
-  position: relative;
-  z-index: 1;
-}
-
-.ww-hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin: 0 0 1.25rem;
-  padding: 0.48rem 0.8rem;
-  border: 1px solid color-mix(in srgb, var(--brand-500) 25%, var(--hairline));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--brand-50) 68%, var(--bg-elev));
-  color: var(--brand-600);
-  font-size: 0.82rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.dark .ww-hero-eyebrow {
-  color: var(--brand-500);
-}
-
-.ww-hero-eyebrow-dot,
-.ww-live-status > span,
-.ww-sync-destinations i,
-.ww-stage-caption > span {
-  width: 0.48rem;
-  height: 0.48rem;
-  flex: 0 0 auto;
-  border-radius: 999px;
-  background: #30d158;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #30d158 16%, transparent);
-}
-
-.ww-hero-headline {
-  font-family: var(--font-montserrat), var(--ds-font-family-display);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
-  font-size: clamp(2.375rem, 5.7vw, 4.625rem);
-  margin: 0;
-  text-wrap: balance;
-}
-
-.ww-hero-description {
-  max-width: 33rem;
-  margin: 1.5rem 0 0;
-  font-size: clamp(1.05rem, 1.5vw, 1.2rem);
-  line-height: 1.65;
-}
-
-.ww-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.7rem;
-  margin-top: 1.8rem;
-}
-
-.ww-download-cta {
-  min-height: 3.5rem;
-}
-
-.ww-download-format {
-  margin-left: 0.2rem;
-  padding: 0.22rem 0.42rem;
-  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-  border-radius: 5px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.ww-hero-reassurance {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 1rem 0 0;
-  color: var(--txt-2);
-  font-size: 0.86rem;
-}
-
-.ww-hero-reassurance svg {
-  color: var(--brand-600);
-}
-
-.dark .ww-hero-reassurance svg {
-  color: var(--brand-500);
-}
-
-.ww-hero-stage {
-  position: relative;
-  width: 100%;
-  max-width: 34rem;
-  margin-inline: auto;
-  padding: 1.5rem 0;
-}
-
-.ww-hero-stage-glow {
-  position: absolute;
-  inset: 8% -12%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(10, 132, 255, 0.2), transparent 68%);
-  filter: blur(22px);
-  pointer-events: none;
-}
-
-.ww-product-window {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--hairline);
-  border-radius: var(--ww-radius-window);
-  background: var(--bg-elev);
-  box-shadow: var(--ww-edge), 0 8px 24px -16px rgba(0, 0, 0, 0.18);
-}
-
-/* Dark: the album cover tints the top of the window, fading out by the
-   progress bar so the text below sits on the plain surface. */
-.dark .ww-product-window {
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--ww-art) 24%, var(--bg-elev)),
-    var(--bg-elev) 62%
-  );
-  transition: --ww-art 0.6s ease;
-}
-
-.ww-product-header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  min-height: 3.4rem;
-  padding: 0 1.1rem;
-  border-bottom: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--bg-surface) 55%, transparent);
-}
-
-.ww-window-dots {
-  display: flex;
-  gap: 0.38rem;
-}
-
-.ww-window-dots span {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: #ff5f57;
-}
-
-.ww-window-dots span:nth-child(2) { background: #febc2e; }
-.ww-window-dots span:nth-child(3) { background: #28c840; }
-
-.ww-window-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--txt-1);
-  font-size: 0.78rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.ww-live-status {
-  display: inline-flex;
-  justify-self: end;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--txt-2);
-  font-size: 0.63rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-}
-
-.ww-live-status > span,
-.ww-sync-destinations i,
-.ww-stage-caption > span {
-  width: 0.42rem;
-  height: 0.42rem;
-}
-
-.ww-player-body {
-  padding: clamp(1.2rem, 4vw, 2rem);
-}
-
-.ww-player-reply {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  border-top: 1px solid var(--hairline);
-  font-size: 0.9rem;
-  text-align: left;
-}
-
-.ww-player-reply span {
-  min-width: 0;
-}
-
-.ww-player-reply code {
-  flex: 0 0 auto;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--ww-radius-inner);
-  background: var(--bg-surface);
-  color: var(--txt-1);
-  font-weight: 600;
-}
-
-.ww-player-overline,
-.ww-sync-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0;
-  color: var(--txt-2);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.11em;
-}
-
-.ww-player-track {
-  display: flex;
-  align-items: center;
-  gap: 1.15rem;
-  margin-top: 1.2rem;
-}
-
-.ww-player-metadata {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.33rem;
-  text-align: left;
-}
-
-.ww-player-metadata strong {
-  overflow: hidden;
-  color: var(--txt-1);
-  font-size: clamp(1.15rem, 2.8vw, 1.55rem);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ww-player-metadata > span {
-  color: var(--txt-2);
-  font-size: 0.92rem;
-}
-
-.ww-player-metadata .ww-player-album {
-  margin-top: 0.15rem;
-  color: var(--brand-600);
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.dark .ww-player-metadata .ww-player-album { color: var(--brand-600); }
-
-.ww-player-progress {
-  height: 0.3rem;
-  margin-top: 1.6rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--hairline);
-}
-
-.ww-player-progress span {
-  display: block;
-  width: 34%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--brand-500);
-}
-
-.ww-player-time {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 0.45rem;
-  color: var(--txt-2);
-  font-family: var(--font-jetbrains), var(--ds-font-family-mono);
-  font-size: 0.65rem;
-}
-
-.ww-sync-divider {
-  height: 1px;
-  margin: 1.45rem 0 1.1rem;
-  background: var(--hairline);
-}
-
-.ww-sync-heading {
-  font-size: 0.62rem;
-}
-
-.ww-sync-heading span:last-child {
-  color: #176b35;
-}
-
-.dark .ww-sync-heading span:last-child { color: var(--ds-color-success); }
-
-.ww-sync-destinations {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  margin-top: 0.8rem;
-}
-
-.ww-sync-destinations > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.52rem;
-  padding: 0.55rem 0.68rem;
-  border: 1px solid var(--hairline);
-  border-radius: 0.7rem;
-  background: var(--bg-surface);
-  color: var(--txt-1);
-  font-size: 0.76rem;
-  font-weight: 550;
-}
-
-.ww-stage-caption {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  margin: 1.15rem 0 0;
-  color: var(--txt-2);
-  font-size: 0.78rem;
-  text-align: center;
-}
-
-/* ── Proof row: real, build-time facts only (version, signing, source) ── */
-.ww-proof {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem;
-  margin: 1.1rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ww-proof-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2rem;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--ww-radius-control);
-  background: color-mix(in srgb, var(--bg-elev) 80%, transparent);
-  color: var(--txt-2);
-  font-size: 0.78rem;
-  font-weight: 550;
-  line-height: 1.2;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-
-.ww-proof-chip svg {
-  color: var(--brand-600);
-}
-
-.dark .ww-proof-chip svg {
-  color: var(--brand-500);
-}
-
-a.ww-proof-chip:hover {
-  color: var(--txt-1);
-  border-color: color-mix(in srgb, var(--brand-500) 45%, var(--hairline));
-}
-
-/* ── Demo caption: every simulated widget says so in plain sight ── */
-.ww-demo-caption {
-  margin: 0.85rem 0 0;
-  color: var(--txt-2);
-  font-size: 0.8rem;
-  text-align: center;
-}
-
-/* ── Phone vs. desktop download path ──────────────────────────
-   A phone can't install a .dmg, so below the sm breakpoint (or on any
-   touch-first device) the .dmg button hides and "Send to my Mac" takes its
-   place. Pure CSS so the static export ships one markup for every visitor. */
-.ww-cta-phone,
-.ww-phone-only,
-.ww-show-sm {
-  display: none !important;
-}
-
-@media (max-width: 639px), (hover: none) and (pointer: coarse) {
-  .ww-cta-desktop { display: none !important; }
-  .ww-cta-phone { display: inline-flex !important; }
-  .ww-phone-only { display: block !important; }
-  .ww-hero-actions > .ww-btn,
-  .ww-download-actions > .ww-btn {
-    width: 100%;
-  }
-}
-
-.ww-phone-note {
-  margin: 0.6rem 0 0;
-  color: var(--txt-2);
-  font-size: 0.82rem;
-}
-
-/* Overlay demo: the five layout buttons don't fit the preview on phones or
-   the two-column tablet layout, so a select stands in for them below lg. */
-@media (max-width: 1023px) {
-  .ww-show-sm { display: inline-block !important; }
-  .ww-hide-sm { display: none !important; }
-}
-
-@media (max-width: 1023px) {
-  .ww-home-hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-    max-width: 42rem;
-    text-align: center;
-  }
-
-  .ww-hero-eyebrow { margin-inline: auto; }
-  .ww-hero-description { margin-inline: auto; }
-  .ww-hero-actions { justify-content: center; }
-  .ww-hero-reassurance { justify-content: center; }
-  .ww-proof { justify-content: center; }
-  .ww-hero-stage { padding-top: 0.5rem; }
-}
-
-@media (max-width: 639px) {
-  .ww-home-hero {
-    gap: 1.25rem;
-    padding: 2.25rem 10%;
-  }
-
-  .ww-hero-headline {
-    font-size: 2.375rem;
-    line-height: 1.1;
-  }
-
-  .ww-hero-description { margin-top: 1.15rem; }
-  .ww-hero-actions { flex-direction: column; align-items: stretch; margin-top: 1.15rem; gap: 0.3rem; }
-  .ww-hero-actions > * { width: 100%; }
-  .ww-hero-reassurance { flex-wrap: wrap; margin-top: 0.35rem; font-size: 0.78rem; }
-  .ww-hero-stage { padding: 0; }
-  .ww-product-window { border-radius: var(--ww-radius-card); transform: none; }
-  .ww-product-header { min-height: 3.1rem; padding-inline: 0.85rem; }
-  .ww-player-body { padding: 1rem; }
-  .ww-player-track { gap: 0.75rem; }
-  .ww-player-metadata strong { font-size: 1.18rem; }
-  .ww-player-reply {
-    align-items: flex-start;
-    padding: 0.75rem 1rem;
-  }
-  .ww-sync-destinations { gap: 0.42rem; }
-  .ww-sync-destinations > span { padding: 0.48rem 0.55rem; font-size: 0.7rem; }
-  .ww-stage-caption { font-size: 0.72rem; }
-}
-
-/* After the base rules above, which set the same properties. */
-.dark .ww-product-header { background: none; }
-.dark :is(.ww-window-dots, .ww-window-dot) { filter: saturate(0.65) brightness(0.9); }
-@media (prefers-reduced-motion: reduce) {
-  .dark .ww-product-window { transition: none; }
-}
-
-/* A single product preview, with room for the headline to breathe. */
-.ww-broadcast-hero { background: var(--bg-base); }
-.ww-broadcast-hero .ww-hero-stage { padding: 0; max-width: 31rem; }
-.ww-broadcast-hero .ww-hero-stage { isolation: isolate; }
-.ww-legacy-anchors { height: 0; }
-.ww-legacy-anchors span { scroll-margin-top: 6rem; }
-.ww-broadcast-hero .ww-player-overline,
-.ww-broadcast-hero .ww-player-time { font-size: 0.75rem; }
-.ww-hero-install-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
-  min-height: 44px;
-  color: var(--txt-2);
-  font-size: .9375rem;
-  text-underline-offset: 4px;
-}
-.ww-hero-install-link:hover { color: var(--txt-1); text-decoration: underline; }
-.ww-hero-demo-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem 1rem;
-  margin-top: .5rem;
-  color: var(--txt-2);
-  font-size: .8125rem;
-}
-.ww-hero-demo-footer button {
-  min-height: 44px;
-  padding-inline: .5rem;
-  color: var(--brand-600);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-/* Reduced motion freezes the demo on its first track, so a pause control
-   would do nothing. CSS, not `motionEnabled`, so it never flashes on load. */
-@media (prefers-reduced-motion: reduce) {
-  .ww-hero-demo-footer button { display: none; }
-}
-
-/* ── Buttons ─────────────────────────────────────────────── */
-.ww-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.85rem 1.4rem;
-  border-radius: var(--ww-radius-control);
-  font-size: 0.95rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
-}
-.ww-btn:active { transform: scale(0.98); }
-
-.ww-btn-primary {
-  background-color: var(--brand-fill);
-  color: #fff;
-}
-.ww-btn-primary:hover {
-  background-color: color-mix(in srgb, var(--brand-fill) 82%, #000);
-}
-/* Dark CTA keeps the vivid brand blue instead of the deeper fill; a black label
-   lifts it to AA (black on #0A84FF = 5.76:1) without dimming the color the way
-   white-on-deep-blue would. Light mode stays white on #0066CC. */
-.dark .ww-btn-primary {
-  background-color: var(--brand-500);
-  color: #000;
-}
-.dark .ww-btn-primary:hover {
-  background-color: color-mix(in srgb, var(--brand-500) 85%, #fff);
-}
-
-.ww-btn-secondary {
-  background-color: transparent;
-  color: var(--brand-600);
-  border: 1px solid color-mix(in srgb, var(--brand-600) 50%, var(--hairline));
-}
-.ww-btn-secondary:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.ww-btn-ghost {
-  background-color: var(--bg-surface);
-  color: var(--txt-1);
-}
-.ww-btn-ghost:hover {
-  background-color: color-mix(in srgb, var(--bg-surface) 80%, var(--brand-500));
-}
-
-/* ── Feature columns: icon, title, body. No matching card chrome. ── */
-.ww-feature {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.ww-feature-icon {
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-bottom: 0.75rem;
-  color: var(--brand-600);
-}
-.ww-card .ww-feature-icon {
-  margin-bottom: 0;
-}
-.dark .ww-feature-icon { color: var(--brand-500); }
-.ww-feature h3 {
-  margin: 0 0 0.5rem;
-}
-.ww-feature p {
-  flex: 1;
-}
-.ww-feature-link {
-  margin-top: 1rem;
-}
-
-.ww-request-path {
-  margin-top: 3rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--hairline);
-}
-
-/* ── Card ────────────────────────────────────────────────── */
-.ww-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--hairline);
-  border-radius: var(--ww-radius-card);
-  box-shadow: var(--ww-edge);
-  padding: 1.5rem;
-  transition: transform 0.25s ease;
-}
-.ww-card-hover:hover { transform: translateY(-2px); }
-/* Phones already lose 20% of the width to the 10% gutters; full desktop
-   padding on top of that squeezed card text to ~245px. */
-@media (max-width: 767px) {
-  .ww-card { padding: 1.25rem; }
-}
-@media (min-width: 768px) {
-  .ww-card { padding: 2rem; }
-}
-
-/* ── Pill ────────────────────────────────────────────────── */
-.ww-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.9rem;
-  border-radius: var(--ww-radius-control);
-  background-color: var(--bg-surface);
-  color: var(--txt-2);
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-/* ── Section kicker. Numbered anchor tag, shared by every section ──
-   Gives the whole page one consistent spine: 01 · FOR STREAMERS. */
-.ww-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.32rem 0.85rem 0.32rem 0.4rem;
-  border-radius: var(--ww-radius-control);
-  border: 1px solid var(--hairline);
-  background-color: color-mix(in srgb, var(--bg-elev) 70%, transparent);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--txt-2);
-}
-.ww-kicker-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  height: 1.5rem;
-  padding: 0 0.4rem;
-  border-radius: var(--ww-radius-control);
-  background-color: var(--brand-50);
-  color: var(--brand-600);
-  letter-spacing: 0;
-}
-
-.ww-btn-lg {
-  padding: 1.05rem 1.6rem;
-  font-size: 1.02rem;
-}
-
-/* ── Back-to-top. Landing page only (rendered from the home page) ── */
-.ww-to-top {
-  position: fixed;
-  right: clamp(1rem, 3vw, 2rem);
-  bottom: clamp(1rem, 3vw, 2rem);
-  z-index: 50;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: #fff;
-  background-color: var(--brand-fill);
-  border: 1px solid color-mix(in srgb, #ffffff 22%, transparent);
-  box-shadow: 0 6px 16px -8px rgba(10, 132, 255, 0.4);
-  opacity: 0;
-  transform: translateY(12px);
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease,
-    background-color 0.15s ease;
-}
-.ww-to-top.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-.ww-to-top:hover {
-  background-color: color-mix(in srgb, var(--brand-fill) 82%, #000);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ww-to-top {
-    transition: opacity 0.2s ease;
-    transform: none;
-  }
-}
-/* Phones: the floating button sat inside the 10% gutter and covered
-   right-aligned content, and iOS already scrolls to top on a status-bar tap. */
-@media (max-width: 767px) {
-  .ww-to-top { display: none; }
-}
-
-/* ──────────────────────────────────────────────────────────
-   Apple corner geometry. Apple rounds corners with a *continuous*
-   superellipse (the "squircle"), not a plain circular arc, and masks
-   app icons at 22.37% of their width with ~60% corner smoothing.
-   CSS `corner-shape: squircle` == `superellipse(2)` matches that curve.
-   It is Chromium-only today (~67% of browsers) and degrades cleanly to
-   the existing `border-radius` everywhere else, so this is pure
-   progressive enhancement. Applied to rectangular rounded surfaces
-   (cards / tiles / code / icon); pill + capsule controls keep their
-   true-capsule ends, which is how Apple draws pills.
-   ────────────────────────────────────────────────────────── */
-@supports (corner-shape: squircle) {
-  .ww-card,
-  .ww-faq,
-  .ww-glass,
-  .ww-code,
-  .ww-dev-window {
-    corner-shape: squircle;
-  }
-}
-
-/* ── Reveal on load (gentle) ─────────────────────────────── */
-.ww-reveal {
-  opacity: 0;
-  transform: translateY(6px);
-  animation: ww-rise 0.28s ease forwards;
-}
-.ww-reveal-1 { animation-delay: 0s; }
-.ww-reveal-2 { animation-delay: 0.04s; }
-.ww-reveal-3 { animation-delay: 0.08s; }
-@keyframes ww-rise {
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* ── Vinyl overlay preview: spinning record ──────────────── */
-.ww-vinyl-spin {
-  animation: ww-vinyl-spin 4.5s linear infinite;
-}
-@keyframes ww-vinyl-spin {
-  to { transform: rotate(360deg); }
-}
-
-/* ── Dev code block ──────────────────────────────────────── */
-.ww-code {
-  background-color: var(--bg-elev);
-  color: var(--txt-1);
-  border: 1px solid var(--hairline);
-  border-radius: var(--ww-radius-inner);
-  padding: 1rem 1.25rem;
-  font-family: var(--font-jetbrains), var(--ds-font-family-mono);
-  font-size: 0.82rem;
-  line-height: 1.7;
-  overflow-x: auto;
-}
-/* Code is recessed into its card. */
-.dark .ww-code { background-color: var(--bg-base); }
-
-/* ── Navbar ──────────────────────────────────────────────── */
 #nd-nav {
   backdrop-filter: saturate(180%) blur(24px);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
-  background-color: color-mix(in srgb, var(--bg-base) 85%, transparent);
+  background-color: color-mix(in srgb, var(--ds-color-surface-base) 85%, transparent);
   border-bottom: 1px solid transparent;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 /* Dark mode needs a more opaque bar, or the bright hero headline ghosts
    through the blur as you scroll content under the nav. */
 .dark #nd-nav {
-  background-color: color-mix(in srgb, var(--bg-base) 92%, transparent);
+  background-color: color-mix(in srgb, var(--ds-color-surface-base) 92%, transparent);
 }
 /* Align the navbar content to the page content column. Fumadocs caps the bar
    at --fd-layout-width (1400px) + a px-4 row, which is wider than the 72rem
@@ -1013,7 +320,7 @@ a.ww-proof-chip:hover {
   padding-inline: 0;
 }
 #nd-nav:not([data-transparent="true"]) {
-  border-bottom-color: var(--hairline);
+  border-bottom-color: var(--ds-color-surface-hairline);
 }
 
 /* Brand link wrapper. Strip default link chrome (Tailwind handles brand inner) */
@@ -1024,21 +331,20 @@ a.ww-proof-chip:hover {
 }
 
 /* Nav links. Pill hover, refined typography. Body-scale text stays on the
-   system stack (SF Pro on Mac); the display face is reserved for headlines
-   >= ~28px, see .ww-hero-headline / .ww-display. */
+   Roboto stack; the display face is reserved for headlines. */
 #nd-nav a[href]:not(:has([data-ww-brand])):not([aria-label]) {
   font-family: var(--font-roboto), var(--ds-font-family-sans);
   font-size: 0.9rem;
   font-weight: 500;
   letter-spacing: -0.005em;
-  color: var(--txt-2);
+  color: var(--ds-color-text-secondary);
   padding: 0.4rem 0.85rem;
-  border-radius: var(--ww-radius-control);
+  border-radius: var(--ds-radius-md);
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 #nd-nav a[href]:not(:has([data-ww-brand])):not([aria-label]):hover {
-  background-color: var(--bg-surface);
-  color: var(--txt-1);
+  background-color: var(--ds-color-surface-surface);
+  color: var(--ds-color-text-primary);
 }
 
 #nd-nav a[href][href$="/download"]:not([aria-label]),
@@ -1048,74 +354,39 @@ a.ww-proof-chip:hover {
   color: #fff;
 }
 
-/* GitHub icon. Pill ghost */
-#nd-nav a[aria-label] {
-  border-radius: var(--ww-radius-control);
-  transition: background-color 0.15s ease;
-}
-#nd-nav a[aria-label]:hover {
-  background-color: var(--bg-surface);
-}
-
 /* Theme toggle. Soften segmented control, match aesthetic */
 #nd-nav [data-theme-toggle] {
-  border-color: var(--hairline);
-  background-color: color-mix(in srgb, var(--bg-surface) 60%, transparent);
+  border-color: var(--ds-color-surface-hairline);
+  background-color: color-mix(in srgb, var(--ds-color-surface-surface) 60%, transparent);
 }
 #nd-nav [data-theme-toggle] .bg-fd-accent {
-  background-color: var(--brand-50);
-  color: var(--brand-600);
+  background-color: var(--ds-color-brand-50);
+  color: var(--ds-color-brand-600);
 }
 .dark #nd-nav [data-theme-toggle] .bg-fd-accent {
   background-color: rgba(10, 132, 255, 0.16);
-  color: var(--brand-600);
+  color: var(--ds-color-brand-600);
 }
 
 /* Search toggle (large pill input). Apple search-field tone */
 #nd-nav button[data-search-full],
 #nd-nav [data-search-full] {
-  background-color: var(--bg-surface);
-  border-color: var(--hairline);
-  border-radius: var(--ww-radius-control);
+  background-color: var(--ds-color-surface-surface);
+  border-color: var(--ds-color-surface-hairline);
+  border-radius: var(--ds-radius-md);
 }
 
-/* Mobile sheet. Match hairline language */
-[data-nav-sheet] {
-  border-color: var(--hairline) !important;
-}
-
-/* ── Skip to content ─────────────────────────────────────── */
-.skip-nav {
-  position: fixed;
-  top: -100%;
-  left: 1rem;
-  z-index: 9999;
-  padding: 0.75rem 1.25rem;
-  background-color: var(--brand-fill);
-  color: #fff;
-  border-radius: var(--ww-radius-control);
-  font-weight: 600;
-  font-size: 0.9rem;
-  text-decoration: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: top 0.15s ease;
-}
-.skip-nav:focus {
-  top: 1rem;
-  outline: 2px solid var(--brand-500);
-  outline-offset: 2px;
-}
-
-/* ── Focus visible ───────────────────────────────────────── */
+/* ── 6. Document-wide rules ──────────────────────────────── */
+/* Unlayered on purpose: it has to beat Fumadocs' own outline utilities. A
+   component that needs another ring uses an important utility. */
 :focus-visible {
-  outline: 2px solid var(--brand-600);
+  outline: 2px solid var(--ds-color-brand-600);
   outline-offset: 2px;
 }
 .dark :focus-visible {
-  outline-color: var(--brand-500);
+  outline-color: var(--ds-color-brand-500);
 }
 
-/* ── Smooth anchor scrolling (# links) ───────────────────── */
 html {
   scroll-behavior: smooth;
 }
@@ -1123,53 +394,4 @@ html {
   html {
     scroll-behavior: auto;
   }
-}
-
-/* ── Reduced motion ──────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  .ww-reveal {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-}
-
-/* Developers section dot-grid: rgba fallback for browsers without color-mix() */
-.ww-dev-dot-grid {
-  background-image: radial-gradient(rgba(210, 210, 215, 0.7) 1px, transparent 1px);
-  background-image: radial-gradient(color-mix(in srgb, var(--hairline) 70%, transparent) 1px, transparent 1px);
-}
-.dark .ww-dev-dot-grid {
-  background-image: radial-gradient(rgba(42, 54, 70, 0.7) 1px, transparent 1px);
-  background-image: radial-gradient(color-mix(in srgb, var(--hairline) 70%, transparent) 1px, transparent 1px);
-}
-/* Landing-page FAQ rows (native <details>/<summary> in app/(home)/page.tsx).
-   Deliberately the same card treatment as the docs accordion above. */
-.ww-faq {
-  border: 1px solid var(--hairline);
-  border-radius: var(--ww-radius-faq);
-  background-color: var(--bg-elev);
-  box-shadow: var(--ww-edge);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
-}
-.ww-faq[open] {
-  border-color: color-mix(in srgb, var(--brand-500) 30%, var(--hairline));
-  background-color: color-mix(in srgb, var(--brand-50) 35%, var(--bg-elev));
-}
-.ww-faq > summary {
-  padding: 1rem 1.25rem;
-  border-radius: var(--ww-radius-faq);
-}
-.ww-faq > summary::-webkit-details-marker {
-  display: none;
-}
-.ww-faq > summary:hover {
-  background-color: color-mix(in srgb, var(--brand-50) 60%, transparent);
-}
-.ww-faq > summary:focus-visible {
-  outline: 2px solid var(--brand-500);
-  outline-offset: 2px;
-}
-.ww-faq > .ww-faq-body {
-  padding: 0 1.25rem 1rem;
 }

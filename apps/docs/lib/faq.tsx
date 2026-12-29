@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { textLink } from '@/components/ui/styles';
 import { repoUrl } from '@/lib/site';
 
 /** One list feeds the landing FAQ and FAQPage JSON-LD; text and node must agree. */
@@ -9,7 +10,7 @@ export interface FaqItem {
   node: ReactNode;
 }
 
-const link = 'ww-text-brand font-semibold';
+const link = textLink();
 
 export const landingFaq: FaqItem[] = [
   {
@@ -30,7 +31,7 @@ export const landingFaq: FaqItem[] = [
   {
     q: 'Can viewers request Spotify or YouTube links?',
     text: 'Yes. Viewers can send !sr with a song name or an Apple Music, Spotify, or YouTube link. WolfWave looks for a matching song on Apple Music; it does not play Spotify or YouTube audio. A match must be available in Apple Music.',
-    node: <>Yes. Viewers can send <code className="ww-mono ww-text-1">!sr</code> with a song name or an Apple Music, Spotify, or YouTube link. WolfWave looks for a matching song on Apple Music; it does not play Spotify or YouTube audio. A match must be available in Apple Music. See <Link href="/docs/bot-commands#song-requests" className={link}>request examples</Link>.</>,
+    node: <>Yes. Viewers can send <code className="font-mono text-txt-1">!sr</code> with a song name or an Apple Music, Spotify, or YouTube link. WolfWave looks for a matching song on Apple Music; it does not play Spotify or YouTube audio. A match must be available in Apple Music. See <Link href="/docs/bot-commands#song-requests" className={link}>request examples</Link>.</>,
   },
   {
     q: 'Can I approve requests before they play?',

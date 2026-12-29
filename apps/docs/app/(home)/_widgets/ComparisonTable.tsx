@@ -1,3 +1,5 @@
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/cn";
 import { Check, Minus, X as XIcon } from "lucide-react";
 
 /**
@@ -44,18 +46,14 @@ function stateLabel(state: CellState): string {
 function CompareIcon({ state }: { state: CellState }) {
   const tone =
     state === "yes"
-      ? { bg: "var(--brand-50)", color: "var(--brand-600)" }
+      ? "bg-brand-50 text-brand-600"
       : state === "partial"
-        ? {
-            bg: "color-mix(in srgb, #E0930C 16%, transparent)",
-            color: "var(--tone-warn-ink)",
-          }
-        : { bg: "var(--bg-surface)", color: "var(--txt-2)" };
+        ? "bg-[#E0930C]/16 text-warn-ink"
+        : "bg-surface text-txt-2";
   const Icon = state === "yes" ? Check : state === "partial" ? Minus : XIcon;
   return (
     <span
-      className="inline-flex items-center justify-center w-7 h-7 rounded-full"
-      style={{ backgroundColor: tone.bg, color: tone.color }}
+      className={cn("inline-flex h-7 w-7 items-center justify-center rounded-full", tone)}
       aria-label={stateLabel(state)}
     >
       <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -68,33 +66,30 @@ export function ComparisonTable() {
     <>
       {/* Desktop / large tablet: real table */}
       <div className="mt-12 hidden md:block">
-        <div
-          className="ww-card ww-bg-base"
-          style={{ border: "1px solid var(--hairline)" }}
-        >
+        <Card>
           <table className="w-full text-sm">
             <thead>
-              <tr style={{ borderBottom: "1px solid var(--hairline)" }}>
+              <tr className="border-b border-hairline">
                 <th
-                  className="text-left py-4 pr-4 ww-text-2 font-medium"
+                  className="text-left py-4 pr-4 text-txt-2 font-medium"
                   scope="col"
                 >
                   Feature
                 </th>
                 <th
-                  className="text-center py-4 px-3 ww-text-brand font-semibold"
+                  className="text-center py-4 px-3 text-brand-600 font-semibold"
                   scope="col"
                 >
                   WolfWave
                 </th>
                 <th
-                  className="text-center py-4 px-3 ww-text-2 font-medium"
+                  className="text-center py-4 px-3 text-txt-2 font-medium"
                   scope="col"
                 >
                   {COLUMNS[1]}
                 </th>
                 <th
-                  className="text-center py-4 pl-3 ww-text-2 font-medium"
+                  className="text-center py-4 pl-3 text-txt-2 font-medium"
                   scope="col"
                 >
                   {COLUMNS[2]}
@@ -105,13 +100,9 @@ export function ComparisonTable() {
               {ROWS.map((row, i) => (
                 <tr
                   key={row.feature}
-                  style={
-                    i < ROWS.length - 1
-                      ? { borderBottom: "1px solid var(--hairline)" }
-                      : undefined
-                  }
+                  className={i < ROWS.length - 1 ? "border-b border-hairline" : undefined}
                 >
-                  <td className="py-4 pr-4 ww-text-1">{row.feature}</td>
+                  <td className="py-4 pr-4 text-txt-1">{row.feature}</td>
                   <td className="py-4 px-3">
                     <div className="flex justify-center">
                       <CompareIcon state={row.ww} />
@@ -131,18 +122,14 @@ export function ComparisonTable() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       </div>
 
       {/* Mobile / small tablet: stacked cards, no horizontal scroll */}
       <div className="mt-10 grid gap-3 sm:grid-cols-2 md:hidden">
         {ROWS.map((row) => (
-          <div
-            key={row.feature}
-            className="ww-card ww-bg-base"
-            style={{ border: "1px solid var(--hairline)", padding: "1rem 1.1rem" }}
-          >
-            <p className="ww-text-1 font-semibold text-base mb-3">
+          <Card key={row.feature} className="px-[1.1rem] py-4 md:px-[1.1rem] md:py-4">
+            <p className="text-txt-1 font-semibold text-base mb-3">
               {row.feature}
             </p>
             <ul className="space-y-2">
@@ -155,7 +142,7 @@ export function ComparisonTable() {
                     className="flex items-center justify-between gap-3"
                   >
                     <span
-                      className={`text-sm ${isWW ? "ww-text-brand font-semibold" : "ww-text-2"}`}
+                      className={`text-sm ${isWW ? "text-brand-600 font-semibold" : "text-txt-2"}`}
                     >
                       {col}
                     </span>
@@ -164,7 +151,7 @@ export function ComparisonTable() {
                 );
               })}
             </ul>
-          </div>
+          </Card>
         ))}
       </div>
     </>

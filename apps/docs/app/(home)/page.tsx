@@ -9,6 +9,10 @@ import {
 } from "@/lib/site";
 import { buildFaqJsonLd, landingFaq } from "@/lib/faq";
 import { homeGraphLd, jsonLdScript } from "@/lib/seo";
+import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
+import { Kicker, KickerNumber } from "@/components/ui/kicker";
+import { heading, reveal, siteText, textLink, trafficLights } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { ArrowRight, Check, Download, MessageSquareText, Music } from "lucide-react";
 import { TwitchIcon } from "@/components/icons";
 import { OBSOverlayWidget } from "./_widgets/OBSOverlayWidget";
@@ -52,24 +56,6 @@ export const metadata: Metadata = {
   },
 };
 
-// ── Section kicker ───────────────────────────────────────────
-// One numbered anchor tag, shared by every section, so the whole page
-// reads with a single consistent spine: 01 · Who it's for, 02 · Song requests …
-function Kicker({
-  index,
-  children,
-}: {
-  index: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <span className="ww-kicker">
-      <span className="ww-kicker-num">{index}</span>
-      {children}
-    </span>
-  );
-}
-
 // ── Centered section heading (kicker + title + sub) ──────────
 function CenterHead({
   index,
@@ -87,11 +73,9 @@ function CenterHead({
       <div className="flex justify-center mb-4">
         <Kicker index={index}>{kicker}</Kicker>
       </div>
-      <h2 className="ww-display ww-text-1 text-4xl sm:text-5xl lg:text-6xl">
-        {title}
-      </h2>
+      <h2 className={heading()}>{title}</h2>
       {sub ? (
-        <p className="ww-text-2 text-lg sm:text-xl mt-4 leading-relaxed">
+        <p className="text-txt-2 text-lg sm:text-xl mt-4 leading-relaxed">
           {sub}
         </p>
       ) : null}
@@ -109,26 +93,23 @@ function DemoCaption({
   children: React.ReactNode;
   as?: "p" | "figcaption";
 }) {
-  return <Tag className="ww-demo-caption">{children}</Tag>;
+  return <Tag className="mt-[0.85rem] text-center text-[0.8rem] text-txt-2">{children}</Tag>;
 }
 
 // ── FAQ row (native details/summary, token-styled) ───────────
 function FaqRow({ q, a }: { q: string; a: React.ReactNode }) {
   return (
-    <details className="group ww-faq">
-      <summary
-        className="cursor-pointer list-none flex items-center justify-between gap-4"
-        style={{ fontWeight: 600 }}
-      >
-        <span className="ww-text-1 text-base sm:text-lg">{q}</span>
+    <details className="group squircle rounded-ds-lg2 border border-hairline bg-elev shadow-edge [transition:border-color_0.2s_ease,background-color_0.2s_ease] open:border-[color-mix(in_srgb,var(--ds-color-brand-500)_30%,var(--ds-color-surface-hairline))] open:bg-[color-mix(in_srgb,var(--ds-color-brand-50)_35%,var(--ds-color-surface-elev))]">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-ds-lg2 px-5 py-4 font-semibold hovered:bg-[color-mix(in_srgb,var(--ds-color-brand-50)_60%,transparent)] focus-visible:outline-brand-500! [&::-webkit-details-marker]:hidden">
+        <span className="text-txt-1 text-base sm:text-lg">{q}</span>
         <span
-          className="ww-text-brand text-2xl leading-none transition-transform group-open:rotate-45"
+          className="text-brand-600 text-2xl leading-none transition-transform group-open:rotate-45"
           aria-hidden="true"
         >
           +
         </span>
       </summary>
-      <div className="ww-faq-body ww-text-2 text-base leading-relaxed">{a}</div>
+      <div className="px-5 pb-4 text-base leading-relaxed text-txt-2">{a}</div>
     </details>
   );
 }
@@ -147,7 +128,7 @@ const REQUEST_STEPS: {
     title: "A viewer asks in chat.",
     body: (
       <>
-        They type <code className="ww-mono ww-text-1">!sr</code> and a song
+        They type <code className="font-mono text-txt-1">!sr</code> and a song
         name, or paste an Apple Music, Spotify, or YouTube link. Channel
         points and Bits are optional.
       </>
@@ -180,7 +161,7 @@ export default async function HomePage() {
   const siteJsonLd = homeGraphLd(release?.version ?? null, downloadUrl);
 
   return (
-    <main id="nd-page" tabIndex={-1} className="ww-font ww-bg-base">
+    <main id="nd-page" tabIndex={-1} className={siteText}>
       <ScrollMotion />
       <script
         type="application/ld+json"
@@ -190,53 +171,51 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(faqJsonLd) }}
       />
-      <section className="ww-broadcast-hero relative overflow-hidden">
-        <div className="ww-home-hero">
-          <div className="ww-hero-copy">
-            <h1 className="ww-reveal ww-reveal-1 ww-hero-headline ww-text-1">
+      <section className="relative overflow-hidden bg-page">
+        <div className="relative z-1 mx-auto grid w-[min(100%,75rem)] grid-cols-[minmax(0,0.96fr)_minmax(0,1.04fr)] items-center gap-[clamp(2.5rem,5vw,5rem)] px-6 py-[clamp(3rem,7vw,6rem)] max-lg:max-w-2xl max-lg:grid-cols-[minmax(0,1fr)] max-lg:gap-8 max-lg:text-center max-sm:gap-5 max-sm:px-[10%] max-sm:py-9">
+          <div className="relative z-1">
+            <h1 className={cn(reveal, heading({ size: "page" }), "text-[clamp(2.375rem,5.7vw,4.625rem)] tracking-[-0.015em] text-balance max-sm:text-[2.375rem]")}>
               Apple Music{" "}
-              <span className="ww-text-brand block">for streamers.</span>
+              <span className="block text-brand-600">for streamers.</span>
             </h1>
-            <p className="ww-reveal ww-reveal-2 ww-hero-description ww-text-2">
+            <p className={cn(reveal, "mt-6 max-w-132 text-[clamp(1.05rem,1.5vw,1.2rem)] leading-[1.65] text-txt-2 [--rise-delay:40ms] max-lg:mx-auto max-sm:mt-[1.15rem]")}>
               {homepageSeo.socialDescription}
             </p>
-            <div className="ww-reveal ww-reveal-3 ww-hero-actions">
+            <div className={cn(reveal, "mt-[1.8rem] flex flex-wrap items-center gap-[0.7rem] [--rise-delay:80ms] max-lg:justify-center max-sm:mt-[1.15rem] max-sm:flex-col max-sm:items-stretch max-sm:gap-[0.3rem] max-sm:*:w-full")}>
               {/* Desktop primary: the .dmg itself. Phones get SendToMac
-                  instead (CSS swap, see .ww-cta-desktop / .ww-cta-phone). */}
-              <a
-                href={downloadUrl}
-                className="ww-btn ww-btn-primary ww-btn-lg ww-download-cta ww-cta-desktop"
-              >
+                  instead (CSS swap, see the `phone` variant in global.css). */}
+              <ButtonAnchor href={downloadUrl} size="lg" className="min-h-14 phone:hidden">
                 <Download className="w-4 h-4" aria-hidden="true" />
                 Download for Mac
-              </a>
+              </ButtonAnchor>
               <SendToMac
                 url={downloadPageUrl}
-                className="ww-btn ww-btn-primary ww-btn-lg ww-download-cta ww-cta-phone"
+                size="lg"
+                className="min-h-14 phone:w-full"
               />
-              <Link href="/download" className="ww-hero-install-link">
+              <Link href="/download" className="inline-flex min-h-11 items-center justify-center gap-2 text-[0.9375rem] text-txt-2 underline-offset-4 hovered:text-txt-1 hovered:underline">
                 Other install options
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
-            <p className="ww-reveal ww-reveal-3 ww-hero-reassurance">
-              <Check className="w-4 h-4" aria-hidden="true" />
+            <p className={cn(reveal, "mt-4 flex items-center gap-2 text-[0.86rem] text-txt-2 [--rise-delay:80ms] max-lg:justify-center max-sm:mt-[0.35rem] max-sm:flex-wrap max-sm:text-[0.78rem]")}>
+              <Check className="w-4 h-4 text-brand-600 dark:text-brand-500" aria-hidden="true" />
               macOS 26+ · Apple Silicon · Free
             </p>
           </div>
 
-          <div className="ww-reveal ww-reveal-2 ww-hero-stage">
+          <div className={cn(reveal, "relative isolate mx-auto w-full max-w-124 [--rise-delay:40ms]")}>
             <HeroPlayer />
           </div>
         </div>
       </section>
 
-      <div aria-hidden="true" className="ww-legacy-anchors">
-        {["chat", "more", "compare", "privacy", "dev-what", "dev-how", "dev-docs"].map((id) => <span id={id} key={id} />)}
+      <div aria-hidden="true" className="h-0">
+        {["chat", "more", "compare", "privacy", "dev-what", "dev-how", "dev-docs"].map((id) => <span id={id} key={id} className="scroll-mt-24" />)}
       </div>
       <section
         id="audiences"
-        className="ww-bg-surface px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
+        className="bg-surface px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
       >
         <div className="mx-auto max-w-6xl">
           <CenterHead
@@ -278,16 +257,14 @@ export default async function HomePage() {
                 id={id}
                 href={href}
                 data-scroll-reveal
-                className="ww-feature scroll-mt-24"
+                className="flex min-w-0 scroll-mt-24 flex-col"
               >
-                <Icon className="ww-feature-icon" aria-hidden="true" />
-                <h3 className="ww-display ww-text-1 text-xl">{title}</h3>
-                <p className="ww-text-2 text-base leading-relaxed">
+                <Icon className="mb-3 h-5 w-5 text-brand-600 dark:text-brand-500" aria-hidden="true" />
+                <h3 className={cn(heading({ size: "feature" }), "mb-2")}>{title}</h3>
+                <p className="flex-1 text-base leading-relaxed text-txt-2">
                   {body}
                 </p>
-                <span
-                  className="ww-feature-link ww-text-brand inline-flex items-center gap-1.5 text-sm font-semibold"
-                >
+                <span className={cn(textLink({ arrow: true }), "mt-4")}>
                   {cta}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </span>
@@ -301,21 +278,21 @@ export default async function HomePage() {
           <div
             id="song-requests"
             data-scroll-reveal
-            className="ww-request-path scroll-mt-24"
+            className="mt-12 scroll-mt-24 border-t border-hairline pt-8"
           >
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
               <div>
-                <h3 className="ww-display ww-text-1 text-xl mb-2">
+                <h3 className={cn(heading({ size: "feature" }), "mb-2")}>
                   How a song request works
                 </h3>
-                <p className="ww-text-2 text-base leading-relaxed">
+                <p className="text-txt-2 text-base leading-relaxed">
                   From a chat message to the Music app on your Mac, in three
                   steps.
                 </p>
               </div>
               <Link
                 href="/docs/settings#song-requests"
-                className="ww-text-brand inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold"
+                className={cn(textLink({ arrow: true }), "shrink-0")}
               >
                 Set up song requests
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -329,22 +306,19 @@ export default async function HomePage() {
                   className="flex flex-col items-start text-left"
                 >
                   <div className="flex items-center gap-3 mb-2">
-                    <span
-                      className="ww-kicker-num ww-mono text-xs font-semibold"
-                      aria-hidden="true"
-                    >
+                    <KickerNumber className="font-mono text-xs font-semibold" aria-hidden="true">
                       {i + 1}
-                    </span>
-                    <h4 className="ww-text-1 text-base font-semibold">
+                    </KickerNumber>
+                    <h4 className="text-txt-1 text-base font-semibold">
                       {title}
                     </h4>
                   </div>
-                  <p className="ww-text-2 text-base leading-relaxed flex-1">
+                  <p className="text-txt-2 text-base leading-relaxed flex-1">
                     {body}
                   </p>
                   <Link
                     href={href}
-                    className="ww-text-brand mt-4 inline-flex items-center gap-1.5 text-sm font-semibold"
+                    className={cn(textLink({ arrow: true }), "mt-4")}
                   >
                     {cta}
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -358,70 +332,47 @@ export default async function HomePage() {
 
       <section
         id="overlay"
-        className="ww-bg-base px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
+        className="bg-page px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
       >
         <div className="mx-auto max-w-6xl grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
           <div data-scroll-reveal className="text-center md:text-left">
             <Kicker index="02">Stream overlay</Kicker>
-            <h2 className="ww-display ww-text-1 text-4xl sm:text-5xl mt-5">
+            <h2 className={cn(heading(), "mt-5")}>
               Your music. On the scene.
             </h2>
-            <p className="ww-text-2 text-lg mt-5 leading-relaxed">
+            <p className="text-txt-2 text-lg mt-5 leading-relaxed">
               Add one browser source to OBS. Pick a theme and layout in the preview,
               then make it yours in WolfWave.
             </p>
             <Link
               href="/docs/obs-overlay"
-              className="ww-text-brand mt-6 inline-flex items-center gap-1.5 text-sm font-semibold"
+              className={cn(textLink({ arrow: true }), "mt-6")}
             >
               Set up the overlay
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
 
-          <figure data-scroll-reveal className="mx-auto w-full" style={{ maxWidth: 560 }}>
+          <figure data-scroll-reveal className="mx-auto w-full max-w-140">
             <div
-              className="overflow-hidden"
-              style={{
-                border: "1px solid var(--hairline)",
-                borderRadius: "var(--ww-radius-window)",
-                boxShadow: "0 8px 24px -16px rgba(0,0,0,0.18)",
-              }}
+              className="overflow-hidden rounded-ds-2xl border border-hairline shadow-[0_8px_24px_-16px_rgba(0,0,0,0.18)]"
               role="group"
               aria-label="WolfWave overlay rendered inside an OBS browser source"
             >
               <div
-                className="px-4 py-2.5 flex items-center gap-2 text-xs ww-mono ww-text-2"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  borderBottom: "1px solid var(--hairline)",
-                }}
+                className="flex items-center gap-2 border-b border-hairline bg-surface px-4 py-2.5 font-mono text-xs text-txt-2"
                 aria-hidden="true"
               >
-                <span
-                  className="w-2.5 h-2.5 rounded-full ww-window-dot"
-                  style={{ background: "#ff5f57" }}
-                />
-                <span
-                  className="w-2.5 h-2.5 rounded-full ww-window-dot"
-                  style={{ background: "#febc2e" }}
-                />
-                <span
-                  className="w-2.5 h-2.5 rounded-full ww-window-dot"
-                  style={{ background: "#28c840" }}
-                />
+                {trafficLights.map((color) => (
+                  <span
+                    key={color}
+                    className={cn("h-2.5 w-2.5 rounded-full dark:filter-[saturate(0.65)_brightness(0.9)]", color)}
+                  />
+                ))}
                 <span className="ml-2">localhost:8766/</span>
               </div>
-              <div
-                style={{
-                  // Stage backdrop. Neutral checkerboard to read as "browser source"
-                  backgroundColor: "#0d0d0f",
-                  backgroundImage:
-                    "linear-gradient(45deg, rgba(255,255,255,0.025) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.025) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.025) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.025) 75%)",
-                  backgroundSize: "16px 16px",
-                  backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
-                }}
-              >
+              {/* Stage backdrop. Neutral checkerboard to read as "browser source" */}
+              <div className="bg-[#0d0d0f] bg-[linear-gradient(45deg,rgba(255,255,255,0.025)_25%,transparent_25%),linear-gradient(-45deg,rgba(255,255,255,0.025)_25%,transparent_25%),linear-gradient(45deg,transparent_75%,rgba(255,255,255,0.025)_75%),linear-gradient(-45deg,transparent_75%,rgba(255,255,255,0.025)_75%)] bg-size-[16px_16px] bg-position-[0_0,0_8px,8px_-8px,-8px_0]">
                 <OBSOverlayWidget />
               </div>
             </div>
@@ -432,7 +383,7 @@ export default async function HomePage() {
 
       <section
         id="faq"
-        className="ww-bg-surface px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
+        className="bg-surface px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20"
       >
         <div className="mx-auto max-w-3xl">
           <CenterHead
@@ -448,9 +399,9 @@ export default async function HomePage() {
             ))}
           </div>
 
-          <p className="mt-10 text-center text-sm ww-text-2">
+          <p className="mt-10 text-center text-sm text-txt-2">
             More questions?{" "}
-            <Link href="/docs/faq" className="ww-text-brand font-semibold">
+            <Link href="/docs/faq" className={textLink()}>
               Read the full FAQ
             </Link>{" "}
             or{" "}
@@ -458,7 +409,7 @@ export default async function HomePage() {
               href={DISCORD_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="ww-text-brand font-semibold"
+              className={textLink()}
             >
               ask in Discord
             </a>
@@ -467,37 +418,31 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="cta" className="ww-bg-base px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20">
+      <section id="cta" className="bg-page px-[10%] md:px-6 py-12 sm:py-16 scroll-mt-20">
         <div data-scroll-reveal className="mx-auto max-w-4xl text-center">
-          <h2 className="ww-display ww-text-1 text-5xl sm:text-6xl lg:text-7xl">
+          <h2 className={heading()}>
             Press play.
             <br />
-            <span className="ww-text-brand">We&apos;ll handle the rest.</span>
+            <span className="text-brand-600">We&apos;ll handle the rest.</span>
           </h2>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a
-              href={downloadUrl}
-              className="ww-btn ww-btn-primary w-full sm:w-auto ww-cta-desktop"
-            >
+            <ButtonAnchor href={downloadUrl} className="w-full sm:w-auto phone:hidden">
               <Download className="w-4 h-4" aria-hidden="true" />
               Download for Mac
-            </a>
+            </ButtonAnchor>
             <SendToMac
               url={downloadPageUrl}
-              className="ww-btn ww-btn-primary w-full sm:w-auto ww-cta-phone"
+              className="w-full sm:w-auto"
             />
-            <Link
-              href="/docs"
-              className="ww-btn ww-btn-secondary w-full sm:w-auto"
-            >
+            <ButtonLink href="/docs" variant="secondary" className="w-full sm:w-auto">
               Read the docs
               <ArrowRight className="w-4 h-4" />
-            </Link>
+            </ButtonLink>
           </div>
-          <p className="mt-5 text-sm ww-text-2">
+          <p className="mt-5 text-sm text-txt-2">
             Free forever · macOS 26+ · Apple Silicon · Apple Music
           </p>
-          <p className="mt-2 text-sm ww-text-2 ww-phone-only">
+          <p className="mt-2 hidden text-sm text-txt-2 phone:block">
             WolfWave installs on a Mac. Send yourself the link.
           </p>
         </div>
