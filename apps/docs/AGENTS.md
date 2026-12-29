@@ -119,3 +119,11 @@ keywords:
 2. `bun run --filter docs test`. Runs the SEO guard (`apps/docs/lib/seo.test.ts`) over the built `out/`: one `<h1>`, a unique title of at most 65 characters naming WolfWave once, a unique 50-160 character description, a canonical equal to the page's own trailing-slash URL, full OG/Twitter tags with a 1200x630 image, valid JSON-LD of the right types, a noindex 404, and a sitemap listing exactly the indexable pages. The CI `docs` job runs it after the build.
 3. Eyeball the PNGs locally (`bun run dev --filter docs`): `/opengraph-image.png`, `/twitter-image.png`, and a page card such as `/og/docs/installation/image.png`.
 4. After deploy, re-scrape with opengraph.xyz, the Facebook Sharing Debugger, the X Card Validator, and the LinkedIn Post Inspector. Social platforms cache cards hard, so a rebuild alone will not refresh what people already saw.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

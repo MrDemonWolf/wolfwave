@@ -23,7 +23,7 @@
     },
     "build": {
       "dependsOn": ["^build", "//#tokens", "widget#build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**", ".source/**", "out/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**", "out/**"]
     },
     "widget#build": {
       "dependsOn": ["//#tokens"],

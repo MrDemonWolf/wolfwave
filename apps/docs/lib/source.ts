@@ -1,7 +1,36 @@
-import { docs } from 'fumadocs-mdx:collections/server';
+import { defineDocs } from 'fumadocs-mdx/macro';
 import { type InferPageType, loader } from 'fumadocs-core/source';
+import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
+import { z } from 'zod';
 import { docsTreePlugin } from './docs-tree';
 import { absoluteUrl, docsPageUrl } from './site';
+
+// Adds the SEO / Open Graph fields read by `app/og/docs/[...slug]/route.tsx`
+// and page metadata; all optional so existing pages stay valid.
+const extendedFrontmatter = pageSchema.extend({
+  keywords: z.array(z.string()).optional(),
+  ogChips: z.array(z.string()).optional(),
+  ogEyebrow: z.string().optional(),
+  ogTitle: z.string().optional(),
+  ogDescription: z.string().optional(),
+  // `<title>` override for search results when the sidebar/visible title is
+  // too short to say what the page is for ("Install"). Not shown on the page.
+  metaTitle: z.string().optional(),
+});
+
+// Compiled by the bundler plugin (`createMDX` in next.config.mjs), so the options
+// must stay inline literals. MDX plugins are in source.config.ts.
+const docs = defineDocs({
+  dir: 'content/docs',
+  docs: {
+    // Every page is prerendered, so load bodies up front instead of per page.
+    async: false,
+    schema: extendedFrontmatter,
+  },
+  meta: {
+    schema: metaSchema,
+  },
+});
 
 // See https://fumadocs.dev/docs/headless/source-api for more info
 export const source = loader({
