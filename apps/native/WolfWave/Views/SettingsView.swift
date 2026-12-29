@@ -707,29 +707,6 @@ struct SettingsView: View {
 /// Chrome and the initial sidebar width are configured; `styleMask` is left to SwiftUI,
 /// so SwiftUI retains ownership of the window's native behavior.
 struct SettingsWindowConfigurator: NSViewRepresentable {
-    /// A user explicitly opened Settings, so it belongs above other apps' windows.
-    ///
-    /// Raising it once is not enough in menu-only mode: macOS hands focus back to
-    /// the previous app as the status menu closes, and that can land after the
-    /// raise and leave Settings behind. Raise it again while that settles.
-    static func bringToFront(_ window: NSWindow) {
-        if window.isMiniaturized { window.deminiaturize(nil) }
-        raise(window)
-        Task {
-            for _ in 0..<5 {
-                try? await Task.sleep(for: .milliseconds(200))
-                // Not visible means still opening, closed, or minimized: leave it alone.
-                if window.isVisible, !NSApp.isActive { raise(window) }
-            }
-        }
-    }
-
-    private static func raise(_ window: NSWindow) {
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
-    }
-
     /// Includes ordered-out and minimized Settings without matching another window.
     static func settingsWindow(in windows: [NSWindow] = NSApp.windows) -> NSWindow? {
         windows.first { $0.identifier?.rawValue == WolfWaveApp.settingsWindowID }
@@ -811,7 +788,7 @@ struct SettingsWindowConfigurator: NSViewRepresentable {
             guard let window else { return }
             window.identifier = NSUserInterfaceItemIdentifier(WolfWaveApp.settingsWindowID)
             if SettingsNavigation.shared.consumeOpenRequest() {
-                SettingsWindowConfigurator.bringToFront(window)
+                AppDelegate.bringToFront(windowID: WolfWaveApp.settingsWindowID)
             }
             if window.titleVisibility != .visible { window.titleVisibility = .visible }
             if !window.titlebarAppearsTransparent { window.titlebarAppearsTransparent = true }
