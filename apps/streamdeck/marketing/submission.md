@@ -45,6 +45,9 @@ Packaging validates the manifest and referenced assets. It does not prove physic
 - [ ] Functional demo video for the review team. Elgato requires this for hardware or paid-service integrations; show WolfWave's Apple Music flow and the Stream Deck keys working.
 - [ ] Confirm live playback, pause, seek, reconnect, hidden-overlay timing, saved time mode, and hold confirmation on the target device. Capture screenshots with no tokens or private account information visible.
 - [ ] Confirm the packaged manifest and listing accurately state companion-app, macOS, architecture, software, and device requirements.
+- [ ] Declare AI use truthfully. Elgato's [product guidelines](https://docs.elgato.com/guidelines/products) require AI use to be declared and don't accept products made entirely with AI. Owner's statement to write.
+- [ ] Decide on the version. The manifest says `1.0.0.0`, but the copy inside WolfWave carries WolfWave's version plus the commit count (for example `2.2.1.919`). Submit a Marketplace version that lines up with those, so nobody moves between the two and sees an older number.
+- [ ] Mention the quick install in the review notes: WolfWave has its own **Install Plugin** and **Connect** buttons in Settings → Stream Deck, so the Marketplace is a second way to get the plugin, not the only one.
 - [ ] Verify Maker organization access and signed Maker Agreement; account state has not been checked by this draft.
 
 Use owned or licensed media and actual product captures. Marketplace media must be English, legible, and accurate. Review the finished description against the 250–1,500 character limit before uploading.

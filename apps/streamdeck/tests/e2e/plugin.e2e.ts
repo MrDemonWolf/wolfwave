@@ -42,6 +42,30 @@ describe("first run", () => {
     }
   });
 
+  test("WolfWave's Connect link connects and saves without a paste", OPTIONS, async () => {
+    const app = await WolfWaveServer.start();
+    const deck = await StreamDeckHost.launch(pluginDir);
+    try {
+      deck.show("queuehold");
+      await deck.face("queuehold", "Offline");
+      deck.openLink(`/connect?streamdeck=hidden#token=${TOKEN}&port=${app.port}`);
+      await until("the settings to be saved", () => deck.savedSettings.token === TOKEN && deck.savedSettings.port === app.port);
+      await until("the connection", () => app.offered.length === 1);
+      app.broadcast("queue_state", { count: 3, pending: 0, held: false, audience: "everyone" });
+      await deck.face("queuehold", "HOLD", "3");
+
+      // A stray link must not knock a live deck offline.
+      deck.openLink(`/connect#token=${"b".repeat(64)}&port=1`);
+      await sleep(300);
+      assert.equal(deck.savedSettings.token, TOKEN);
+      app.broadcast("queue_state", { count: 5, pending: 0, held: false, audience: "everyone" });
+      await deck.face("queuehold", "HOLD", "5");
+    } finally {
+      await deck.quit();
+      await app.stop();
+    }
+  });
+
   test("a refused token is reported to the settings panel", OPTIONS, async () => {
     const refusing = await refusingServer();
     const deck = await StreamDeckHost.launch(pluginDir, { token: TOKEN, port: refusing.port });

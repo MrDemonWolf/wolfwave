@@ -205,6 +205,7 @@ The plugin is a separate bun workspace at `apps/streamdeck/`.
 | `src/wolfwave/protocol.ts` | Wire layer: action tokens, command envelope, frame decoding, token subprotocol. Mirrors `StreamDeckCommand.swift` |
 | `src/wolfwave/state.ts` | Pure reducer from frames to key state. An unchanged state returns the same object, so keys don't repaint every second |
 | `src/wolfwave/client.ts` | The one shared socket: capped reconnect back-off, ack matching, and telling a refused token from a missing WolfWave |
+| `src/deep-link.ts` | Reads the link WolfWave's **Connect** button opens: `streamdeck://plugins/message/com.mrdemonwolf.wolfwave/connect#token=…&port=…`. Ignored while connected |
 | `src/connection-status.ts` | Pure mapping from client state to the message the Property Inspector shows |
 | `src/actions/base.ts` | Shared key behavior: subscribe on appear, send on press, hold-to-confirm, and the Offline, Token?, and Update states |
 | `src/actions/index.ts` | One class per key, in manifest order |
@@ -214,6 +215,7 @@ The plugin is a separate bun workspace at `apps/streamdeck/`.
 | `src/clock.ts` | The one place the plugin reads the time, so hold-to-confirm tests don't have to sleep |
 | `build.ts` | Bundles `src/plugin.ts` for Node (Stream Deck doesn't run plugins under Bun) into `bin/plugin.js` |
 | `com.mrdemonwolf.wolfwave.sdPlugin/` | The bundle Stream Deck loads: `manifest.json`, the `ui/` Property Inspector, and committed `imgs/`. `bin/` is build output and isn't committed |
+| `scripts/pack-for-app.ts` | Packs the plugin into the WolfWave app for **Install Plugin** (`make streamdeck-plugin`) |
 | `scripts/generate-icons.ts` | Bakes the manifest images and `marketing/app-icon.png` from `keyart.ts`. CI fails on drift |
 | `tests/` | `bun test`: protocol contract, reducer, client, key rendering, manifest, Property Inspector, key art, artwork, and marquee |
 

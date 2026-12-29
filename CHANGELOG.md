@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 > The next release. These changes ship on the [Nightly channel](https://wolfwave.mrdemonwolf.dev/docs/nightly) off `main` until 2.2.1 is tagged for stable, when this heading gets its date.
 
+### Added
+
+- **Stream Deck sets up in two clicks.** The plugin now comes with WolfWave. In Settings → Stream Deck, click **Install Plugin**, then **Connect**: no repo to build and no token to paste. The card shows **Connected** when your deck is live.
+
 ### Fixed
 
 - **Switching from Nightly back to Stable explains itself.** Software Update no longer says "Up to date" when you pick Stable on a nightly build. It says you'll move over with the next stable release and has a **Download Stable** button to switch right away.
@@ -20,6 +24,7 @@ All notable changes to this project will be documented in this file.
 ### Developer
 
 - **Stream Deck end-to-end tests.** `bun run --filter streamdeck test:e2e` runs the built plugin under Node between a stand-in Stream Deck app and a stand-in WolfWave, and CI runs it on every plugin change.
+- **The Stream Deck plugin ships in the app.** `make streamdeck-plugin` packs it into `Resources/` before every build, `codesign-app.sh` fails without it, and Nightly now builds when only the plugin changed.
 
 ## [2.2.0] - 2026-12-12
 

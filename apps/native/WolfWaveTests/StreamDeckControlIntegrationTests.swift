@@ -181,6 +181,37 @@ final class StreamDeckControlIntegrationTests: XCTestCase, @unchecked Sendable {
         )
     }
 
+    /// The setup card shows Connected from this count, so an overlay must never
+    /// be mistaken for a Stream Deck, and a closed socket must clear it.
+    func testControlConnectionCountFollowsOnlyControlClients() async throws {
+        let (service, port) = try await startServer()
+        defer { Task { await service.setEnabled(false) } }
+
+        let (overlaySession, overlay) = try connect(port: port, role: .overlay, token: Self.overlayToken)
+        defer { close(overlaySession, overlay) }
+        overlay.resume()
+        try await waitUntil("the overlay to connect") { service.connectionCount == 1 }
+        XCTAssertEqual(service.controlConnectionCount, 0)
+
+        let (deckSession, deck) = try connect(port: port, role: .control, token: Self.controlToken)
+        deck.resume()
+        try await waitUntil("the Stream Deck to connect") { service.connectionCount == 2 }
+        XCTAssertEqual(service.controlConnectionCount, 1)
+
+        close(deckSession, deck)
+        try await waitUntil("the Stream Deck to leave") { service.connectionCount == 1 }
+        XCTAssertEqual(service.controlConnectionCount, 0)
+    }
+
+    /// Polls `condition` for up to five seconds.
+    private func waitUntil(_ what: String, _ condition: () -> Bool) async throws {
+        for _ in 0..<250 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTFail("Timed out waiting for \(what)")
+    }
+
     /// The read-only credential must not be able to drive the app.
     ///
     /// The overlay token is handed to an OBS browser source, which is the least

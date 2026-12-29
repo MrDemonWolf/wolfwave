@@ -38,6 +38,9 @@ extension AppConstants {
         /// is the developer-facing control API reference.
         static let streamDeckGuide = "\(docs)/docs/streamdeck"
 
+        /// Elgato's download page for the Stream Deck app.
+        static let streamDeckDownloads = "https://www.elgato.com/us/en/s/downloads"
+
         /// GitHub repository owner. Lookup: `GITHUB_REPO_OWNER` Info.plist key
         /// → env var → `"mrdemonwolf"`.
         static let repoOwner = infoPlistString(

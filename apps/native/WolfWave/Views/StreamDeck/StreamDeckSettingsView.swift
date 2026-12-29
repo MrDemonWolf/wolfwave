@@ -39,7 +39,7 @@ struct StreamDeckSettingsView: View {
     private var streamerMode = false
 
     /// The shared server's stored port, edited in Stream Widgets. Read here so
-    /// the setup steps name the port the plugin has to use.
+    /// Connect sends the port the plugin has to use.
     @AppStorage(AppConstants.UserDefaults.websocketServerPort)
     private var storedWebSocketPort: Int = Int(AppConstants.WebSocketServer.defaultPort)
 
@@ -64,8 +64,9 @@ struct StreamDeckSettingsView: View {
     @State private var serverState: WebSocketServerService.ServerState =
         AppDelegate.shared?.websocketServer?.state ?? .stopped
 
-    /// Shorthand for the standard settings card inset.
-    private let cardPadding = AppConstants.SettingsUI.cardPadding
+    /// Connected Stream Deck plugins, read from the service whenever it posts a
+    /// state change.
+    @State private var controlConnections = AppDelegate.shared?.websocketServer?.controlConnectionCount ?? 0
 
     // MARK: - Body
 
@@ -76,10 +77,10 @@ struct StreamDeckSettingsView: View {
 
             controlCard
                 .deepLinkSection("control")
-            tokenCard
-                .deepLinkSection("token")
             setupCard
                 .deepLinkSection("setup")
+            tokenCard
+                .deepLinkSection("token")
         }
         .task {
             guard currentControlToken.isEmpty || currentOverlayToken.isEmpty else { return }
@@ -97,6 +98,7 @@ struct StreamDeckSettingsView: View {
             // Re-seed when the switch flips: the notification may have fired
             // while this pane was not on screen.
             serverState = AppDelegate.shared?.websocketServer?.state ?? .stopped
+            controlConnections = AppDelegate.shared?.websocketServer?.controlConnectionCount ?? 0
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -107,6 +109,7 @@ struct StreamDeckSettingsView: View {
                   let state = WebSocketServerService.ServerState(rawValue: rawValue) else { return }
             withMotionSafeAnimation(.easeInOut(duration: DSMotion.Duration.base), reduceMotion: reduceMotion) {
                 serverState = state
+                controlConnections = AppDelegate.shared?.websocketServer?.controlConnectionCount ?? 0
             }
         }
     }
@@ -204,7 +207,8 @@ struct StreamDeckSettingsView: View {
     /// The card used to stack an eyebrow, a paragraph, the field title, and a
     /// caption before the field: four levels of text for one value. The one
     /// line keeps the two things that matter: it's a password, and it isn't
-    /// the overlay token. The setup steps below cover where to paste it.
+    /// the overlay token. Connect sends it for you; this card is for pasting it
+    /// by hand or replacing it.
     ///
     /// `otherToken` hands the editor the overlay token so a pasted value that
     /// matches the overlay credential is refused.
@@ -213,7 +217,7 @@ struct StreamDeckSettingsView: View {
             WebSocketTokenEditorRow(
                 role: .control,
                 title: "Stream Deck Control Token",
-                subtitle: "A password for the Stream Deck plugin. Not your overlay token.",
+                subtitle: "A password for the Stream Deck plugin. Connect sends it for you. Not your overlay token.",
                 currentToken: $currentControlToken,
                 streamerMode: streamerMode,
                 otherToken: currentOverlayToken
@@ -230,71 +234,19 @@ struct StreamDeckSettingsView: View {
 
     // MARK: - Setup Card
 
-    /// Numbered install steps, a mobile-app hint, and the setup guide link.
+    /// Install, connect, add a key.
     private var setupCard: some View {
-        VStack(alignment: .leading, spacing: DSSpace.s3) {
-            CardEyebrowHeader("Setting it up", systemImage: "list.number")
-
-            VStack(alignment: .leading, spacing: DSSpace.s2) {
-                ForEach(Array(setupSteps.enumerated()), id: \.offset) { index, step in
-                    HStack(alignment: .firstTextBaseline, spacing: DSSpace.s2) {
-                        Text(verbatim: "\(index + 1).")
-                            .font(.system(size: DSFont.Size.sm, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(
-                                width: DSDimension.Settings.stepNumberGutter,
-                                alignment: .trailing
-                            )
-                        Text(step)
-                            .fieldSubtitle()
-                    }
-                    // Combined so VoiceOver announces "1. Build the plugin…" as
-                    // one item instead of reading the numeral on its own.
-                    .accessibilityElement(children: .combine)
-                }
-            }
-
-            HintRow(
-                "No Stream Deck hardware? The Stream Deck mobile app gives you six keys for free.",
-                systemImage: "iphone"
-            )
-
-            OpenInBrowserButton(
-                urlString: AppConstants.URLs.streamDeckGuide,
-                title: "Stream Deck Setup Guide",
-                accessibilityLabel: "Open the Stream Deck setup guide",
-                accessibilityIdentifier: "streamDeckDocsButton"
-            )
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(cardPadding)
-        .cardStyleUnpadded()
+        StreamDeckSetupCard(
+            controlToken: currentControlToken,
+            port: resolvedWebSocketPort,
+            isServerListening: websocketEnabled && serverState == .listening,
+            controlConnections: controlConnections
+        )
     }
 
     /// The port the shared server binds, resolved the same way the service
-    /// resolves it, so step 4 names the port the plugin must match.
+    /// resolves it, so Connect sends the port the plugin must dial.
     private var resolvedWebSocketPort: UInt16 {
         Preferences.resolvePort(storedWebSocketPort, default: AppConstants.WebSocketServer.defaultPort)
-    }
-
-    /// Kept together so the copy is reviewable in one place rather than
-    /// scattered through the view builder.
-    ///
-    /// Step 1 says "build it" rather than naming the Elgato Marketplace: the
-    /// plugin is not listed there yet, and this pane was the only place in the
-    /// product claiming otherwise. Step 4 names the port alone because the
-    /// plugin pins the host to loopback and exposes no field for it, and it
-    /// shows the live port so a changed one is never a guess.
-    private var setupSteps: [String] {
-        let port = resolvedWebSocketPort
-        let portStep = port == AppConstants.WebSocketServer.defaultPort
-            ? "Leave the port at \(port), the default."
-            : "Set the port to \(port), the port Stream Widgets uses now."
-        return [
-            "Build the plugin from the repo and double-click it to install. The guide below has the commands.",
-            "Drag a WolfWave key onto a page in the Stream Deck app.",
-            "Open the key's settings and paste the control token above.",
-            portStep
-        ]
     }
 }

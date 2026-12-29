@@ -9,6 +9,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { ACTION_CLASSES } from "./actions/index.js";
 import { connectionStatus } from "./connection-status.js";
+import { parseConnectLink } from "./deep-link.js";
 import { WolfWaveClient } from "./wolfwave/client.js";
 import { DEFAULT_PORT } from "./wolfwave/protocol.js";
 
@@ -89,6 +90,25 @@ streamDeck.settings.onDidReceiveGlobalSettings((ev) => {
   // Re-pasting the same token is a no-op for the client, so no state change
   // fires and the panel would be left showing format-only feedback. Answer
   // every save with the current verdict.
+  pushConnectionStatus();
+});
+
+/**
+ * WolfWave's Connect button. Saves the token and port the way the settings
+ * panel would, then dials. Ignored while connected; see `deep-link.ts`.
+ */
+streamDeck.system.onDidReceiveDeepLink(async (ev) => {
+  const request = parseConnectLink(ev.url);
+  if (!request || client.currentState.phase === "connected") return;
+  try {
+    const saved = await streamDeck.settings.getGlobalSettings();
+    await streamDeck.settings.setGlobalSettings({ ...saved, ...request });
+  } catch {
+    // Not saved, but still worth connecting for this session.
+  }
+  // Last on purpose: under the legacy settings behavior the read above also
+  // fires `onDidReceiveGlobalSettings` with the old values, which disconnects.
+  applySettings({ ...request });
   pushConnectionStatus();
 });
 

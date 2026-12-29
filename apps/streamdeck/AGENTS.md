@@ -3,8 +3,11 @@
 > Paths in backticks are relative to the repo root unless they are links. Shared rules (CI, docs sync, versioning, release) are in the root [`AGENTS.md`](../../AGENTS.md).
 
 **Stream Deck plugin**: `apps/streamdeck/` is the Elgato plugin consuming the
-app's control API. Unlike the widget, its bundle is **not** committed and is
-**not** shipped inside the app; it's distributed through Elgato. `src/wolfwave/`
+app's control API. Unlike the widget, its bundle is **not** committed. App builds
+pack it into the app's Resources (`scripts/pack-for-app.ts`, `make streamdeck-plugin`)
+for the Install Plugin button, so a change here ships in the next WolfWave build.
+The Connect link's shape is shared by `src/deep-link.ts` and
+`StreamDeckPluginSetup.connectURL`: change both together. `src/wolfwave/`
 is the TypeScript mirror of `Services/WebSocket/StreamDeckCommand.swift`: the
 action tokens are the Swift enum's raw values and `PROTOCOL_VERSION` must equal
 `StreamDeckControl.protocolVersion`. **Change one side, change the other**, and

@@ -51,11 +51,12 @@ else
 UI_SIGN = CODE_SIGN_IDENTITY="$(LOCAL_SIGN_ID)" CODE_SIGN_STYLE=Manual
 endif
 
-.PHONY: help build clean test test-verbose test-ui test-ci check-drift lint lint-baseline lint-crash-safety lint-headers lint-sync update-deps open-xcode ci prod-build prod-install notarize verify-notarize sponsor-config widget icons clean-dev
+.PHONY: help build clean test test-verbose test-ui test-ci check-drift lint lint-baseline lint-crash-safety lint-headers lint-sync update-deps open-xcode ci prod-build prod-install notarize verify-notarize sponsor-config streamdeck-plugin widget icons clean-dev
 
 help:
 	@echo "Available targets:"
 	@echo "  build          Debug build"
+	@echo "  streamdeck-plugin  Pack the Stream Deck plugin into the app's Resources"
 	@echo "  widget         Rebuild the OBS overlay widget (apps/widget -> Resources/widget.html)"
 	@echo "  icons          Regenerate the Debug app icon (AppIcon.icon -> AppIcon-Dev.icon)"
 	@echo "  clean          Clean build artifacts"
@@ -81,7 +82,7 @@ help:
 # ---------------------------------------------------------------------------
 # Development
 # ---------------------------------------------------------------------------
-build: sponsor-config
+build: sponsor-config streamdeck-plugin
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
 		-destination '$(DESTINATION)' -configuration Debug \
 		$(LOCAL_SIGN) \
@@ -91,6 +92,17 @@ build: sponsor-config
 # .github/FUNDING.yml. Idempotent; safe to run as a build prerequisite.
 sponsor-config:
 	@bash scripts/generate-sponsor-config.sh
+
+# Pack the Stream Deck plugin into Resources/WolfWave.streamDeckPlugin, which
+# Settings > Stream Deck > Install Plugin opens. Gitignored build output. Skipped
+# without Bun so an Xcode-only checkout still builds; that app hides the button,
+# and scripts/codesign-app.sh refuses to sign a Release build without the file.
+streamdeck-plugin:
+	@if command -v bun >/dev/null 2>&1 && [ -d node_modules ]; then \
+		bun run --filter streamdeck pack:app; \
+	else \
+		echo "⚠️  Skipping the Stream Deck plugin: run 'bun install' first to bundle it"; \
+	fi
 
 # Rebuild the OBS overlay widget (Tailwind + TypeScript -> single inlined
 # apps/native/WolfWave/Resources/widget.html). Run this after editing any
@@ -116,7 +128,7 @@ clean:
 clean-dev:
 	@bash scripts/clean-dev.sh
 
-test: sponsor-config
+test: sponsor-config streamdeck-plugin
 	@xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
 		-destination '$(DESTINATION)' -configuration Debug \
 		-derivedDataPath '$(TEST_DERIVED_DATA)' \
@@ -124,7 +136,7 @@ test: sponsor-config
 		$(LOCAL_SIGN) \
 		test 2>/dev/null | scripts/check-test-results.sh
 
-test-verbose: sponsor-config
+test-verbose: sponsor-config streamdeck-plugin
 	@xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
 		-destination '$(DESTINATION)' -configuration Debug \
 		-derivedDataPath '$(TEST_DERIVED_DATA)' \
@@ -139,7 +151,7 @@ test-verbose: sponsor-config
 # to) and its own DerivedData, same as the unit targets, so the signed Debug app
 # Xcode installs is left alone. The app isolates itself once launched: see
 # `UITestMode` for the storage and service seams the launch environment trips.
-test-ui: sponsor-config
+test-ui: sponsor-config streamdeck-plugin
 	@bash scripts/check-ui-test-preflight.sh
 	xcodebuild -project $(PROJECT) -scheme WolfWaveUITests \
 		-destination '$(DESTINATION)' -configuration Debug \
@@ -156,7 +168,7 @@ test-ui: sponsor-config
 # Serial testing is cheap insurance against the macos-26 runner's historical
 # malloc nano-zone abort of the xctest host (paired with MallocNanoZone=0 in
 # the workflows); that runner bug is fixed, but the guard stays.
-test-ci: sponsor-config
+test-ci: sponsor-config streamdeck-plugin
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
 		-destination '$(DESTINATION)' -configuration Debug \
 		-derivedDataPath '$(TEST_DERIVED_DATA)' \
@@ -223,7 +235,7 @@ ci: test-ci
 # ---------------------------------------------------------------------------
 # Release build + DMG
 # ---------------------------------------------------------------------------
-prod-build: sponsor-config
+prod-build: sponsor-config streamdeck-plugin
 	@echo "🔨 Building Release..."
 	@xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
 		-destination '$(PROD_DESTINATION)' ARCHS="$(PROD_ARCHS)" \

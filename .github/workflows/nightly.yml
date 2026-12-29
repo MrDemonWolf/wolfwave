@@ -88,7 +88,7 @@ jobs:
             should_build=false
           else
             changed="$(git diff --name-only "$last" "$HEAD_SHA" -- . \
-              ':!apps/docs' ':!apps/marketing' ':!apps/streamdeck' \
+              ':!apps/docs' ':!apps/marketing' ':!apps/streamdeck/tests' \
               ':!*.md' ':!*.mdx' ':!LICENSE' ':!.github/workflows/docs.yml' \
               ':!.github/workflows/update_sponsors.yml' \
               ':!.github/workflows/license-year.yml' \

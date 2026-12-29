@@ -52,9 +52,9 @@ reach the [stable release](https://github.com/MrDemonWolf/WolfWave/releases/late
   Audience, Announce Song, Show / Hide Overlay, Now Playing, and Track Time.
 - **Hold to confirm.** Hold Clear Queue or Block Requester for about a
   second and release. Switching profiles or disconnecting cancels the hold.
-- **Manual install for now.** The plugin is built from
-  `apps/streamdeck/`. Follow the [Stream Deck guide](https://wolfwave.mrdemonwolf.dev/docs/streamdeck/)
-  to install it and pair it with WolfWave.
+- **Two-click setup.** The plugin comes with WolfWave. Click Install
+  Plugin, then Connect, in Settings → Stream Deck. See the
+  [Stream Deck guide](https://wolfwave.mrdemonwolf.dev/docs/streamdeck/).
 
 ### On Your Mac
 

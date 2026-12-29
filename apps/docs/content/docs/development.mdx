@@ -39,7 +39,7 @@ Shipping a build? Production builds, notarization, CI, and releases are on [Rele
 - **Xcode 26+**, with Command Line Tools (`xcode-select --install`).
 - **Docker Desktop**, only for `make lint`, `make lint-baseline`, and `make lint-crash-safety` (they run a SwiftLint image pinned in the `Makefile`).
 - **Node**, only for `make lint-headers` and `make lint-sync`. CI pins its Node version in `test.yml`.
-- **bun**, only if you touch the docs site, OBS widget, Stream Deck plugin, or design tokens, or run `make widget`, `make icons`, or `make check-drift`.
+- **bun**, only if you touch the docs site, OBS widget, Stream Deck plugin, or design tokens, or run `make widget`, `make icons`, or `make check-drift`. Without it the app still builds, but **Install Plugin** is hidden.
   - Install exactly the version in the root `package.json` `packageManager` field.
   - Other bun releases minify the widget differently, so CI's drift check fails.
 

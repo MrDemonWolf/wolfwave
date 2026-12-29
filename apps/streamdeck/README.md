@@ -45,6 +45,10 @@ bun run --filter streamdeck icons
 bun run --filter streamdeck pack
 ```
 
+```bash
+bun run --filter streamdeck pack:app
+```
+
 `build` bundles `src/plugin.ts` into `com.mrdemonwolf.wolfwave.sdPlugin/bin/plugin.js`
 targeting Node, because Stream Deck runs `CodePath` under its own bundled Node
 rather than Bun. The output is gitignored — it is rebuilt, not committed.
@@ -55,6 +59,20 @@ Marketplace takes. It validates the manifest and every asset it references, so
 CI runs it as the shippability check. Note that it rewrites `manifest.json` in
 the Elgato CLI's own formatting; that formatting is what is committed, so a pack
 run leaves the tree clean.
+
+`pack:app` (also `make streamdeck-plugin`) packs a staged copy into
+`apps/native/WolfWave/Resources/WolfWave.streamDeckPlugin`, the file WolfWave's
+Install Plugin button opens. Its version is WolfWave's version plus the commit
+count, so each app update carries a newer plugin. The file is gitignored; app
+builds make it, and release signing fails without it.
+
+## Connect link
+
+WolfWave's Connect button opens
+`streamdeck://plugins/message/com.mrdemonwolf.wolfwave/connect?streamdeck=hidden#token=<token>&port=<port>`.
+`src/deep-link.ts` parses it and `plugin.ts` saves both as global settings, the
+same place the settings panel writes. Any app can open such a link, so the plugin
+ignores it while it is already connected.
 
 ## Icons
 

@@ -102,8 +102,8 @@ apps/widget/dist/
 ############################################################
 # Stream Deck plugin (bundled output + packaged plugin)
 ############################################################
-# Unlike the OBS widget, this bundle is not shipped inside the app, so there is
-# no reason to commit it — it is rebuilt from src/ and packaged for Elgato.
+# Unlike the OBS widget, this bundle is not committed: it is rebuilt from src/,
+# packed into the app's Resources for Install Plugin, and packaged for Elgato.
 # Icons under the bundle's imgs/ ARE committed: they are inputs, regenerated
 # only when the brand mark or the glyph table changes (`bun run --filter
 # streamdeck icons`).
@@ -111,6 +111,8 @@ apps/streamdeck/com.mrdemonwolf.wolfwave.sdPlugin/bin/
 apps/streamdeck/*.streamDeckPlugin
 apps/streamdeck/dist/
 apps/streamdeck/logs/
+apps/native/WolfWave/Resources/WolfWave.streamDeckPlugin
+apps/native/WolfWave/Resources/WolfWave.streamDeckPlugin.tmp
 
 ############################################################
 # Docs (Next.js / Fumadocs)
