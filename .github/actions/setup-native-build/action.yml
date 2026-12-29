@@ -47,6 +47,12 @@ runs:
       shell: bash
       run: bun turbo run build --filter=widget
 
+    # Settings > Stream Deck > Install Plugin opens this file. Gitignored, so
+    # every app build has to pack it first.
+    - name: Pack the Stream Deck plugin into the app
+      shell: bash
+      run: bun run --filter streamdeck pack:app
+
     - name: Create Config.xcconfig
       shell: bash
       env:

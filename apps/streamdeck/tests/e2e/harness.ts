@@ -123,6 +123,16 @@ export class StreamDeckHost {
     this.emit({ event: "didReceiveGlobalSettings", payload: { settings } });
   }
 
+  /** A `streamdeck://plugins/message/<UUID>` link, minus that prefix. */
+  openLink(url: string): void {
+    this.emit({ event: "didReceiveDeepLink", payload: { url } });
+  }
+
+  /** The settings the plugin last saved. */
+  get savedSettings(): Json {
+    return this.settings;
+  }
+
   /** Waits for a key's current image to contain every one of `texts`. */
   async face(action: string, ...texts: string[]): Promise<string> {
     return until(
@@ -172,6 +182,7 @@ export class StreamDeckHost {
 
   private receive(message: Json): void {
     this.sent.push(message);
+    if (message.event === "setGlobalSettings") this.settings = message.payload as Json;
     if (message.event === "getGlobalSettings") {
       this.emit({ event: "didReceiveGlobalSettings", id: message.id, payload: { settings: this.settings } });
     }

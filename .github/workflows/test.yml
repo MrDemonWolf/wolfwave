@@ -89,6 +89,9 @@ jobs:
             native:
               - 'apps/native/**'
               - 'apps/widget/**'
+              # The packed plugin ships inside the app.
+              - 'apps/streamdeck/scripts/pack-for-app.ts'
+              - 'apps/streamdeck/build.ts'
               - 'design-system/tokens.json'
               - 'design-system/scripts/generate.ts'
               - '.github/FUNDING.yml'

@@ -136,6 +136,13 @@ if [ "$moves" != "$expected_moves" ]; then
   exit 1
 fi
 
+# Settings > Stream Deck > Install Plugin opens this file. It is gitignored
+# build output, so a workflow that skipped packing it would ship a dead step.
+if [ ! -s "$app_path/Contents/Resources/WolfWave.streamDeckPlugin" ]; then
+  echo "::error::Release bundle is missing Contents/Resources/WolfWave.streamDeckPlugin (run 'make streamdeck-plugin')" >&2
+  exit 1
+fi
+
 # Deliberately NOT checked: keychain-access-groups still holds the literal
 # "$(AppIdentifierPrefix)com.mrdemonwolf.wolfwave" because this script signs
 # with the raw entitlements file. The owner is leaving that entitlement as is

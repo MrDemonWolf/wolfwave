@@ -21,11 +21,7 @@ keywords:
 **TL;DR:** The WolfWave Stream Deck plugin puts playback, your song-request queue, and your overlay on physical keys. Keys show live state, like what's playing and how many requests are waiting. This page is for streamers. Building your own controller? See the [Stream Deck Control API](/docs/stream-deck).
 
 <Callout type="info">
-  This page covers WolfWave 2.2.0 and the plugin built from the same repo. On 2.1.x, update first: the Stream Deck settings pane, six of the keys, and protocol v3 are new in 2.2.0.
-</Callout>
-
-<Callout type="warn">
-  The plugin isn't on the Elgato Marketplace yet. For now you install it from the WolfWave repo.
+  **Install Plugin** and **Connect** are new in WolfWave 2.2.1, out now on [Nightly](/docs/nightly). On 2.2.0, [build the plugin yourself](#build-it-yourself). On 2.1.x, update first: the keys need protocol v3.
 </Callout>
 
 ## The keys
@@ -71,7 +67,16 @@ How to read them:
 
 ## Install the plugin
 
-You need WolfWave, the Elgato Stream Deck app 6.5 or later, [Bun](https://bun.sh), and a copy of the WolfWave repo. No Stream Deck hardware? The Stream Deck mobile app gives you six keys for free.
+The plugin comes inside WolfWave, so the two always match. You need the free [Stream Deck app](https://www.elgato.com/us/en/s/downloads) 6.5 or later. No Stream Deck hardware? The Stream Deck mobile app gives you six keys for free.
+
+1. In WolfWave, open **Settings → Stream Deck**.
+2. Click **Install Plugin**. The Stream Deck app opens and asks you to confirm.
+
+After a WolfWave update, click **Install Plugin** again to get the newest keys.
+
+### Build it yourself
+
+For WolfWave 2.2.0, or a WolfWave you built without Bun. You need [Bun](https://bun.sh) and a copy of the WolfWave repo.
 
 1. In the repo, install the dependencies:
 
@@ -85,10 +90,7 @@ You need WolfWave, the Elgato Stream Deck app 6.5 or later, [Bun](https://bun.sh
    bun run --filter streamdeck pack
    ```
 
-3. Double-click `apps/streamdeck/dist/com.mrdemonwolf.wolfwave.streamDeckPlugin`.
-4. The Stream Deck app installs it and asks you to confirm.
-
-To update the plugin later, update your copy of the repo and run steps 1 to 4 again.
+3. Double-click `apps/streamdeck/dist/com.mrdemonwolf.wolfwave.streamDeckPlugin`, then confirm in the Stream Deck app.
 
 Working on the plugin itself? Run `bun run --filter streamdeck build` (or `dev` to rebuild on every save), copy (or symlink) `apps/streamdeck/com.mrdemonwolf.wolfwave.sdPlugin` into `~/Library/Application Support/com.elgato.StreamDeck/Plugins/`, then restart the Stream Deck app. Tests, icons, and a source map are on the [Control API](/docs/stream-deck#plugin-source-map) page.
 
@@ -97,17 +99,22 @@ Working on the plugin itself? Run `bun run --filter streamdeck build` (or `dev` 
 You do this once. Every WolfWave key shares the same connection.
 
 1. In WolfWave, open **Settings → Stream Widgets** and turn on **Enable Stream Widgets**. Stream Deck and your overlay share that connection.
-2. Open **Settings → Stream Deck**.
-3. Check **Allow Stream Deck commands** is on. It's on by default.
-4. Click **Copy** on the **Stream Deck Control Token**.
-5. In the Stream Deck app, drag any WolfWave key onto a page and open its settings.
-6. Paste the token into **Control token**.
-7. Leave **Port** alone unless you changed the WebSocket port in WolfWave. The default is `8765`.
+2. Open **Settings → Stream Deck** and click **Connect**. WolfWave sends the token and port to the plugin.
+3. When the button turns into **Connected**, drag any WolfWave key onto a page in the Stream Deck app.
+
+**Says the plugin didn't connect?** Check that the plugin is installed and the Stream Deck app is open, then click **Connect** again.
+
+### Paste the token instead
+
+1. In **Settings → Stream Deck**, click **Copy** on the **Stream Deck Control Token**.
+2. In the Stream Deck app, open any WolfWave key's settings and paste it into **Control token**.
+3. Leave **Port** alone unless you changed the WebSocket port in WolfWave. The default is `8765`.
 
 Check the status chip at the top of **Settings → Stream Deck**. **Ready** means keys can connect. Anything else names what to fix: **Server off**, **Server error**, **Starting**, or **Commands off**.
 
 Good to know:
 
+- **Made a new token?** Click **Connect** again to send it.
 - **Treat the token like a password.** Anything holding it can drive WolfWave from this Mac.
 - **The overlay token won't work here.** It's read-only and can't run commands.
 - **Streamer Mode blocks copying the token.** Turn [Streamer Mode](/docs/streamer-mode) off for a moment, copy it, then turn it back on.
@@ -121,9 +128,9 @@ Good to know:
 
 | Key shows | What it means | Fix |
 |---|---|---|
-| **Offline** (grey broken link) | WolfWave isn't running, Stream Widgets is off, you haven't pasted a token yet, WolfWave rejected the token (the settings panel says "WolfWave rejected this token"), or the port is wrong (the panel says "Something other than WolfWave answered on port…"). | Start WolfWave, turn on Stream Widgets, or paste (or re-copy) the **Stream Deck Control Token**. For a wrong port, use the port shown in **Settings → Stream Deck**. The plugin keeps retrying. |
+| **Offline** (grey broken link) | WolfWave isn't running, Stream Widgets is off, you haven't connected the plugin yet, WolfWave rejected the token (the settings panel says "WolfWave rejected this token"), or the port is wrong (the panel says "Something other than WolfWave answered on port…"). | Start WolfWave, turn on Stream Widgets, then click **Connect** in **Settings → Stream Deck**. If you paste by hand and the port is wrong, use the port shown in **Settings → Stream Deck**. The plugin keeps retrying. |
 | **Token?** (amber key) | The token you pasted isn't exactly 64 hex characters (`0`–`9`, `a`–`f`, any case). | Re-copy the **Stream Deck Control Token** from **Settings → Stream Deck**. |
-| **Update** (amber arrow) | WolfWave and the plugin speak different protocol versions (this guide covers v3). Either side can be older. Keys look normal until you press one. Then every key switches to **Update**. | Update both so they match. To update the plugin, [install it again](#install-the-plugin) from the same version of the repo. |
+| **Update** (amber arrow) | WolfWave and the plugin speak different protocol versions (this guide covers v3). Either side can be older. Keys look normal until you press one. Then every key switches to **Update**. | Update both so they match. To update the plugin, click [**Install Plugin**](#install-the-plugin) again. |
 
 - A **checkmark** flash means the press worked.
 - An **alert** flash means it didn't, for example Approve Next with nothing waiting.

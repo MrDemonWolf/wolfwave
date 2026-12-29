@@ -97,7 +97,7 @@ How `test.yml` behaves:
 - A change to `StreamDeckCommand.swift`, `AppConstants.swift`, or `WebSocketAuthToken.swift` re-runs the Stream Deck job, so a protocol mismatch fails the PR.
 
 Dependabot is not a workflow. `.github/dependabot.yml` opens grouped weekly PRs for GitHub Actions, SwiftPM, and bun.
-CI, Release, and Nightly share one build setup, `.github/actions/setup-native-build` (bun, the generated widget and tokens, a generated `Config.xcconfig`, SponsorConfig, and the SwiftPM cache), and one test command, `make test-ci`.
+CI, Release, and Nightly share one build setup, `.github/actions/setup-native-build` (bun, the generated widget and tokens, the packed Stream Deck plugin, a generated `Config.xcconfig`, SponsorConfig, and the SwiftPM cache), and one test command, `make test-ci`.
 
 ### Required GitHub secrets
 

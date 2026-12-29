@@ -91,6 +91,9 @@ actor WebSocketServerService {
     nonisolated(unsafe) private var _stateSnapshot: ServerState = .stopped
     /// Mirror of `connections.count`; guarded by `snapshotLock`.
     nonisolated(unsafe) private var _connectionCountSnapshot: Int = 0
+    /// Mirror of the control-role entries in `connectionRoles`; guarded by
+    /// `snapshotLock`.
+    nonisolated(unsafe) private var _controlConnectionCountSnapshot: Int = 0
     /// Mirror of `isOverlayVisible`; guarded by `snapshotLock`.
     nonisolated(unsafe) private var _overlayVisibleSnapshot = true
     /// Whether the widget HTTP server gave up binding its port; guarded by
@@ -105,6 +108,12 @@ actor WebSocketServerService {
     /// Latest connected-client count, safe to read synchronously from any thread.
     nonisolated var connectionCount: Int {
         snapshotLock.withLock { _connectionCountSnapshot }
+    }
+
+    /// How many of those clients are Stream Deck plugins (control role), safe to
+    /// read synchronously from any thread. Changes post the same notification.
+    nonisolated var controlConnectionCount: Int {
+        snapshotLock.withLock { _controlConnectionCountSnapshot }
     }
 
     /// Whether playback cards are currently allowed to render. Stream Deck uses
@@ -130,9 +139,14 @@ actor WebSocketServerService {
         snapshotLock.withLock { _stateSnapshot = newState }
     }
 
-    /// Publishes the authenticated client count to the snapshot.
+    /// Publishes the authenticated client counts to the snapshot. Update
+    /// `connectionRoles` first; the control count is read from it.
     func writeConnectionCountSnapshot(_ count: Int) {
-        snapshotLock.withLock { _connectionCountSnapshot = count }
+        let controlCount = connectionRoles.values.count { $0 == .control }
+        snapshotLock.withLock {
+            _connectionCountSnapshot = count
+            _controlConnectionCountSnapshot = controlCount
+        }
     }
 
     /// Publishes overlay-card visibility to the snapshot.
