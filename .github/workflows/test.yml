@@ -362,6 +362,11 @@ jobs:
       - name: Test
         run: bun run --filter streamdeck test
 
+      # The built bundle under Node, between a stand-in Stream Deck app and a
+      # stand-in WolfWave.
+      - name: End-to-end test
+        run: bun run --filter streamdeck test:e2e
+
       # Packaging validates the manifest and every asset it points at, which is
       # the only automated check that the icons and the bundle are shippable.
       - name: Package

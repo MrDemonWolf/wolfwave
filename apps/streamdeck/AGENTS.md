@@ -18,7 +18,7 @@ input and both it and the Property Inspector have their own tests. The panel can
 only check a token's shape; whether WolfWave accepted it reaches the panel through
 `src/connection-status.ts` (pure, so it is testable apart from `plugin.ts`, which
 connects at import time). The `streamdeck`
-CI job runs `typecheck`, `bun test`, `pack`, and an icon-drift check on any change
+CI job runs `typecheck`, `bun test`, `test:e2e`, `pack`, and an icon-drift check on any change
 under `apps/streamdeck/`, so a protocol mismatch fails the PR. Icons are generated
 from the brand mark by `scripts/generate-icons.ts`; regenerate rather than hand-editing
 them, or the drift check fails. See `apps/native/docs/streamdeck-control-api.md`

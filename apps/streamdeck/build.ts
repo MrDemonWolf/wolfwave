@@ -12,18 +12,21 @@
 import { rm } from "node:fs/promises";
 
 const PLUGIN_DIR = "com.mrdemonwolf.wolfwave.sdPlugin";
-const OUT_DIR = `${PLUGIN_DIR}/bin`;
+/** `--out <dir>` redirects the bundle, so the E2E suite never touches a plugin folder Stream Deck is running. */
+const outFlag = process.argv.indexOf("--out");
+const OUT_DIR = outFlag === -1 ? `${PLUGIN_DIR}/bin` : process.argv[outFlag + 1];
+if (!OUT_DIR) throw new Error("streamdeck: --out needs a directory");
 
 const watch = process.argv.includes("--watch");
 
 async function build(): Promise<void> {
   // Clear stale output: a renamed entry point would otherwise leave the old
   // bundle behind and Stream Deck would happily keep running it.
-  await rm(OUT_DIR, { recursive: true, force: true });
+  await rm(OUT_DIR!, { recursive: true, force: true });
 
   const result = await Bun.build({
     entrypoints: ["src/plugin.ts"],
-    outdir: OUT_DIR,
+    outdir: OUT_DIR!,
     target: "node",
     format: "esm",
     naming: "[dir]/[name].js",

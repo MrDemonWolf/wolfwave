@@ -192,7 +192,7 @@ You should see an ack and hear the track skip. Leave it open to watch `queue_sta
 - The plugin mirror lives in `apps/streamdeck/src/wolfwave/protocol.ts` (`PROTOCOL_VERSION`, `ACTIONS`).
 - Change one, change the other in the same PR. Bump the version on any breaking change.
 - `apps/streamdeck/tests/protocol.test.ts` reads `StreamDeckCommand.swift` (actions, in order, and the version), `AppConstants.swift` (default port), and `WebSocketAuthToken.swift` (subprotocol prefix) as text and compares them with the plugin. A drift fails the test.
-- The `streamdeck` CI job runs `typecheck`, `bun test`, `pack`, and an icon-drift check. It runs on any change under `apps/streamdeck/`, on changes to those three Swift files, and on `assets/logo-mono.svg`, the wolf mark in the plugin icons.
+- The `streamdeck` CI job runs `typecheck`, `bun test`, `test:e2e`, `pack`, and an icon-drift check. It runs on any change under `apps/streamdeck/`, on changes to those three Swift files, and on `assets/logo-mono.svg`, the wolf mark in the plugin icons.
 - The plugin's hold-to-confirm on **Clear Queue** and **Block Requester** is plugin behavior. The app runs those commands whenever they arrive.
 
 ### Plugin source map

@@ -17,6 +17,10 @@ All notable changes to this project will be documented in this file.
 - **Dark mode on the website is easier on the eyes.** Pages use a very dark blue instead of black, cards and popups get lighter as they get closer, and text, status colors, and screenshots are softer.
 - **Stream Deck keys say what they do.** Block Song and Block Requester read **BLOCK SONG** and **BLOCK USER**. Hold / Resume Queue, Approve Next, and Clear Queue keep their action word when they show a count. The Announce Song and Reject Request icons are clearer.
 
+### Developer
+
+- **Stream Deck end-to-end tests.** `bun run --filter streamdeck test:e2e` runs the built plugin under Node between a stand-in Stream Deck app and a stand-in WolfWave, and CI runs it on every plugin change.
+
 ## [2.2.0] - 2026-12-12
 
 ### Added
