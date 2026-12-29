@@ -25,6 +25,8 @@ export interface SampleTrack {
   durationSec: number;
   /** CSS background for the fake album art square. */
   gradient: string;
+  /** Main color of the cover; tints the hero window in dark mode. */
+  color: string;
   /** Identifier for the centered SVG glyph layered over the gradient. */
   glyph: SampleGlyph;
 }
@@ -39,6 +41,7 @@ export const SAMPLE_TRACKS: SampleTrack[] = [
     album: "Tundra Sessions",
     durationSec: 218,
     gradient: "linear-gradient(135deg, #5865F2 0%, #0A84FF 100%)",
+    color: "#5865F2",
     glyph: "vinyl",
   },
   {
@@ -47,6 +50,7 @@ export const SAMPLE_TRACKS: SampleTrack[] = [
     album: "Northern Pines",
     durationSec: 247,
     gradient: "linear-gradient(135deg, #34C759 0%, #5AC8FA 100%)",
+    color: "#34C759",
     glyph: "wave",
   },
   {
@@ -55,6 +59,7 @@ export const SAMPLE_TRACKS: SampleTrack[] = [
     album: "Den of Echoes",
     durationSec: 191,
     gradient: "linear-gradient(135deg, #FF9F0A 0%, #FF453A 100%)",
+    color: "#FF9F0A",
     glyph: "cassette",
   },
   {
@@ -63,6 +68,7 @@ export const SAMPLE_TRACKS: SampleTrack[] = [
     album: "Wild Frontier",
     durationSec: 263,
     gradient: "linear-gradient(135deg, #BF5AF2 0%, #FF375F 100%)",
+    color: "#BF5AF2",
     glyph: "broadcast",
   },
 ];
