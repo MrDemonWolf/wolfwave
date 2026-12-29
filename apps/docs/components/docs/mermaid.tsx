@@ -84,9 +84,9 @@ export function Mermaid({ chart }: { chart: string }) {
   }, [chart, dark, id]);
 
   return (
-    <figure className="ww-mermaid" data-ready={svg ? "" : undefined}>
+    <figure className="my-7! min-h-48 overflow-x-auto rounded-ds-lg2 border border-hairline bg-surface px-4 py-6" data-ready={svg ? "" : undefined}>
       {svg ? <div className="ww-mermaid-svg" dangerouslySetInnerHTML={{ __html: svg }} /> : null}
-      <pre className={svg ? "sr-only" : "ww-mermaid-source"}>
+      <pre className={svg ? "sr-only" : "m-0 bg-none text-[0.8125rem] whitespace-pre text-txt-2"}>
         <code>{chart}</code>
       </pre>
     </figure>
