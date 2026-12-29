@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { Check, Send } from "lucide-react";
+import { ButtonAnchor } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 
 /**
  * Phone-only primary download action. A phone cannot install a .dmg, so on
  * small or touch screens the landing CTAs swap the .dmg button for this one
- * (the swap itself is pure CSS: `.ww-cta-phone` / `.ww-cta-desktop` in
- * global.css, so the static export renders identical markup everywhere and
- * nothing depends on hydration).
+ * (the swap itself is pure CSS: the `phone` variant in global.css, with
+ * `phone:hidden` on the .dmg button, so the static export renders identical
+ * markup everywhere and nothing depends on hydration).
  *
  * It is a real `mailto:` link, so it works before or without JavaScript. Once
  * hydrated, a tap opens the native share sheet instead (AirDrop, Messages,
@@ -17,11 +19,13 @@ import { Check, Send } from "lucide-react";
  */
 export function SendToMac({
   url,
+  size,
   className,
   label = "Send to my Mac",
 }: {
   /** Absolute URL of the download page, base path included. */
   url: string;
+  size?: "md" | "lg";
   className?: string;
   label?: string;
 }) {
@@ -46,13 +50,13 @@ export function SendToMac({
   }
 
   return (
-    <a href={mailto} onClick={onClick} className={className}>
+    <ButtonAnchor href={mailto} onClick={onClick} size={size} className={cn("hidden phone:inline-flex", className)}>
       {shared ? (
         <Check className="w-4 h-4" aria-hidden="true" />
       ) : (
         <Send className="w-4 h-4" aria-hidden="true" />
       )}
       {shared ? "Link sent" : label}
-    </a>
+    </ButtonAnchor>
   );
 }

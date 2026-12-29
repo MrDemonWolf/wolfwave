@@ -439,21 +439,32 @@ function generateCSS(): string {
   }
   lines.push("}", "");
 
-  lines.push(".dark, [data-theme=\"dark\"] {");
+  const dark: string[] = [];
   for (const [k, v] of Object.entries(tokens.color.brandDark)) {
-    lines.push(`  --ds-color-brand-${k}: ${v};`);
+    dark.push(`--ds-color-brand-${k}: ${v};`);
   }
   // Dark appearance: glyphs fall back to the semantic tint itself.
   for (const k of Object.keys(tokens.color.glyph.light)) {
-    lines.push(`  --ds-color-glyph-${k}: ${tokens.color.semantic[k]};`);
+    dark.push(`--ds-color-glyph-${k}: ${tokens.color.semantic[k]};`);
   }
   for (const [k, v] of Object.entries(tokens.color.surface.dark)) {
-    lines.push(`  --ds-color-surface-${k}: ${v};`);
+    dark.push(`--ds-color-surface-${k}: ${v};`);
   }
   for (const [k, v] of Object.entries(tokens.color.text.dark)) {
-    lines.push(`  --ds-color-text-${k}: ${v};`);
+    dark.push(`--ds-color-text-${k}: ${v};`);
   }
-  lines.push("}", "");
+  lines.push(".dark, [data-theme=\"dark\"] {", ...dark.map((l) => `  ${l}`), "}", "");
+
+  // Without JavaScript nothing sets the theme class, so follow the system.
+  // `:where` keeps the specificity of `.dark`, so later overrides still win.
+  lines.push(
+    "@media (prefers-color-scheme: dark) {",
+    "  :root:where(:not(.light, .dark)) {",
+    ...dark.map((l) => `    ${l}`),
+    "  }",
+    "}",
+    "",
+  );
 
   return lines.join("\n");
 }

@@ -7,10 +7,14 @@
    shadows and durations are --ds-* design tokens
    (design-system/tokens.json); the few docs-only measures are below.
 
-   1. Foundations       5. Reading text      9. Code & diagrams
-   2. Top bar           6. Tables           10. Docs patterns
-   3. Sidebar           7. Callouts         11. Table of contents
-   4. Page header       8. Components       12. Page end
+   Our own docs markup (top bar, page header, page end, diagram frame) uses
+   utilities in its TSX. What is left here styles markup we do not write:
+   Fumadocs' components and the HTML generated from MDX, Shiki and Mermaid.
+
+   1. Foundations       5. Tables            9. Docs patterns
+   2. Sidebar           6. Callouts         10. Table of contents
+   3. Page column       7. Components       11. Previous / next cards
+   4. Reading text      8. Code & diagrams
    ────────────────────────────────────────────────────────── */
 
 /* ── 1. Foundations ──────────────────────────────────────── */
@@ -72,132 +76,7 @@
   background-image: none;
 }
 
-/* ── 2. Top bar ──────────────────────────────────────────── */
-/* Same pieces and look as the landing navbar (#nd-nav in global.css). */
-.ww-docs .ww-docs-header {
-  grid-area: header;
-  position: sticky;
-  top: var(--fd-docs-row-1);
-  z-index: 30;
-  height: var(--fd-header-height);
-  isolation: isolate;
-}
-/* The bar's frosted backing runs edge to edge, past the layout's max width.
-   The layout clips horizontal overflow, so this stops at the viewport. */
-.ww-docs .ww-docs-header::before {
-  content: "";
-  position: absolute;
-  inset: 0 -100vw;
-  z-index: -1;
-  background-color: color-mix(in srgb, var(--ds-color-surface-base) 86%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-  border-bottom: 1px solid var(--ds-color-surface-hairline);
-}
-.ww-docs .ww-docs-header-row {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  height: 100%;
-  padding-inline: 1rem;
-}
-.ww-docs .ww-docs-brand {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.625rem;
-}
-.ww-docs .ww-docs-header-links {
-  display: none;
-  align-items: center;
-  gap: 0.125rem;
-}
-.ww-docs .ww-docs-header-links a {
-  padding: 0.4rem 0.8rem;
-  border-radius: var(--ds-radius-md);
-  font-size: 0.9rem;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-  color: var(--ds-color-text-secondary);
-  transition: background-color var(--ww-fast) var(--ww-ease), color var(--ww-fast) var(--ww-ease);
-}
-.ww-docs .ww-docs-header-links a:hover {
-  background-color: var(--ww-fill);
-  color: var(--ds-color-text-primary);
-}
-.ww-docs .ww-docs-header-links a[data-active="true"] {
-  color: var(--ds-color-text-primary);
-}
-.ww-docs .ww-docs-header-tools {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.ww-docs .ww-docs-search {
-  display: none;
-  width: 14rem;
-  height: 2.25rem;
-  border-radius: var(--ds-radius-md);
-  border-color: var(--ds-color-surface-hairline);
-  background-color: var(--ds-color-surface-surface);
-  color: var(--ds-color-text-secondary);
-}
-.ww-docs .ww-docs-theme {
-  display: none;
-}
-.ww-docs .ww-docs-download {
-  display: none;
-  align-items: center;
-  height: 2.25rem;
-  padding-inline: 1rem;
-  border-radius: var(--ds-radius-md);
-  background-color: var(--brand-fill);
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.ww-docs .ww-docs-download:hover {
-  background-color: color-mix(in srgb, var(--brand-fill) 88%, #000);
-}
-.ww-docs .ww-docs-icon-button {
-  display: inline-grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--ds-radius-md);
-  color: var(--ds-color-text-secondary);
-}
-.ww-docs .ww-docs-icon-button:hover {
-  background-color: var(--ww-fill);
-  color: var(--ds-color-text-primary);
-}
-.ww-docs .ww-docs-icon-button svg {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-@media (min-width: 768px) {
-  .ww-docs .ww-docs-header-row {
-    padding-inline: 1.5rem;
-  }
-  .ww-docs .ww-docs-icon-button {
-    display: none;
-  }
-  .ww-docs .ww-docs-search {
-    display: flex;
-  }
-  .ww-docs .ww-docs-theme,
-  .ww-docs .ww-docs-download {
-    display: inline-flex;
-  }
-}
-@media (min-width: 1024px) {
-  .ww-docs .ww-docs-header-links {
-    display: flex;
-  }
-}
-
-/* ── 3. Sidebar ──────────────────────────────────────────── */
+/* ── 2. Sidebar ──────────────────────────────────────────── */
 /* Plain text on the page color (a step darker in dark mode): the home, Install and Features on top, then
    one collapsible folder per meta.json group (lib/docs-tree.ts). Folder names
    read in the text color, pages in the quieter one, and the current page is a
@@ -258,7 +137,7 @@
   display: none;
 }
 
-/* ── 4. Page header ──────────────────────────────────────── */
+/* ── 3. Page column ──────────────────────────────────────── */
 .ww-docs #nd-page {
   row-gap: 0;
   padding-bottom: 4rem;
@@ -272,84 +151,8 @@
 .ww-docs #nd-page[data-full="true"] > * {
   max-width: 64rem;
 }
-/* Breadcrumb, a hairline, the title and lede, another hairline, then the
-   body. The docs home has no breadcrumb row, so it opens on the title. */
-.ww-docs .ww-page-head {
-  margin-bottom: 2rem;
-  padding-bottom: 1.75rem;
-  border-bottom: 1px solid var(--ds-color-surface-hairline);
-}
-.ww-docs .ww-page-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 2rem;
-  margin-bottom: 1.75rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--ds-color-surface-hairline);
-}
-.ww-docs .ww-crumbs {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-width: 0;
-  font-size: 0.875rem;
-  color: var(--ds-color-text-secondary);
-}
-.ww-docs .ww-crumbs a {
-  color: var(--ds-color-text-secondary);
-  transition: color var(--ww-fast) var(--ww-ease);
-}
-.ww-docs .ww-crumbs a:hover {
-  color: var(--ds-color-text-primary);
-}
-.ww-docs .ww-crumbs svg {
-  flex-shrink: 0;
-  width: 0.875rem;
-  height: 0.875rem;
-  opacity: 0.6;
-}
-.ww-docs .ww-page-actions button {
-  gap: 0.375rem;
-  height: 2rem;
-  padding-inline: 0.625rem;
-  border: 1px solid var(--ds-color-surface-hairline);
-  border-radius: var(--ds-radius-md);
-  background-color: transparent;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--ds-color-text-secondary);
-}
-.ww-docs .ww-page-actions button:hover {
-  background-color: var(--ww-fill);
-  color: var(--ds-color-text-primary);
-}
-.ww-docs .ww-page-actions svg {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-.ww-docs .ww-page-head h1 {
-  margin: 0;
-  font-family: var(--font-montserrat), var(--ds-font-family-display);
-  font-size: clamp(1.875rem, 1.6rem + 0.9vw, 2.25rem);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  color: var(--ds-color-text-primary);
-  text-wrap: balance;
-}
-/* The lede (frontmatter description). */
-.ww-docs .ww-page-head h1 + p {
-  margin: 0.75rem 0 0;
-  font-size: 1.0625rem;
-  line-height: 1.55;
-  color: var(--ds-color-text-secondary);
-  text-wrap: pretty;
-}
 
-/* ── 5. Reading text ─────────────────────────────────────── */
+/* ── 4. Reading text ─────────────────────────────────────── */
 .ww-docs .prose {
   font-size: 1rem;
   line-height: 1.7;
@@ -456,7 +259,7 @@
 
 /* Dark: light text looks heavier than it is, so each step drops a weight. */
 .dark .ww-docs .prose { font-weight: 350; }
-.dark .ww-docs :is(.ww-page-head h1, .prose > h2) { font-weight: 500; }
+.dark .ww-docs .prose > h2 { font-weight: 500; }
 .dark .ww-docs .prose :is(h3, h4):not(:where(.not-prose, .not-prose *)) { font-weight: 550; }
 .dark .ww-docs .prose strong { font-weight: 550; }
 /* Dark: white screenshots glare, so images dim a little. */
@@ -464,7 +267,7 @@
 /* App screenshots have dark corners outside the window's own rounding. */
 .ww-docs .prose img[src*="twitch-setup"] { border-radius: 1.375rem; }
 
-/* ── 6. Tables ───────────────────────────────────────────── */
+/* ── 5. Tables ───────────────────────────────────────────── */
 /* A Finder list: hairline frame, quiet header, alternating rows. The
    wrapper is Fumadocs' (it scrolls sideways when a table is too wide). */
 .ww-docs .prose div:has(> table) {
@@ -504,7 +307,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ── 7. Callouts ─────────────────────────────────────────── */
+/* ── 6. Callouts ─────────────────────────────────────────── */
 /* Same recipe as the app's CalloutBanner: a 10% wash of the bright
    semantic tint, with the glyph drawn in the darker glyph ink. */
 .ww-docs [style*="--callout-color"] {
@@ -535,7 +338,7 @@
   margin-bottom: 0;
 }
 
-/* ── 8. Components ───────────────────────────────────────── */
+/* ── 7. Components ───────────────────────────────────────── */
 /* Cards. Heading permalinks also carry data-card, hence the href check. */
 .ww-docs a[data-card]:not([href^="#"]),
 .ww-docs div[data-card] {
@@ -668,7 +471,7 @@
   color: var(--ds-color-text-secondary);
 }
 
-/* ── 9. Code & diagrams ──────────────────────────────────── */
+/* ── 8. Code & diagrams ──────────────────────────────────── */
 .ww-docs figure.shiki {
   margin-block: 1.5rem;
   border: 1px solid var(--ds-color-surface-hairline);
@@ -688,15 +491,6 @@
    (components/docs/mermaid.tsx sets that floor as a min-width); past it
    the frame scrolls. Auto margins center a narrow diagram without
    clipping the left edge of a wide one, which flex centering would. */
-.ww-docs .ww-mermaid {
-  min-height: 12rem;
-  margin: 1.75rem 0;
-  padding: 1.5rem 1rem;
-  border: 1px solid var(--ds-color-surface-hairline);
-  border-radius: var(--ds-radius-lg2);
-  background-color: var(--ds-color-surface-surface);
-  overflow-x: auto;
-}
 .ww-docs .ww-mermaid-svg svg {
   display: block;
   height: auto;
@@ -706,15 +500,8 @@
 .ww-docs .ww-mermaid-svg .node :is(rect, path, polygon) {
   filter: none !important;
 }
-.ww-docs .ww-mermaid-source {
-  margin: 0;
-  background: none;
-  font-size: 0.8125rem;
-  color: var(--ds-color-text-secondary);
-  white-space: pre;
-}
 
-/* ── 10. Docs patterns (lib/rehype-docs.ts) ──────────────── */
+/* ── 9. Docs patterns (lib/rehype-docs.ts) ──────────────── */
 /* UI paths: **Settings → Twitch → Bot Commands** reads as one chip. */
 .ww-docs .ww-path {
   padding: 0.125em 0.45em;
@@ -778,7 +565,7 @@
   color: var(--ds-color-glyph-success);
 }
 
-/* ── 11. Table of contents ───────────────────────────────── */
+/* ── 10. Table of contents ───────────────────────────────── */
 /* A slimmer TOC column on wide screens leaves the reading column room
    for its full measure (and a diagram at its 72% floor) beside it.
    Fumadocs sets this variable only when the page has a TOC; so do we. */
@@ -810,39 +597,9 @@
   border-color: var(--ds-color-surface-hairline);
 }
 
-/* ── 12. Page end ────────────────────────────────────────── */
-.ww-docs .ww-page-end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-top: 3.5rem;
-  margin-bottom: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--ds-color-surface-hairline);
-  font-size: 0.8125rem;
-  color: var(--ds-color-text-secondary);
-}
-.ww-docs .ww-page-end p {
-  margin: 0;
-}
-.ww-docs .ww-page-end a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--ds-color-text-secondary);
-  transition: color var(--ww-fast) var(--ww-ease);
-}
-.ww-docs .ww-page-end a:hover {
-  color: var(--ds-color-text-primary);
-}
-.ww-docs .ww-page-end svg {
-  width: 0.875rem;
-  height: 0.875rem;
-}
+/* ── 11. Previous / next cards ────────────────────────────────────────── */
 /* Fumadocs' previous / next cards follow the page end. */
-.ww-docs .ww-page-end + div a {
+.ww-docs [data-page-end] + div a {
   border-color: var(--ds-color-surface-hairline);
   border-radius: var(--ds-radius-lg2);
   background-color: var(--ww-raised);
@@ -850,12 +607,12 @@
   padding: 1rem 1.125rem;
   transition: border-color var(--ww-fast) var(--ww-ease);
 }
-.ww-docs .ww-page-end + div a:hover {
+.ww-docs [data-page-end] + div a:hover {
   border-color: color-mix(in srgb, var(--ds-color-brand-500) 50%, var(--ds-color-surface-hairline));
   background-color: var(--ww-raised);
   color: var(--ds-color-text-primary);
 }
-.ww-docs .ww-page-end + div a > div > p {
+.ww-docs [data-page-end] + div a > div > p {
   font-weight: 600;
   color: var(--ds-color-text-primary);
 }

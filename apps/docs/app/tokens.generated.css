@@ -126,3 +126,22 @@
   --ds-color-text-secondary: #B0BAC7;
   --ds-color-text-muted: #A6B1BF;
 }
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not(.light, .dark)) {
+    --ds-color-brand-500: #0A84FF;
+    --ds-color-brand-600: #409CFF;
+    --ds-color-glyph-success: #34C759;
+    --ds-color-glyph-warning: #FF9F0A;
+    --ds-color-glyph-error: #FF453A;
+    --ds-color-glyph-info: #0A84FF;
+    --ds-color-glyph-neutral: #8E8E93;
+    --ds-color-surface-base: #0A0F16;
+    --ds-color-surface-surface: #111924;
+    --ds-color-surface-elev: #192331;
+    --ds-color-surface-hairline: #2A3646;
+    --ds-color-text-primary: #E4E7EC;
+    --ds-color-text-secondary: #B0BAC7;
+    --ds-color-text-muted: #A6B1BF;
+  }
+}

@@ -240,7 +240,7 @@ export function DiscordPresenceCard() {
   );
 }
 
-/** Small status dot; when `active`, a ring pulses outward via the inline keyframes below (the page's reduced-motion handling is not applied here). */
+/** Small status dot; when `active`, a ring pulses outward (the page's reduced-motion handling is not applied here). */
 function PulsingDot({ color, active }: { color: string; active: boolean }) {
   return (
     <span
@@ -262,23 +262,10 @@ function PulsingDot({ color, active }: { color: string; active: boolean }) {
       />
       {active && (
         <span
-          style={{
-            position: "absolute",
-            inset: -2,
-            borderRadius: "50%",
-            background: color,
-            opacity: 0.45,
-            animation: "ww-discord-dot-pulse 1.6s ease-out infinite",
-          }}
+          className="absolute -inset-0.5 animate-presence-pulse rounded-[50%] opacity-45"
+          style={{ background: color }}
         />
       )}
-      <style>{`
-        @keyframes ww-discord-dot-pulse {
-          0%   { transform: scale(0.6); opacity: 0.55; }
-          80%  { transform: scale(1.8); opacity: 0;    }
-          100% { transform: scale(1.8); opacity: 0;    }
-        }
-      `}</style>
     </span>
   );
 }

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import {
   ArrowRight,
   Download,
@@ -14,6 +13,11 @@ import {
   pageUrl,
   repoUrl,
 } from "@/lib/site";
+import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Pill } from "@/components/ui/pill";
+import { codeBlock, heading, reveal, siteText } from "@/components/ui/styles";
+import { cn } from "@/lib/cn";
 import { downloadGraphLd, jsonLdScript } from "@/lib/seo";
 import { SendToMac } from "../_widgets/SendToMac";
 import { CopyButton } from "./copy-button";
@@ -74,7 +78,7 @@ export default async function DownloadPage() {
   const [downloadUrl, version] = await Promise.all([getLatestDmgUrl(), getLatestVersion()]);
 
   return (
-    <main id="nd-page" tabIndex={-1} className="ww-font ww-bg-base">
+    <main id="nd-page" tabIndex={-1} className={siteText}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(downloadGraphLd(version, downloadUrl)) }}
@@ -83,50 +87,44 @@ export default async function DownloadPage() {
       <section className="relative overflow-hidden">
         <div className="relative z-10 px-[10%] md:px-6 pt-12 pb-8 sm:pt-16">
           <div className="mx-auto max-w-3xl text-center">
-            <span
-              className="ww-reveal ww-reveal-1 ww-pill"
-              style={{
-                backgroundColor: "var(--brand-50)",
-                color: "var(--brand-600)",
-              }}
-            >
+            <Pill tone="brand" className={reveal}>
               macOS 26+ · Apple Silicon · Apple Music
-            </span>
-            <h1 className="ww-reveal ww-reveal-1 ww-display ww-text-1 text-5xl sm:text-7xl mt-4">
+            </Pill>
+            <h1 className={cn(reveal, heading({ size: "page" }), "mt-4 text-5xl sm:text-7xl")}>
               Download WolfWave
             </h1>
-            <p className="ww-reveal ww-reveal-2 ww-text-2 text-lg sm:text-xl mt-4 max-w-md mx-auto leading-relaxed">
+            <p className={cn(reveal, "mx-auto mt-4 max-w-md text-lg leading-relaxed text-txt-2 [--rise-delay:40ms] sm:text-xl")}>
               Tiny menu bar app. Install in under a minute.
             </p>
 
-            <div className="ww-reveal ww-reveal-3 ww-download-actions mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <a
-                href={downloadUrl}
-                className="ww-btn ww-btn-primary ww-btn-lg ww-cta-desktop"
-              >
+            <div className={cn(reveal, "mt-8 flex flex-col items-center justify-center gap-3 [--rise-delay:80ms] sm:flex-row")}>
+              <ButtonAnchor href={downloadUrl} size="lg" className="phone:hidden">
                 <Download className="w-4 h-4" aria-hidden="true" />
                 Download .dmg
-              </a>
+              </ButtonAnchor>
               <SendToMac
                 url={pageUrl("/download")}
-                className="ww-btn ww-btn-primary ww-btn-lg ww-cta-phone"
+                size="lg"
+                className="phone:w-full"
               />
-              <a
+              <ButtonAnchor
                 href={REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ww-btn ww-btn-ghost ww-btn-lg"
+                variant="ghost"
+                size="lg"
+                className="phone:w-full"
               >
                 <GithubIcon className="w-4 h-4" aria-hidden="true" />
                 View on GitHub
-              </a>
+              </ButtonAnchor>
             </div>
 
-            <p className="mt-4 text-sm ww-text-2 ww-phone-only">
+            <p className="mt-4 hidden text-sm text-txt-2 phone:block">
               WolfWave installs on a Mac. Send yourself the link.
             </p>
 
-            <p className="mt-6 text-sm ww-text-2">
+            <p className="mt-6 text-sm text-txt-2">
               Free · Open source · Signed by MrDemonWolf · Notarized by Apple
             </p>
           </div>
@@ -134,88 +132,67 @@ export default async function DownloadPage() {
       </section>
 
       {/* ═══════════════ INSTALL METHODS ═══════════════ */}
-      <section className="ww-bg-base px-[10%] md:px-6 pb-12">
+      <section className="bg-page px-[10%] md:px-6 pb-12">
         <div className="mx-auto max-w-5xl">
           <div className="grid md:grid-cols-2 gap-6 items-stretch">
             {/* DMG */}
-            <div className="ww-card ww-bg-surface flex flex-col h-full">
+            <Card className="flex h-full flex-col">
               <div className="flex items-center justify-between gap-3 mb-4">
-                <Download className="ww-feature-icon mb-0" aria-hidden="true" />
-                <span
-                  className="ww-pill"
-                  style={{
-                    backgroundColor: "var(--brand-50)",
-                    color: "var(--brand-600)",
-                  }}
-                >
-                  Recommended
-                </span>
+                <Download className="h-5 w-5 text-brand-600 dark:text-brand-500" aria-hidden="true" />
+                <Pill tone="brand">Recommended</Pill>
               </div>
-              <h2 className="ww-display ww-text-1 text-xl mb-2">
+              <h2 className={cn(heading({ size: "card" }), "mb-2")}>
                 DMG installer
               </h2>
-              <p className="ww-text-2 text-base leading-relaxed flex-1">
+              <p className="text-txt-2 text-base leading-relaxed flex-1">
                 Drag to Applications. Auto-updates via Sparkle.
               </p>
-              <a
-                href={downloadUrl}
-                className="ww-btn ww-btn-primary mt-6"
-              >
+              <ButtonAnchor href={downloadUrl} className="mt-6">
                 <Download className="w-4 h-4" />
                 Download .dmg
-              </a>
-            </div>
+              </ButtonAnchor>
+            </Card>
 
             {/* Homebrew */}
-            <div className="ww-card ww-bg-surface flex flex-col h-full">
+            <Card className="flex h-full flex-col">
               <div className="flex items-center justify-between gap-3 mb-4">
-                <Terminal className="ww-feature-icon mb-0" aria-hidden="true" />
-                <span
-                  className="ww-pill"
-                  style={{ backgroundColor: "var(--bg-base)" }}
-                >
-                  Homebrew
-                </span>
+                <Terminal className="h-5 w-5 text-brand-600 dark:text-brand-500" aria-hidden="true" />
+                <Pill tone="page">Homebrew</Pill>
               </div>
-              <h2 className="ww-display ww-text-1 text-xl mb-2">
+              <h2 className={cn(heading({ size: "card" }), "mb-2")}>
                 Command line
               </h2>
-              <p className="ww-text-2 text-base leading-relaxed mb-4">
-                Update with <code className="ww-mono ww-text-1 whitespace-nowrap">brew upgrade wolfwave</code>.
+              <p className="text-txt-2 text-base leading-relaxed mb-4">
+                Update with <code className="font-mono text-txt-1 whitespace-nowrap">brew upgrade wolfwave</code>.
               </p>
-              <pre
-                className="ww-code flex-1"
-                style={{ margin: 0 }}
-              >{BREW_CMD}</pre>
+              <pre className={cn(codeBlock, "flex-1")}>{BREW_CMD}</pre>
               <div className="mt-4 flex justify-end">
                 <CopyButton value={BREW_CMD} label="Copy command" />
               </div>
-            </div>
+            </Card>
           </div>
 
           {/* ═══════════════ TRUST + REQUIREMENTS ═══════════════ */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
             {["Notarized", "Keychain", "No telemetry", "GPL-3.0"].map(
               (label) => (
-                <span key={label} className="ww-pill">
-                  {label}
-                </span>
+                <Pill key={label}>{label}</Pill>
               ),
             )}
           </div>
-          <p className="ww-text-2 text-sm text-center mt-4 max-w-xl mx-auto">
+          <p className="text-txt-2 text-sm text-center mt-4 max-w-xl mx-auto">
             Requires macOS 26 Tahoe, Apple Silicon, and the Apple Music app. Intel Macs and Spotify are not supported.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/docs/installation" className="ww-btn ww-btn-ghost">
+            <ButtonLink href="/docs/installation" variant="ghost">
               Installation guide
               <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <Link href="/docs/features" className="ww-btn ww-btn-ghost">
+            </ButtonLink>
+            <ButtonLink href="/docs/features" variant="ghost">
               Usage guide
               <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            </ButtonLink>
           </div>
         </div>
       </section>

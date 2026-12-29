@@ -16,6 +16,9 @@ import { groupForUrl } from '@/lib/docs-tree';
 import { docsPageUrl, repoUrl } from '@/lib/site';
 import { docsPageLd, docsTitle, jsonLdScript, lastCommitDate } from '@/lib/seo';
 
+/** Secondary-colored link that darkens on hover. */
+const quietLink = 'text-txt-2 transition-[color] duration-fast ease-standard hovered:text-txt-1';
+
 const updatedFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
 /**
@@ -60,27 +63,30 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }}
       />
-      <header className="ww-page-head">
+      <header className="mb-8 border-b border-hairline pb-7">
         {/* The docs home has no trail and no Markdown export, so it shows
             just the title and lede. */}
         {isDocsRoot ? null : (
-          <div className="ww-page-meta">
-            <nav aria-label="Breadcrumb" className="ww-crumbs">
-              <Link href="/docs">WolfWave docs</Link>
+          <div className="mb-7 flex min-h-8 flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[0.875rem] text-txt-2">
+              <Link href="/docs" className={quietLink}>WolfWave docs</Link>
               {group ? (
                 <>
-                  <ChevronRight aria-hidden="true" />
+                  <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 opacity-60" />
                   <span>{group}</span>
                 </>
               ) : null}
             </nav>
-            <div className="ww-page-actions">
-              <MarkdownCopyButton markdownUrl={`/llms.mdx${page.url}.md`} />
+            <div>
+              <MarkdownCopyButton
+                markdownUrl={`/llms.mdx${page.url}.md`}
+                className="h-8 gap-1.5 rounded-(--ds-radius-md) border-hairline bg-transparent px-2.5 text-[0.8125rem] leading-[calc(1/0.75)] text-txt-2 hovered:bg-(--ww-fill) hovered:text-txt-1"
+              />
             </div>
           </div>
         )}
-        <DocsTitle>{page.data.title}</DocsTitle>
-        <DocsDescription>{page.data.description}</DocsDescription>
+        <DocsTitle className="font-display text-[clamp(1.875rem,1.6rem+0.9vw,2.25rem)] leading-[1.15] tracking-[-0.02em] text-balance text-txt-1 dark:font-medium">{page.data.title}</DocsTitle>
+        <DocsDescription className="mt-3 mb-0 text-[1.0625rem] leading-[1.55] text-pretty text-txt-2">{page.data.description}</DocsDescription>
       </header>
       <DocsBody>
         <MDX
@@ -90,7 +96,7 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
           })}
         />
       </DocsBody>
-      <div className="ww-page-end">
+      <div data-page-end className="mt-14 mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-5 text-[0.8125rem] text-txt-2">
         {updated ? (
           <p>
             Last updated <time dateTime={updated.toISOString()}>{updatedFormat.format(updated)}</time>
@@ -98,8 +104,13 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
         ) : (
           <span />
         )}
-        <a href={editUrl} target="_blank" rel="noopener noreferrer">
-          <SquarePen aria-hidden="true" />
+        <a
+          href={editUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`inline-flex items-center gap-1.5 ${quietLink}`}
+        >
+          <SquarePen aria-hidden="true" className="size-3.5" />
           Edit this page
         </a>
       </div>

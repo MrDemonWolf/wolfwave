@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 
 - **Stream Deck end-to-end tests.** `bun run --filter streamdeck test:e2e` runs the built plugin under Node between a stand-in Stream Deck app and a stand-in WolfWave, and CI runs it on every plugin change.
 - **The Stream Deck plugin ships in the app.** `make streamdeck-plugin` packs it into `Resources/` before every build, `codesign-app.sh` fails without it, and Nightly now builds when only the plugin changed.
+- **The website is styled with Tailwind CSS v4.** Hand-written `ww-*` classes and both CSS modules became utilities and small shared components in `apps/docs/components/ui`, and the design tokens are now Tailwind theme values. Nothing looks different.
 
 ## [2.2.0] - 2026-12-12
 
