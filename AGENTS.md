@@ -55,6 +55,7 @@ bun run --filter widget build            # Rebuild OBS widget (Tailwind → inli
 bun run --filter widget test             # OBS widget tests (bun test + happy-dom)
 bun run --filter streamdeck build        # Bundle the Stream Deck plugin
 bun run --filter streamdeck test         # Stream Deck plugin tests (bun test)
+bun run --filter streamdeck test:e2e     # Built plugin under Node against stand-in Stream Deck and WolfWave sockets
 ```
 
 > **Stream Deck plugin** rules live in [`apps/streamdeck/AGENTS.md`](apps/streamdeck/AGENTS.md); **OBS widget** rules live in [`apps/widget/AGENTS.md`](apps/widget/AGENTS.md).
@@ -66,7 +67,7 @@ bun run --filter streamdeck test         # Stream Deck plugin tests (bun test)
 ## Non-Swift test suites
 
 - `apps/widget/tests/widget.test.ts` - The OBS widget (`bun run --filter widget test`, bun test + happy-dom): loads `src/widget.ts` into a happy-dom window with a fake `WebSocket` and drives it with the frames the native server sends. Covers rendering, idle clearing, malformed and oversized frames, theme and layout config, reconnect backoff, a hostile artwork URL, and port validation. Runs in the CI `test` job.
-- `apps/streamdeck/tests/` - The Stream Deck plugin (`bun run --filter streamdeck test`): protocol mirror, state reducer, client (ack correlation, ack timeouts, handshake failures against the npm `ws` client the bundle ships), key rendering, manifest, Property Inspector, and `connection-status`. Runs in the `streamdeck` CI job.
+- `apps/streamdeck/tests/` - The Stream Deck plugin (`bun run --filter streamdeck test`): protocol mirror, state reducer, client (ack correlation, ack timeouts, handshake failures against the npm `ws` client the bundle ships), key rendering, manifest, Property Inspector, and `connection-status`. `tests/e2e/` (`bun run --filter streamdeck test:e2e`) runs the built bundle under Node between a stand-in Stream Deck app and a stand-in WolfWave: first run, refused token, live keys, presses, holds, protocol mismatch, and reconnect. It does not cover key rendering in the real Stream Deck app. Both run in the `streamdeck` CI job.
 - `scripts/check-sync.test.mjs`, `scripts/release-notes.test.mjs`, `scripts/version.test.mjs` - Node tests behind `make lint-sync`: the sync checker's patterns (incl. the docs port check and the bug-report form-field check), the release-notes renderer (a flat CHANGELOG section renders, an indented or wrapped line or a `*` bullet exits non-zero, and the real `CHANGELOG.md` renders), and `version.sh` (channels, the build-number floor, tag overrides, the shallow-clone refusal).
 - `design-system/scripts/lint.test.ts` + `contrast.test.ts` - Design-system lint patterns against known-good and known-bad lines and AAA contrast for opaque text tokens on matching solid surfaces (`bun run ds:test`). Widget preset contrast is separately checked by `apps/widget/tests/contrast.test.ts` against composited light/dark scenes.
 
@@ -99,7 +100,7 @@ scripts, so a green run locally means the same thing it means on a runner.
   | `xcode-compatibility` | Xcode Compatibility (informational) | `make build` on the newest Xcode the `macos-26` runner offers (`maxim-lobanov/setup-xcode`, `xcode-version: latest`), after the shared `setup-native-build` action. `continue-on-error: true` and left out of `required-checks`, so it is an early warning for compiler and SDK changes that never blocks a PR or a release. |
   | `ui-test` | UI Tests | `make test-ui` on `macos-26`. Separate job on purpose: it launches the real app, so it runs in minutes and fails for a different class of reason than `test`. Needs no account or network (see `UITestMode`). |
   | `docs` | Docs Build | `types:check`, `lint`, a full docs build, then `bun run --filter docs test` (unit tests plus the SEO guard over the built `out/`) |
-  | `streamdeck` | Stream Deck Plugin | `typecheck`, `bun test`, `pack`, and an icon-generator drift check for `apps/streamdeck/`. Keeps the TS protocol mirror honest against `StreamDeckCommand.swift`, which is in the path filter so a Swift-only change still re-runs the TS tests; `assets/logo-mono.svg`, the icon generator's input, is in the filter too |
+  | `streamdeck` | Stream Deck Plugin | `typecheck`, `bun test`, `test:e2e`, `pack`, and an icon-generator drift check for `apps/streamdeck/`. Keeps the TS protocol mirror honest against `StreamDeckCommand.swift`, which is in the path filter so a Swift-only change still re-runs the TS tests; `assets/logo-mono.svg`, the icon generator's input, is in the filter too |
   | `lint` | SwiftLint | SwiftLint against `swiftlint-baseline.json` |
   | `lint-crash-safety` | SwiftLint (crash-safety) | **Blocking.** No new force unwrap, `try!`, or `as!` |
   | `lint-headers` | Swift file headers | **Blocking.** File-header convention |

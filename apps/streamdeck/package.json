@@ -9,6 +9,7 @@
     "icons": "bun run scripts/generate-icons.ts",
     "pack": "bun run build.ts && streamdeck pack com.mrdemonwolf.wolfwave.sdPlugin --force --output dist",
     "test": "bun test",
+    "test:e2e": "bun run tests/e2e/run.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
