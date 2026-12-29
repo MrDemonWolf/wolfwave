@@ -38,13 +38,13 @@ keywords:
 | **Approve Next** | Approves the first request waiting for review. Turns amber with the count when requests are waiting. |
 | **Clear Queue** | Clears queued, pending, and playing requests plus the WolfWave Requests playlist. Stops Music when requests exist. Shows the queue size. **Hold to fire.** Songs stay in your library. |
 | **Block Song** | Adds the current song to your blocklist. |
-| **Show / Hide Overlay** | Shows or hides your stream overlay. |
+| **Show / Hide Overlay** | Shows or hides your stream overlay. Solid blue with a chip on the screen while it's showing; an empty screen while it's hidden. |
 | **Announce Song** | Posts what's playing to Twitch chat, same wording as `!song`. |
 | **Reject Request** | Skips the current request and tells chat after the skip succeeds. Next Track skips quietly. |
 | **Block Requester** | Stops the person who requested the current song from requesting again. **Hold to fire.** |
-| **Request Audience** | Cycles who can use `!sr`: Everyone, Subscribers, VIPs & Subscribers, Mods Only, then back to Everyone. Shows ALL, SUB, VIP, or MOD, and turns blue when it's narrower than Everyone. |
+| **Request Audience** | Cycles who can use `!sr`: Everyone, Subscribers, VIPs & Subscribers, Mods Only, then back to Everyone. Shows ALL, SUB, VIP, or MOD with its own icon (people, star, gem, shield) and four dots for how far round the cycle you are. Turns blue when it's narrower than Everyone. |
 | **Now Playing** | Shows the track and artist over the album art. Long titles scroll. Pausing keeps the cover and adds a pause badge. The old cover clears when the track changes or stops. Display only: pressing it does nothing. |
-| **Track Time** | Shows the elapsed or remaining time and playback progress. Press to switch; the choice is saved per key. Update both WolfWave and the plugin for timing while the overlay is hidden. |
+| **Track Time** | Shows the elapsed or remaining time and playback progress, labeled ELAPSED or LEFT. Greys out and reads PAUSED while playback is paused. Press to switch; the choice is saved per key. Update both WolfWave and the plugin for timing while the overlay is hidden. |
 
 How to read them:
 
@@ -121,9 +121,9 @@ Good to know:
 
 | Key shows | What it means | Fix |
 |---|---|---|
-| **Offline** | WolfWave isn't running, Stream Widgets is off, you haven't pasted a token yet, WolfWave rejected the token (the settings panel says "WolfWave rejected this token"), or the port is wrong (the panel says "Something other than WolfWave answered on port…"). | Start WolfWave, turn on Stream Widgets, or paste (or re-copy) the **Stream Deck Control Token**. For a wrong port, use the port shown in **Settings → Stream Deck**. The plugin keeps retrying. |
-| **Token?** | The token you pasted isn't exactly 64 hex characters (`0`–`9`, `a`–`f`, any case). | Re-copy the **Stream Deck Control Token** from **Settings → Stream Deck**. |
-| **Update** | WolfWave and the plugin speak different protocol versions (this guide covers v3). Either side can be older. Keys look normal until you press one. Then every key switches to **Update**. | Update both so they match. To update the plugin, [install it again](#install-the-plugin) from the same version of the repo. |
+| **Offline** (grey broken link) | WolfWave isn't running, Stream Widgets is off, you haven't pasted a token yet, WolfWave rejected the token (the settings panel says "WolfWave rejected this token"), or the port is wrong (the panel says "Something other than WolfWave answered on port…"). | Start WolfWave, turn on Stream Widgets, or paste (or re-copy) the **Stream Deck Control Token**. For a wrong port, use the port shown in **Settings → Stream Deck**. The plugin keeps retrying. |
+| **Token?** (amber key) | The token you pasted isn't exactly 64 hex characters (`0`–`9`, `a`–`f`, any case). | Re-copy the **Stream Deck Control Token** from **Settings → Stream Deck**. |
+| **Update** (amber arrow) | WolfWave and the plugin speak different protocol versions (this guide covers v3). Either side can be older. Keys look normal until you press one. Then every key switches to **Update**. | Update both so they match. To update the plugin, [install it again](#install-the-plugin) from the same version of the repo. |
 
 - A **checkmark** flash means the press worked.
 - An **alert** flash means it didn't, for example Approve Next with nothing waiting.

@@ -9,14 +9,36 @@ import {
   KEY_SIZE,
   Palette,
   actionIcon,
-  ban,
+  announce,
+  audienceKeyImage,
+  blockSong,
   check,
+  clock,
+  connectionStatusImage,
   countKeyImage,
+  everyone,
   hold,
   keyImage,
   labelKeyImage,
+  moderators,
+  note,
+  nowPlayingImage,
+  overlay,
+  overlayHidden,
+  pause,
+  personBlock,
   play,
+  rejectRequest,
+  resume,
+  skip,
+  subscribers,
+  token,
+  trackTimeImage,
   trash,
+  unlinked,
+  update,
+  vips,
+  type Glyph,
 } from "../src/keyart.js";
 
 /** The count is rendered as text; everything else in the key is paths/circles. */
@@ -69,12 +91,25 @@ describe("keyImage", () => {
     expect(textNodes(keyImage({ glyph: play, label: "PLAY" }))).toEqual(["PLAY"]);
   });
 
-  test("a two-word label stacks at a larger size than a long single word", () => {
-    const stacked = keyImage({ glyph: ban, label: "BLOCK SONG" });
-    expect(textNodes(stacked)).toEqual(["BLOCK", "SONG"]);
-    expect(fontSize(stacked)).toBeGreaterThan(
-      fontSize(keyImage({ glyph: ban, label: "ANNOUNCE" })),
+  test("a two-word label stacks over two lines", () => {
+    expect(textNodes(keyImage({ glyph: blockSong, label: "BLOCK SONG" }))).toEqual([
+      "BLOCK",
+      "SONG",
+    ]);
+  });
+
+  test("every action word is one size, however long it is", () => {
+    const sizes = ["PLAY", "NEXT", "ANNOUNCE", "OVERLAY", "BLOCK SONG", "BLOCK USER"].flatMap(
+      (label) => fontSizes(keyImage({ glyph: play, label })),
     );
+    sizes.push(...fontSizes(countKeyImage({ glyph: trash, label: "CLEAR", count: 7 })).slice(0, 1));
+    expect(new Set(sizes).size).toBe(1);
+  });
+
+  test("the longest label fits the key at that size", () => {
+    // Helvetica bold caps average about 0.72em; ANNOUNCE is the widest word.
+    const size = fontSize(keyImage({ glyph: announce, label: "ANNOUNCE" }));
+    expect("ANNOUNCE".length * size * 0.72).toBeLessThan(KEY_SIZE - 8);
   });
 });
 
@@ -131,10 +166,173 @@ describe("labelKeyImage", () => {
     ]);
   });
 
-  test("shrinks the type past two characters so it stays on the key", () => {
-    const two = labelKeyImage({ glyph: check, label: "ALL" });
-    const short = labelKeyImage({ glyph: check, label: "ON" });
-    expect(fontSize(short)).toBeGreaterThan(fontSize(two));
+  test("shrinks the type past three characters so it stays on the key", () => {
+    const long = labelKeyImage({ glyph: check, label: "MODS" });
+    const short = labelKeyImage({ glyph: check, label: "ALL" });
+    expect(fontSize(short)).toBeGreaterThan(fontSize(long));
+  });
+
+  test("sets the word larger than an action label, because it is the value", () => {
+    expect(fontSize(labelKeyImage({ glyph: check, label: "SUB" }))).toBeGreaterThan(
+      fontSize(keyImage({ glyph: check, label: "APPROVE" })),
+    );
+  });
+
+  test("draws one pip per step and lights the ones reached", () => {
+    const svg = labelKeyImage({ glyph: check, label: "VIP", step: { at: 3, of: 4 } });
+    const pips = [...svg.matchAll(/<rect x="[\d.]+" y="60"[^>]*fill="([^"]+)"/g)].map((m) => m[1]);
+    expect(pips.length).toBe(4);
+    expect(pips.filter((fill) => fill === Palette.white).length).toBe(3);
+    expect(labelKeyImage({ glyph: check, label: "VIP" })).not.toContain('y="60"');
+  });
+});
+
+describe("audienceKeyImage", () => {
+  const keys = ["ALL", "SUB", "VIP", "MOD"].map((label, index) =>
+    audienceKeyImage(label, index + 1, 4),
+  );
+
+  test("shows the audience word", () => {
+    expect(keys.map((svg) => textNodes(svg))).toEqual([["ALL"], ["SUB"], ["VIP"], ["MOD"]]);
+  });
+
+  test("gives every audience its own glyph, not one drawing and a word", () => {
+    const glyphs = keys.map((svg) => glyphBody(svg).replaceAll(Palette.navy, Palette.white));
+    expect(new Set(glyphs).size).toBe(4);
+  });
+
+  test("everyone rests on navy and anything narrower is tiled", () => {
+    const tiled = `<rect width="${KEY_SIZE}" height="${KEY_SIZE}" fill="${Palette.tile}"`;
+    expect(keys[0]).not.toContain(tiled);
+    for (const svg of keys.slice(1)) expect(svg).toContain(tiled);
+  });
+
+  test("an audience this build has never heard of still draws a key", () => {
+    expect(textNodes(audienceKeyImage("NEW", 1, 4))).toEqual(["NEW"]);
+  });
+});
+
+describe("connectionStatusImage", () => {
+  const offline = connectionStatusImage("Offline");
+  const badToken = connectionStatusImage("Token?");
+  const outdated = connectionStatusImage("Update");
+
+  test("says what is wrong in words", () => {
+    expect(textNodes(offline)).toEqual(["Offline"]);
+    expect(textNodes(badToken)).toEqual(["Token?"]);
+    expect(textNodes(outdated)).toEqual(["Update"]);
+  });
+
+  test("gives each problem its own glyph", () => {
+    const glyphs = [offline, badToken, outdated].map((svg) =>
+      glyphBody(svg).replaceAll(Palette.warning, Palette.dim),
+    );
+    expect(new Set(glyphs).size).toBe(3);
+  });
+
+  test("offline is grey; the two the streamer must fix are amber", () => {
+    expect(offline).toContain(Palette.dim);
+    expect(offline).not.toContain(Palette.warning);
+    expect(badToken).toContain(Palette.warning);
+    expect(outdated).toContain(Palette.warning);
+  });
+
+  test("keeps the word out of the title area at the bottom of the key", () => {
+    for (const svg of [offline, badToken, outdated]) {
+      expect(Number(svg.match(/<text x="[\d.]+" y="([\d.]+)"/)?.[1])).toBeLessThan(52);
+    }
+  });
+
+  test("an unknown status still draws rather than throwing", () => {
+    expect(textNodes(connectionStatusImage("Other"))).toEqual(["Other"]);
+  });
+});
+
+describe("the glyph family", () => {
+  const glyphs: Record<string, Glyph> = {
+    play, pause, skip, note, clock, hold, resume, rejectRequest, check, trash,
+    blockSong, personBlock, overlay, overlayHidden, announce, everyone,
+    subscribers, vips, moderators, unlinked, token, update,
+  };
+
+  test("every glyph is distinct", () => {
+    const bodies = Object.values(glyphs).map((glyph) => glyph("#FFFFFF", 1));
+    expect(new Set(bodies).size).toBe(bodies.length);
+  });
+
+  test("hold and resume differ by more than the list they share", () => {
+    expect(hold("#FFFFFF")).not.toBe(resume("#FFFFFF"));
+    // Resume's verb is a filled triangle; hold's is stroked bars.
+    expect(resume("#FFFFFF")).toContain('fill="#FFFFFF"');
+    expect(hold("#FFFFFF")).not.toContain('fill="#FFFFFF"');
+  });
+
+  test("the overlay key draws the chip only while the overlay is showing", () => {
+    expect(overlay("#FFFFFF").startsWith(overlayHidden("#FFFFFF"))).toBe(true);
+    expect(overlay("#FFFFFF").length).toBeGreaterThan(overlayHidden("#FFFFFF").length);
+  });
+
+  test("every glyph takes its color from the caller and nothing else", () => {
+    for (const [name, glyph] of Object.entries(glyphs)) {
+      const colors = new Set(
+        [...glyph("#123456", 1).matchAll(/(?:fill|stroke)="([^"]+)"/g)].map((m) => m[1]),
+      );
+      colors.delete("none");
+      expect([name, [...colors]]).toEqual([name, ["#123456"]]);
+    }
+  });
+
+  test("outline strokes share one width at a given weight", () => {
+    // Two widths at most per glyph family: the outline and the heavier verb.
+    const widths = new Set<number>();
+    for (const glyph of [clock, trash, everyone, vips, token, update, unlinked, personBlock]) {
+      const all = [...glyph("#FFFFFF", 1).matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
+      widths.add(Math.max(...all));
+    }
+    expect([...widths]).toEqual([2]);
+  });
+
+  test("stays inside what Qt's SVG Tiny renderer can draw", () => {
+    const everything = [
+      ...Object.values(glyphs).map((glyph) => keyImage({ glyph, label: "WORD" })),
+      audienceKeyImage("SUB", 2, 4),
+      connectionStatusImage("Offline"),
+      trackTimeImage(65, 180, false),
+      nowPlayingImage({ label: "Song" }),
+    ];
+    for (const svg of everything) {
+      expect(isSingleRootSvg(svg)).toBe(true);
+      expect(svg).not.toMatch(/<(clipPath|filter|mask|style|linearGradient|radialGradient|defs)\b/);
+      expect(svg).not.toMatch(/\b(class|style)="/);
+    }
+  });
+});
+
+describe("trackTimeImage", () => {
+  test("names the time it shows on the rail", () => {
+    expect(textNodes(trackTimeImage(65, 180, false))).toEqual(["1:05", "ELAPSED"]);
+    expect(textNodes(trackTimeImage(65, 180, true))).toEqual(["−1:55", "LEFT"]);
+  });
+
+  test("paused greys the time and says so", () => {
+    const svg = trackTimeImage(65, 180, false, true);
+    expect(textNodes(svg)).toEqual(["1:05", "PAUSED"]);
+    expect(svg).toContain(Palette.dim);
+    expect(svg).not.toContain(Palette.tile);
+  });
+
+  test("the rail word matches every other key's label size", () => {
+    expect(fontSizes(trackTimeImage(65, 180, false)).at(-1)).toBe(
+      fontSize(keyImage({ glyph: play, label: "PLAY" })),
+    );
+  });
+});
+
+describe("nowPlayingImage", () => {
+  test("falls back to the note glyph on the navy surface without artwork", () => {
+    const svg = nowPlayingImage({ label: "Song" });
+    expect(svg).toContain(`fill="${Palette.surface}"`);
+    expect(svg).not.toContain("<image");
   });
 });
 
@@ -149,6 +347,12 @@ describe("actionIcon", () => {
       expect(svg).not.toContain(color);
     }
   });
+
+  test("no action icon paints a background", () => {
+    for (const glyph of [play, skip, hold, check, trash, blockSong, announce, rejectRequest, personBlock, everyone, note, clock]) {
+      expect(actionIcon(glyph)).not.toMatch(/<rect (?:width|y=)/);
+    }
+  });
 });
 
 /** The rendered font-size of the key's baked-in text. */
@@ -161,4 +365,14 @@ function fontSize(svg: string): number {
 function offsetY(svg: string): number {
   const match = svg.match(/translate\(([\d.]+) ([\d.]+)\)/);
   return match ? Number(match[2]) : Number.NaN;
+}
+
+/** Every font-size in the key, in document order. */
+function fontSizes(svg: string): number[] {
+  return [...svg.matchAll(/font-size="([\d.]+)"/g)].map((m) => Number(m[1]));
+}
+
+/** The contents of the key's glyph group. */
+function glyphBody(svg: string): string {
+  return svg.match(/<g transform="translate[^"]*">(.*?)<\/g>(?=<rect|<text)/)?.[1] ?? "";
 }

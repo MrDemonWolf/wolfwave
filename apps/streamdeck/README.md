@@ -69,7 +69,28 @@ with `bun run --filter streamdeck icons` after changing `keyart.ts` or the brand
 mark, and commit the result. CI fails the PR on drift.
 
 Glyphs are authored once on a 24×24 grid and scaled per slot, so the action icon
-and the key art can never disagree. Elgato's format rules drive the output:
+and the key art can never disagree. They are one family: a single outline stroke
+with round caps, art kept inside 3..21 on both axes, filled shapes with softened
+corners, and interior details that do not thicken with the outline. Every glyph
+is drawn for this plugin; none comes from an icon library.
+
+| Key | Glyph |
+|---|---|
+| Play / Pause, Next Track | play triangle, pause bars, triangle and bar |
+| Hold / Resume Queue | a three-line list with the verb beside it at full height: pause bars to hold, a play triangle to resume |
+| Reject Request | the same list with an X |
+| Approve Next | check |
+| Clear Queue | trash can |
+| Block Song | an eighth note with a "no" badge |
+| Block Requester | a person with the same "no" badge |
+| Show / Hide Overlay | a screen with a now-playing chip on it; the hidden state is the empty screen |
+| Announce Song | speech bubble holding a note |
+| Request Audience | one glyph per audience: two people (`ALL`), star (`SUB`), gem (`VIP`), shield (`MOD`) |
+| Now Playing, Track Time | beamed notes, clock (action list and fallback art) |
+| Connection status | broken link (`Offline`), key (`Token?`), turning arrow (`Update`) |
+
+Every key shares one layout: a glyph zone over a label rail, with every action
+word set at one size. Elgato's format rules drive the output:
 
 | Slot | Format | Sizes | Style |
 |---|---|---|---|
@@ -90,9 +111,9 @@ whole key rather than by the glyph alone:
 |---|---|---|
 | Brand tile `#0FACED`, glyph knocked out navy | On / live | Overlay on, playing, queue held, links up |
 | Amber tile `#F5A524` | Wants the streamer to act | Approve Next with requests pending |
-| Red glyph on navy `#D92D42` | Destructive | Clear Queue, Block Song |
+| Red glyph on navy `#D92D42`, red rail | Blocks or removes | Clear Queue, Reject Request, Block Song, Block Requester |
 | White glyph on navy | Available, currently off | everything else |
-| Grey glyph `#73859F` | Nothing to act on | Approve Next with an empty queue |
+| Grey glyph `#73859F` | Nothing to act on | Approve Next with an empty queue, `Offline`, a paused Track Time |
 
 
 Some keys paint themselves at runtime with `setImage` instead of using their
@@ -104,14 +125,15 @@ cover:
 | Hold / Resume Queue | queue glyph, `HOLD` or `RESUME`, and the queue depth as a large numeral, capped at `99+` |
 | Approve Next | check, `APPROVE`, and the pending count on an amber rail when any are pending |
 | Clear Queue | red trash, `CLEAR`, and the queue depth |
-| Request Audience | the gate glyph plus the current audience (`ALL` / `SUB` / `VIP` / `MOD`), tiled once it is narrower than everyone |
-| Now Playing | the track's album art, fetched and inlined as a data URI, with the title and artist scrolling across the bottom when they don't fit; shows a pause badge and falls back to the note glyph |
-| Track Time | elapsed or remaining time, a progress bar, and a paused label; press to switch, saved per key |
+| Request Audience | the audience's own glyph (people, star, gem, shield), the audience word large (`ALL` / `SUB` / `VIP` / `MOD`), and four pips with one lit per step of the cycle; tiled once it is narrower than everyone |
+| Now Playing | the track's album art, fetched and inlined as a data URI, with the title and artist scrolling across the bottom when they don't fit; shows a pause badge and falls back to the note glyph on navy |
+| Track Time | the time large, a progress bar, and a rail word (`ELAPSED`, `LEFT`, or `PAUSED` with the time and bar greyed); press to switch, saved per key |
 
 Those leave the Elgato title alone, so a user-set label survives, and Play /
 Pause clears its title rather than writing the track into it. When the connection goes away, each key replaces live art with a connection
-status image. It leaves the bottom title area clear so a custom label cannot
-obscure Offline, Token?, or Update.
+status image: a grey broken link over Offline, an amber key over Token?, or an
+amber turning arrow over Update. It leaves the bottom title area clear so a
+custom label cannot obscure the word.
 
 ### Hold to confirm
 
@@ -148,9 +170,9 @@ The base class paints these centrally, so no individual key can forget one:
 
 | Phase | Key shows | Meaning |
 |---|---|---|
-| `disconnected` | `Offline` | No socket: retrying with capped backoff, or no token entered yet. A token WolfWave rejects (rotated, or the overlay token pasted by mistake) looks the same on the key; the Property Inspector says "WolfWave rejected this token". |
-| `unauthorized` | `Token?` | Control token isn't 64 hex characters. Retrying won't help. A blank token shows `Offline` instead. |
-| `outdated` | `Update` | WolfWave rejected the protocol version (`ack error:"protocol"`). |
+| `disconnected` | grey broken link, `Offline` | No socket: retrying with capped backoff, or no token entered yet. A token WolfWave rejects (rotated, or the overlay token pasted by mistake) looks the same on the key; the Property Inspector says "WolfWave rejected this token". |
+| `unauthorized` | amber key, `Token?` | Control token isn't 64 hex characters. Retrying won't help. A blank token shows `Offline` instead. |
+| `outdated` | amber turning arrow, `Update` | WolfWave rejected the protocol version (`ack error:"protocol"`). |
 | `connected` | per-key render | Live. |
 
 ## Protocol version
